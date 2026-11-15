@@ -2557,3 +2557,7 @@ Investigation-first (live DB audit):
   (status history, Payment row se case, sirf case.read = activity nahi, bina history = createdAt);
   dev server HTTP 12/12 (tarteeb c2,c1,c4,c3; labels; remark → case upar; case kholna tarteeb nahi
   badalta; printing worker ko payment "Update"; filing rows; page 200).
+- **Live**: owner ki seedhi ijazat ("migration b chalao aur push and commit b kero") se `npx prisma
+  migrate deploy` (wave64) phir push 0c8292f. Live read-only check: 38 cases, sab ki activity audit
+  history se bhari; list ab aakhri activity se (upar: AF-2026-000028 / 038 "Kharcha", 043
+  "Attestation complete", 044 "File upload (Filing)").
