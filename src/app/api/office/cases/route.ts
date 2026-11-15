@@ -17,6 +17,7 @@ import { caseListInclude, serializeCaseRow, stripCaseMoney } from "@/lib/office/
 import { caseQueueCounts, DEPT_QUEUE_PERMISSIONS } from "@/lib/office/case-queues";
 import { tracksCaseReads, unreadCaseCount, unreadCaseIds } from "@/lib/office/case-read";
 import { uploadOfficeFile } from "@/lib/office/r2";
+import { caseActivityView } from "@/lib/office/case-activity";
 import {
   findCachedOffice,
   getOfficeAttestationTypes,
@@ -187,7 +188,9 @@ export async function GET(request: NextRequest) {
   const [items, total, counts, unread] = await Promise.all([
     prisma.case.findMany({
       where,
-      orderBy: [{ isUrgent: "desc" }, { createdAt: "desc" }],
+      // §W64 (owner): aakhri activity wala case sab se upar (Urgent ka badge
+      // waise hi; pehle Urgent hamesha upar + naye bane pehle).
+      orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: caseListRowInclude,
@@ -198,7 +201,7 @@ export async function GET(request: NextRequest) {
   ]);
 
   // W21: filing queue (non-history) — pending (WAITING_FOR_FILE) pehle, phir
-  // done rows; stable sort se group ke andar isUrgent/newest order wahi rehta
+  // done rows; stable sort se group ke andar aakhri-activity order wahi rehta
   // hai. (Page-level sort: filing queue chhoti hoti hai.)
   if (dept === "filing" && !history) {
     items.sort((a, b) => {
@@ -283,6 +286,10 @@ export async function GET(request: NextRequest) {
         return slim;
       }
       const row = serializeCaseRow(item, { hasUnseenWarning: unseen.has(item.id) }) as Record<string, unknown>;
+      // §W64: "Last activity" (kya + kab); department worker ko paise wala kaam sirf "Update".
+      row.lastActivity = caseActivityView(item, deptWorker);
+      delete row.lastActivityAction;
+      delete row.lastActivityDetail;
       // F6: raw payment/expense rows list payload mein nahi — totals aur
       // expenseSummary pehle se computed hain.
       delete row.payments;

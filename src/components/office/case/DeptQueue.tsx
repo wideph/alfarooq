@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import FileUploadBox from "@/components/office/case/FileUploadBox";
 import { formatDate, officeFetch } from "@/lib/office/client";
+import LastActivity from "@/components/office/case/LastActivity";
 import { caseStatusLabel, caseStatusStyle } from "@/lib/office/labels";
 import type { UploadResult } from "@/lib/office/upload-files";
 import { useToast } from "@/hooks/useToast";
@@ -56,6 +57,8 @@ export type DeptQueueRow = {
     attestationType: { name: string };
   }>;
   expectedPrintingDate?: string | null;
+  // §W64: aakhri activity (kya + kab) — list mein Expected printing ki jagah.
+  lastActivity?: { label: string; at: string | null } | null;
   isPrinted?: boolean;
   courierNumber?: string | null;
   createdAt?: string;
@@ -498,7 +501,7 @@ export default function DeptQueue({
               {item.rollNumber ? `Roll ${item.rollNumber}` : "Roll —"} ·{" "}
               {item.registrationNumber ? `Reg ${item.registrationNumber}` : "Reg —"}
             </p>
-            <p className="text-slate-500">Expected: {formatDate(item.expectedPrintingDate)}</p>
+            <LastActivity item={item} />
           </div>
         );
       }

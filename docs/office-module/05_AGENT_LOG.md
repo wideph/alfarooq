@@ -2535,3 +2535,25 @@ Investigation-first (live DB audit):
 - **DB**: koi migration nahi.
 - **Verify**: tsc 0, lint 0, build 0; w63-dim 14/14 (7 seed sets suffix 25, renamed full set,
   suffix 21 / 30, doosri category, bina steps naam).
+
+## WAVE 64 (2026-11-15) — Cases list: Last activity + tarteeb
+
+- **Owner**: cases list mein jahan expected printing date hai wahan last activity aur us ki date;
+  tarteeb latest activity wala case upar; purane aur naye sab cases par; commit + push.
+- **Code**: schema `Case.lastActivityAt` (default now, index) / `lastActivityAction` /
+  `lastActivityDetail`; naya `case-activity.ts` (`caseActivityLabel` — action → Roman Urdu label +
+  money flag; `caseActivityView`; `touchCaseActivity` — case id: entity Case / after-before caseId /
+  Payment / DiscountRequest / BonusRequest / DeptExpenseRequest; activity nahi: case.read,
+  client.error, case.remark.done, upload failed/fallback, dates.recheck, case.delete*);
+  `logOfficeAction` har audit ke baad `touchCaseActivity` (BR9 — koi route nahi chhootta). Cases
+  list GET `orderBy lastActivityAt desc, createdAt desc` (pehle isUrgent + createdAt); rows
+  `lastActivity {label, at}` (dept worker / filing / slim rows: paise wala kaam "Update"; raw
+  action fields row se hataye). UI `LastActivity` component — cases list "Print / Last activity"
+  column aur department printing queue (Expected ki jagah). BR32.
+- **DB**: migration `20261115120000_office_wave64` — 3 columns; OfficeAuditLog se purane cases
+  ka backfill (DISTINCT ON case, aakhri asal activity; sirf purane / khali par — idempotent);
+  history na ho to createdAt; phir DEFAULT + NOT NULL + index.
+- **Verify**: tsc 0, lint 0, build 0. Local (test DB khali mili — data khud banaya): backfill 4/4
+  (status history, Payment row se case, sirf case.read = activity nahi, bina history = createdAt);
+  dev server HTTP 12/12 (tarteeb c2,c1,c4,c3; labels; remark → case upar; case kholna tarteeb nahi
+  badalta; printing worker ko payment "Update"; filing rows; page 200).

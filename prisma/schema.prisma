@@ -399,6 +399,12 @@ model Case {
   filingRoundAt            DateTime?
   // §W61: dates ka online check chal raha hai (is waqt tak) — do check saath na chalen.
   datesCheckingUntil       DateTime?
+  // §W64: cases list — aakhri activity (kis kaam ka + kab). Har user action
+  // (logOfficeAction) par update; list isi se tarteeb (naya upar).
+  lastActivityAt           DateTime  @default(now())
+  // OfficeAuditLog action (maslan "payment.verify") + chhoti tafseel (status / department)
+  lastActivityAction       String?
+  lastActivityDetail       String?
   notes                    String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
@@ -425,6 +431,7 @@ model Case {
   @@index([bookingOfficeId, createdAt])
   @@index([status])
   @@index([createdAt])
+  @@index([lastActivityAt])
   @@index([rollNumber])
   @@index([registrationNumber])
   @@index([boardAttestationNumber])

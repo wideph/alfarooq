@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { AdminSession } from "@/lib/auth";
 import { toJson } from "@/lib/office/serializers";
+import { touchCaseActivity } from "@/lib/office/case-activity";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -33,4 +34,6 @@ export async function logOfficeAction(
   } catch (error) {
     console.error("[office audit] write fail", error);
   }
+  // §W64: cases list ka "Last activity" (kabhi throw nahi karta).
+  await touchCaseActivity(input, db);
 }

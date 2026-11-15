@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, type AdminPermission, type AdminSession } from "@/lib/auth";
 import { getOfficeFileSignedUrl } from "@/lib/office/r2";
 import { toJson } from "@/lib/office/serializers";
+import { caseActivityView } from "@/lib/office/case-activity";
 import { PRE_PRINTING_STATUSES } from "@/lib/office/permissions";
 
 // ---------------------------------------------------------------------------
@@ -185,6 +186,11 @@ export function clientPictureVersion(key: string | null | undefined): string | n
 type FilingCaseRow = {
   id: string;
   caseNumber: string;
+  // §W64: list ka "Last activity".
+  lastActivityAt?: Date | null;
+  lastActivityAction?: string | null;
+  lastActivityDetail?: string | null;
+  createdAt?: Date | null;
   // §W25: dept queues (printing/attestation) ko list mein client ka naam bhi
   // chahiye — pehle slim payload mein nahi tha.
   clientName?: string | null;
@@ -243,6 +249,8 @@ export async function serializeFilingCase(item: FilingCaseRow) {
     onlineVerificationNumber: item.onlineVerificationNumber ?? null,
     customLabel: item.customLabel ?? null,
     customLabelColor: item.customLabelColor ?? null,
+    // §W64: aakhri activity (paise wala kaam sirf "Update" — filing / department).
+    lastActivity: caseActivityView(item, true),
     ...(item._count
       ? {
           filingFilesCount: item._count.files,

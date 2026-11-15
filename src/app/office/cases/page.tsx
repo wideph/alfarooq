@@ -12,6 +12,7 @@ import CustomLabelChip from "@/components/office/case/CustomLabelChip";
 import AgreedBreakdown from "@/components/office/case/AgreedBreakdown";
 import { adminCanAny, type AdminNavUser } from "@/components/admin/AdminNav";
 import { formatDate, formatMoney, officeFetch, toInputDate } from "@/lib/office/client";
+import LastActivity from "@/components/office/case/LastActivity";
 import { ATTESTATION_STATUS_STYLES, caseStatusLabel, caseStatusStyle, STATUS_LABELS } from "@/lib/office/labels";
 import { CASE_STATUSES, CLOSED_CASE_STATUSES, isDeptWorkerAccess } from "@/lib/office/permissions";
 import { useToast } from "@/hooks/useToast";
@@ -825,7 +826,7 @@ function CasesList() {
                     <th className="px-3 py-2">Office / Category</th>
                     <th className="px-3 py-2">Status</th>
                     {!deptWorker && <th className="px-3 py-2">Money</th>}
-                    <th className="px-3 py-2">Print</th>
+                    <th className="px-3 py-2">Print / Last activity</th>
                     <th className="px-3 py-2">Attestations</th>
                     {unread !== null && <th className="px-3 py-2">Read</th>}
                   </tr>
@@ -853,10 +854,10 @@ function CasesList() {
                             <p className={item.isPrinted ? "font-semibold text-emerald-700" : "text-slate-500"}>
                               {item.isPrinted ? "Printed" : "Not printed"}
                             </p>
-                            <p className="text-slate-500">Expected: {formatDate(item.expectedPrintingDate)}</p>
+                            <LastActivity item={item} />
                           </>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <LastActivity item={item} />
                         )}
                       </td>
                       <td className="px-3 py-3 align-top">{attestationChips(item)}</td>

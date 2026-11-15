@@ -681,3 +681,22 @@ chahiye. Admin ki haath ki date working day na ho to qareeb tareen working day.
   na tooltip) — attestation ki date ke saath doosri date confusion banati thi. Labels: "✓ Khula din
   (online check)", "✓ Khula din (bina online)", "Chhutti check baqi", "Tentative (20+ din)",
   "Chhutti — date badal rahi".
+
+## BR32. Cases list: "Last activity" + tarteeb — §W64
+
+- List (aur department printing queue) mein jahan "Expected: <printing date>" tha, wahan ab **Last
+  activity**: case par aakhri kaam ka saaf naam + tareekh / waqt (maslan "Payment receive hui",
+  "File upload (Filing)", "Status: Printed", "Naya remark", "Attestation done", "Case bana").
+  Expected printing date case ke andar (Attestations tab) waise hi.
+- **Tarteeb**: aakhri activity wala case sab se upar (`Case.lastActivityAt desc`, phir createdAt).
+  Pehle Urgent hamesha upar + naye bane pehle; Urgent ka badge waise hi dikhta hai. Filing queue
+  mein pending pehle (W21) — group ke andar isi tarteeb se.
+- **Kab update**: har user kaam jo `logOfficeAction` (BR9) se audit hota hai — `touchCaseActivity`
+  (case-activity.ts) case id nikalta hai (entity "Case", after / before ka caseId, ya Payment /
+  DiscountRequest / BonusRequest / DeptExpenseRequest row) aur `lastActivityAt / Action / Detail`
+  likhta hai. Activity NAHI: case kholna (case.read), client error, remark "Done", naakam upload,
+  dates recheck (sab cases), case delete; system / cron ki date tabdeeli bhi nahi.
+- **Paisa chhupa**: department worker / filing ko paise wala kaam (payment, discount, bonus,
+  kharcha, commission, baqi raqam) sirf "Update".
+- **Purane cases**: migration wave64 ne OfficeAuditLog se har case ki aakhri asal activity bhari;
+  history na ho to case banne ka waqt.
