@@ -2590,3 +2590,19 @@ Investigation-first (live DB audit):
 - **Next step**: owner Setup → department commission form mein naye sets ki attestation raqam
   lagaye (abhi 0; (i)/(ii) par 500, DAE (iii)/(iv) par 100). AF-2026-000052 / 000050 abhi bina set —
   booking office chahe to set chune (000050 ka Board DONE hai; set engine DONE date nahi badalta).
+
+## NOTE (2026-11-29) — git history wideph ke naam par
+
+- **Owner**: commit / push ghalat account se hua (W65 AQSANDHU commit, wideph push); tamam pichle
+  commits aur push **wideph** se hon.
+- **Kiya**: poori `main` history (139 commits) ka author + committer `wideph
+  <207785200+wideph@users.noreply.github.com>` (`git filter-branch --env-filter`); har commit ka
+  tree, message, author / committer date bilkul wahi (tasdeeq: har commit ka tree same). Force push
+  `--force-with-lease` wideph account se: cec3944 → cbda2f4. Purani history local backup ref
+  `refs/backup/main-before-wideph` mein.
+- **Is log mein pehle ke SHA** (maslan "push 0c8292f", "fe0de01") purani history ke hain — naya
+  commit usi message se `git log --grep` se milta hai.
+- **Aage**: repo-local git config — `user.name wideph`, `user.email
+  207785200+wideph@users.noreply.github.com`, `credential.https://github.com.username wideph`
+  (Credential Manager mein kai GitHub accounts hain; warna bazoq / wideph6 par 403). Global config
+  (AQSANDHU) nahi chheda.
