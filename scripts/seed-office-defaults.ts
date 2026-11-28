@@ -29,7 +29,7 @@ const STEP_LABELS: Record<string, string> = {
   NAVTTC: "Navttc",
 };
 
-const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"];
 
 // §N5: DAE 3Y BBTE = "category 4" with 7 sets of attestations; DBA 3Y BBTE uses the same.
 const BBTE_SETS: string[][] = [
@@ -52,9 +52,16 @@ const CATEGORY_SETS: Record<string, string[][]> = {
   ],
   "DAE 3Y BBTE": BBTE_SETS,
   "DBA 3Y BBTE": BBTE_SETS,
+  // §W65: live par ye category "1Y BBTE" (aur Setup se bani "2Y BBTE" par yehi
+  // + Board + QR code ibcc (+ Special Mofa)) — scripts/office-bbte-sets.ts.
   "1-2 Y BBTE": [
     ["BOARD", "BACK_NAVTTC", "SPECIAL_MOFA", "SAUDI_EMBASSY", "MOFA_SAUDI"],
     ["BOARD", "CURRENT_NAVTTC", "SPECIAL_MOFA", "SAUDI_EMBASSY", "MOFA_SAUDI"],
+    ["BOARD", "BACK_NAVTTC", "SPECIAL_MOFA"],
+    ["BOARD", "CURRENT_NAVTTC", "SPECIAL_MOFA"],
+    ["BOARD", "BACK_NAVTTC"],
+    ["BOARD", "CURRENT_NAVTTC"],
+    ["BOARD"],
   ],
   "Medical Bmfq": [
     ["BMFQ_VERIFICATION", "MOH_ATTESTATION", "SPECIAL_MOFA"],

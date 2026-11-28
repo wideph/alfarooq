@@ -110,6 +110,11 @@ Same 7 sets (i–vii) and same formulas as DAE 3Y BBTE.
   with `Back Navttc` in place of `UV ibcc`.
 - (ii) Board + Current Navttc + Special Mofa + Saudi Embassy + Mofa Saudi — formulas of set
   4(ii) with `Current Navttc` in place of `QR code ibcc`.
+- §W65 (owner, 2026-11-28; live par ye category "1Y BBTE", aur Setup se bani "2Y BBTE"):
+  (iii) Board + Back Navttc + Special Mofa, (iv) Board + Current Navttc + Special Mofa,
+  (v) Board + Back Navttc, (vi) Board + Current Navttc, (vii) Board — set 4(iii)–(vii) ke
+  formulas (Back Navttc = UV ibcc, Current Navttc = QR code ibcc). 2Y BBTE par izafi
+  (viii) Board + QR code ibcc + Special Mofa, (ix) Board + QR code ibcc = 4(iv) / 4(vi). BR33.
 
 ### Medical Bmfq
 - (i) bmfq verification + MoH attestation + Special Mofa: bmfq verification = first payment + 5 days → first

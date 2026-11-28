@@ -2561,3 +2561,32 @@ Investigation-first (live DB audit):
   migrate deploy` (wave64) phir push 0c8292f. Live read-only check: 38 cases, sab ki activity audit
   history se bhari; list ab aakhri activity se (upar: AF-2026-000028 / 038 "Kharcha", 043
   "Attestation complete", 044 "File upload (Filing)").
+
+## WAVE 65 (2026-11-28) — 1Y BBTE / 2Y BBTE ke baqi Sets of Attestations
+
+- **Owner**: 1Y BBTE aur 2Y BBTE mein Board + navttc, Board + navttc + mofa, Board ke sets nahi;
+  2Y BBTE mein izafi Board + ibcc + mofa, Board + ibcc. Dates ka formula wahi jo system mein hai.
+- **Tahqeeq (live, read-only)**: dono par sirf (i) / (ii) (W43). 1Y BBTE 2 cases, 2Y BBTE 1 case —
+  teeno bina set: AF-2026-000052 (1Y) par one-by-one Board + generic "Navttc", AF-2026-000050 (2Y)
+  par Board (DONE) + QR code ibcc. Navttc / ibcc ke do do formulas hain — owner se poocha:
+  **Navttc = Back aur Current DONO**, **2Y ka ibcc = sirf QR code ibcc**.
+- **Code**: `category-sets.ts` — `SET_STEP_LABELS`, `categorySetName`, `addCategorySets`
+  (idempotent: same steps (isi tarteeb) wala set — naam kuch bhi, band bhi — skip; usi naam ka set
+  doosre steps ke saath → error; ghalat stepKey → error). Naya `scripts/office-bbte-sets.ts`
+  (dry run default, `--apply` ek transaction (timeout 120s — live 5s default par rollback hua
+  tha) + audit `category.sets.add`, actor "system-w65-sets"). Seed "1-2 Y BBTE" ab 7 sets (ROMAN
+  ix tak). Date engine / routes / UI mein koi tabdeeli nahi. BR33, N5.
+- **DB**: koi migration nahi (sirf rows).
+- **Verify**: tsc 0, lint 0. Local Postgres (scratchpad, port 55465 — 55432 par purani session ka
+  server chal raha tha, chheda nahi; SSL self-signed): w65-sim 49/49 — dry run kuch nahi likhta,
+  apply 1Y 7 / 2Y 9 (naam, tarteeb, labels = AttestationType), dobara apply = 0 naye + audit sirf
+  pehli dafa, band same-steps set skip, ghalat key error; har naya set × Roll ...20 (2021) aur
+  ...45 (2019 pool) = DAE 3Y BBTE ke usi set ki bilkul same dates (Back Navttc = UV, Current Navttc
+  = QR), formula values (payment 7 Dec 2026: Board 14 Dec, Navttc / QR 16 Dec, Mofa 17 Dec; Back:
+  2021-12-07 / 2021-12-10, Mofa 14 Dec), Board number + Mofa city note; 1Y / 2Y par roll ...25 koi
+  set dim nahi.
+- **Live**: owner ki request par `npx tsx scripts/office-bbte-sets.ts --apply` — 1Y BBTE 2 → 7 sets
+  ((iii)–(vii)), 2Y BBTE 2 → 9 sets ((iii)–(ix)), 2 audit rows. Setup cache 60s mein taaza.
+- **Next step**: owner Setup → department commission form mein naye sets ki attestation raqam
+  lagaye (abhi 0; (i)/(ii) par 500, DAE (iii)/(iv) par 100). AF-2026-000052 / 000050 abhi bina set —
+  booking office chahe to set chune (000050 ka Board DONE hai; set engine DONE date nahi badalta).

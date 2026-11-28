@@ -700,3 +700,27 @@ chahiye. Admin ki haath ki date working day na ho to qareeb tareen working day.
   kharcha, commission, baqi raqam) sirf "Update".
 - **Purane cases**: migration wave64 ne OfficeAuditLog se har case ki aakhri asal activity bhari;
   history na ho to case banne ka waqt.
+
+## BR33. 1Y BBTE / 2Y BBTE ke baqi Sets of Attestations — §W65
+
+Owner (2026-11-28): dono par sirf (i) / (ii) the. Ab (live, `scripts/office-bbte-sets.ts`):
+
+| Set | 1Y BBTE | 2Y BBTE | Dates ka formula (wahi jo DAE 3Y BBTE mein) |
+|-----|:-:|:-:|-----|
+| (iii) Board + Back Navttc + Special Mofa | ✓ | ✓ | DAE (iii): Roll Number formula (19/20/21 → 2020/21/22, warna 2019 pool), Navttc ≥ Board + 3, Mofa = payment + 7 |
+| (iv) Board + Current Navttc + Special Mofa | ✓ | ✓ | DAE (iv): Board = payment + 5, Navttc = Board + 2, Mofa = Navttc + 1 |
+| (v) Board + Back Navttc | ✓ | ✓ | DAE (v) |
+| (vi) Board + Current Navttc | ✓ | ✓ | DAE (vi) |
+| (vii) Board | ✓ | ✓ | DAE (vii): Board = payment + 5 |
+| (viii) Board + QR code ibcc + Special Mofa | — | ✓ | DAE (iv) |
+| (ix) Board + QR code ibcc | — | ✓ | DAE (vi) |
+
+- Owner ka faisla: "navttc" = Back aur Current DONO; 2Y BBTE ka "ibcc" = sirf QR code ibcc.
+- Engine mein koi tabdeeli nahi — date-engine stepKeys par chalta hai (BACK_NAVTTC = UV ibcc ki
+  jagah, CURRENT_NAVTTC = QR code ibcc ki jagah). Tarteeb / chhuttiyan / online check (BR28/29)
+  waise hi.
+- Roll Number 22–29 ka dim (BR31) sirf DAE / DBA 3Y BBTE par — 1Y / 2Y ke sab sets khule.
+- Department attestation commission naye sets par 0 (W42/W43 ki tarah raqam copy nahi) — owner
+  Setup → department commission form se har set ki raqam lagaye.
+- `addCategorySets` (category-sets.ts): same steps wala set (naam kuch bhi, band bhi) dobara nahi
+  banta; usi naam ka set doosre steps ke saath ho to error.

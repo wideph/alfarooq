@@ -110,3 +110,4 @@ to `05_AGENT_LOG.md` when you finish or stop.
 - [x] W62 Notifications sirf mutaliqa users ko: remark notification inbox ke qaide se (booking sirf apne office ka), kaam karne wala khud nahi (exclude), attestation dept dono roles ("atta" bug), read-only notifications audit script.
 - [x] W63 Roll Number 22–29 par set (v) Board + UV ibcc bhi dim (steps se pehchan); attestation date badge se AI check ka waqt / tareekh hataya.
 - [x] W64 Cases list: Expected printing ki jagah Last activity (kaam + waqt), tarteeb aakhri activity se (naya upar); har audit action se update; purane cases audit history se backfill.
+- [x] W65 1Y BBTE + 2Y BBTE ke baqi Sets of Attestations: Board + Back / Current Navttc (+ Special Mofa), Board; 2Y par izafi Board + QR code ibcc (+ Special Mofa) — DAE 3Y BBTE wale formulas, live par bane.
