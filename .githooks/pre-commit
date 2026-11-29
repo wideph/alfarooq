@@ -1,0 +1,33 @@
+#!/bin/sh
+# Alfarooq — owner ka qaida (2026-11-29): har commit SIRF "wideph" ke naam se.
+# Pehle commits AQSANDHU / agent / bot ke naam se ban jate the (global git
+# config). Ye hook ghalat naam / email par commit rok deta hai.
+# Kabhi `--no-verify` se bypass na karein.
+
+WIDEPH_NAME="wideph"
+WIDEPH_EMAIL="207785200+wideph@users.noreply.github.com"
+
+check() {
+  kind="$1"
+  ident="$2"
+  name="${ident%% <*}"
+  email="$(printf '%s' "$ident" | sed -n 's/.*<\([^>]*\)>.*/\1/p')"
+  if [ "$name" != "$WIDEPH_NAME" ] || [ "$email" != "$WIDEPH_EMAIL" ]; then
+    {
+      echo ""
+      echo "ROKA GAYA: commit ka $kind \"$name <$email>\" hai — is repo mein har commit sirf"
+      echo "\"$WIDEPH_NAME <$WIDEPH_EMAIL>\" ke naam se hona chahiye."
+      echo ""
+      echo "Theek karne ke liye (sirf is repo mein):"
+      echo "  git config user.name \"$WIDEPH_NAME\""
+      echo "  git config user.email \"$WIDEPH_EMAIL\""
+      echo "phir dobara commit karein."
+      echo ""
+    } >&2
+    exit 1
+  fi
+}
+
+check "author" "$(git var GIT_AUTHOR_IDENT)" || exit 1
+check "committer" "$(git var GIT_COMMITTER_IDENT)" || exit 1
+exit 0

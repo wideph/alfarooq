@@ -5,6 +5,21 @@
 - UI messages are Roman Urdu; keep that style.
 - Verify with `npm run typecheck` (no local DB available; migrations are hand-written SQL).
 
+## Git — commits and pushes ONLY as `wideph` (owner rule, 2026-11-29)
+
+- Every commit's author AND committer must be `wideph <207785200+wideph@users.noreply.github.com>`,
+  and every push must use the `wideph` GitHub login. Never AQSANDHU, `agent`, a bot, bazoq,
+  wideph6 or any other identity (this went wrong repeatedly; the whole history was rewritten to
+  wideph on 2026-11-29).
+- Enforced by tracked hooks in `.githooks/` (`pre-commit`: identity; `pre-push`: login + every
+  pushed commit). **Never bypass them with `--no-verify`** — fix the cause instead.
+- On a new clone / cloud environment, before the first commit:
+  `git config core.hooksPath .githooks`, `git config user.name wideph`,
+  `git config user.email 207785200+wideph@users.noreply.github.com`,
+  `git config credential.https://github.com.username wideph`.
+- If a push fails with 403, it used another account: push with
+  `git push https://wideph@github.com/wideph/alfarooq.git main` — never switch to another account.
+
 ## Office module (cases / payments / commissions)
 
 Before touching anything under `src/app/office`, `src/app/api/office`,

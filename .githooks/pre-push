@@ -1,0 +1,65 @@
+#!/bin/sh
+# Alfarooq — owner ka qaida (2026-11-29): har push SIRF "wideph" GitHub
+# account se, aur push hone wala har commit "wideph" ke naam se.
+# (Credential Manager mein kai GitHub accounts hain — bazoq / wideph6 par 403
+# aaya tha; commits AQSANDHU / agent ke naam se chale gaye the.)
+# Kabhi `--no-verify` se bypass na karein.
+
+WIDEPH_NAME="wideph"
+WIDEPH_EMAIL="207785200+wideph@users.noreply.github.com"
+ZERO="0000000000000000000000000000000000000000"
+
+remote_name="$1"
+remote_url="$2"
+
+fail() {
+  {
+    echo ""
+    echo "ROKA GAYA (push): $1"
+    shift
+    for line in "$@"; do echo "$line"; done
+    echo ""
+  } >&2
+  exit 1
+}
+
+# 1) GitHub par push kis login se hoga.
+case "$remote_url" in
+  *github.com*)
+    url_user="$(printf '%s' "$remote_url" | sed -n 's#^https://\([^@/:]*\)\(:[^@]*\)\{0,1\}@github\.com.*#\1#p')"
+    if [ -n "$url_user" ]; then
+      [ "$url_user" = "$WIDEPH_NAME" ] || fail "push URL mein GitHub account \"$url_user\" hai — sirf \"$WIDEPH_NAME\"." \
+        "  git push https://$WIDEPH_NAME@github.com/wideph/alfarooq.git main"
+    else
+      cred_user="$(git config --get credential.https://github.com.username)"
+      [ "$cred_user" = "$WIDEPH_NAME" ] || fail "GitHub login \"$WIDEPH_NAME\" set nahi (abhi: \"${cred_user:-koi nahi}\") — Credential Manager koi aur account utha sakta hai." \
+        "Theek karne ke liye:" \
+        "  git config credential.https://github.com.username $WIDEPH_NAME"
+    fi
+    ;;
+esac
+
+# 2) Push hone wala har commit wideph ke naam se.
+bad=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue # branch delete
+  if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range="$remote_sha..$local_sha"
+    list="$(git log --format='%h|%an|%ae|%cn|%ce' "$range")"
+  else
+    # Nayi branch / force push jis ka purana commit yahan nahi: jo remote par nahi.
+    list="$(git log --format='%h|%an|%ae|%cn|%ce' "$local_sha" --not --remotes="$remote_name")"
+  fi
+  found="$(printf '%s\n' "$list" | awk -F'|' -v n="$WIDEPH_NAME" -v e="$WIDEPH_EMAIL" \
+    'NF >= 5 && ($2 != n || $3 != e || $4 != n || $5 != e) { print "  " $1 "  author: " $2 " <" $3 ">  committer: " $4 " <" $5 ">" }')"
+  [ -n "$found" ] && bad="$bad$found
+"
+done
+
+if [ -n "$bad" ]; then
+  fail "ye commits \"$WIDEPH_NAME <$WIDEPH_EMAIL>\" ke naam se nahi:" \
+    "$bad" \
+    "Pehle naam theek karein (git config user.name / user.email), phir in commits ko" \
+    "dobara banayein (maslan: git commit --amend --reset-author --no-edit, ya rebase)."
+fi
+exit 0

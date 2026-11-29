@@ -1,0 +1,3 @@
+# Git hooks shell scripts hain — Windows (core.autocrlf) par CRLF ho jayen to
+# `sh` un ko chala nahi pata. Hamesha LF.
+.githooks/* text eol=lf
