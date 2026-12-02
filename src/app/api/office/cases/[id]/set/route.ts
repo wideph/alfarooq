@@ -6,6 +6,7 @@ import { findAccessibleCase } from "@/lib/office/case-access";
 import { generateSetDates } from "@/lib/office/date-engine";
 import { safeVerifyCaseDates } from "@/lib/office/date-verify";
 import { isSetDimmed, DIMMED_REASON } from "@/lib/office/rnumber";
+import { ATTESTATION_LOCK_MESSAGE, isAttestationListLocked } from "@/lib/office/attestation-lock";
 
 export const preferredRegion = ["sin1"];
 
@@ -21,6 +22,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const item = await findAccessibleCase(session, id, { category: { select: { name: true } } });
     if (!item) return notFound("Case nahi mila");
+    // §W66: pehli payment receive ke baad set sirf admin chune / badle.
+    if (await isAttestationListLocked(session, id)) return forbidden(ATTESTATION_LOCK_MESSAGE);
 
     const body = await request.json();
     const setId = typeof body.setId === "string" ? body.setId : "";
@@ -83,6 +86,8 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
   try {
     const item = await findAccessibleCase(session, id);
     if (!item) return notFound("Case nahi mila");
+    // §W66: pehli payment receive ke baad set sirf admin hataye.
+    if (await isAttestationListLocked(session, id)) return forbidden(ATTESTATION_LOCK_MESSAGE);
 
     await prisma.case.update({ where: { id }, data: { setId: null } });
     await logOfficeAction(session, {

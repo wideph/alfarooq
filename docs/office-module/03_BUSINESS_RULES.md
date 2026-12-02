@@ -724,3 +724,23 @@ Owner (2026-11-28): dono par sirf (i) / (ii) the. Ab (live, `scripts/office-bbte
   Setup → department commission form se har set ki raqam lagaye.
 - `addCategorySets` (category-sets.ts): same steps wala set (naam kuch bhi, band bhi) dobara nahi
   banta; usi naam ka set doosre steps ke saath ho to error.
+
+## BR34. Payment ke baad Set of Attestations sirf admin + booking office ki extra service ka admin remark — §W66
+
+- **Lock**: case ki pehli payment RECEIVED ho jaye to us ka Set of Attestations chunna / badalna /
+  hatana (`cases/[id]/set` POST / DELETE) aur attestations ki list mein add / remove
+  (`cases/[id]/attestations` POST / DELETE) SIRF super admin (`role = admin`) kar sakta hai.
+  Booking office (ya koi bhi non-admin) koshish kare → 403 aur warning: "Payment receive hone ke
+  baad Set of Attestations sirf admin change kar sakta hai. Aap sirf extra service book kar sakte
+  hain." (`ATTESTATION_LOCK_MESSAGE`, `lib/office/attestation-lock.ts`).
+- Payment wapas ho jaye (koi RECEIVED na rahe — delete / BOGUS / NOT_RECEIVED) to lock khud khul
+  jata hai. Attestation ke status / dates (PATCH) is lock mein nahi (wo attestation office ka kaam).
+- UI (Attestations tab): amber patti + "Extra service book karein" button (wahin modal); set ya
+  add / remove par click → warning toast (API tak nahi jata).
+- **Admin remark**: booking office extra service book kare → department wala remark waisa hi (BR27,
+  bina Rs) + EK alag remark sirf ADMIN ke liye: `Booking office "<office>" (<user>) ne is case ke
+  liye extra service "<naam>" book ki hai — amount Rs X set ki hai.` Remark pehle hi sirf admin ka
+  ho (musadiqa / custom) to ye line usi remark ke upar (do remark nahi). Cashier waghera (non-admin)
+  ho to `Cashier "<naam>"`. Super admin khud book kare to koi alag remark nahi.
+- Admin notification ka title bhi: `Case X: Booking office "<office>" (<user>) ne extra service
+  "<naam>" book ki (Rs X)`.

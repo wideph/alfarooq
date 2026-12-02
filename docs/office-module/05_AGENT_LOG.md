@@ -2606,3 +2606,34 @@ Investigation-first (live DB audit):
   207785200+wideph@users.noreply.github.com`, `credential.https://github.com.username wideph`
   (Credential Manager mein kai GitHub accounts hain; warna bazoq / wideph6 par 403). Global config
   (AQSANDHU) nahi chheda.
+
+## WAVE 66 (2026-12-02) — Payment ke baad set sirf admin + extra service ka admin remark
+
+- **Owner**: case ki first payment receive ho jaye to booking office set of attestation add / change
+  na kar sake, sirf admin; koshish par warning "payment receive ke baad set of attestation sirf admin
+  change kar sakta hai, aap sirf extra service book kar sakte hain". Booking office extra service book
+  kare to admin ko remark: is booking office ne is case ke liye ye extra service book ki aur itni
+  amount set ki.
+- **Code**: naya `attestation-lock.ts` (`isAttestationListLocked` — role admin nahi + case par koi
+  RECEIVED payment); `labels.ts` `ATTESTATION_LOCK_MESSAGE`. Guards: `cases/[id]/set` POST + DELETE,
+  `cases/[id]/attestations` POST + DELETE → 403 + message. `CaseAttestationsTab`: `LockNotice` (amber
+  patti + ExtraServiceModal), set / add / remove par warning toast. `case-services.ts`:
+  `serviceBookedBy` + `serviceRemark({ serviceName, bookedBy })` → `adminText`; `bookCaseService`
+  admin-only remark banata hai (musadiqa / custom-only par usi ek remark mein); `bookedBy` result
+  mein → services route admin notification title. BR34.
+- **Faisle**: "sirf admin" = `role === "admin"` (cashier bhi nahi). Attestations ki list ka add /
+  remove bhi lock mein (warna extra service ke bina attestation barhayi ja sakti thi). Category edit
+  ko nahi chheda.
+- **DB**: koi migration nahi.
+- **Verify**: tsc 0, lint 0. serviceRemark unit 15/15. Local throwaway Postgres (scratchpad, port
+  55466, sab migrations) + dev server 3166: payment se pehle booking set select / badal / attestation
+  add / remove = 200; RECEIVED ke baad booking set POST / DELETE, attestation POST / DELETE = 403 +
+  wahi warning, DB mein kuch nahi badla; admin set badal / attestation remove = 200; booking extra
+  service → [ADMIN,ATTESTATION] remark bina Rs + [ADMIN] `Booking office "Lahore Office" (Ali) ne is
+  case ke liye extra service "Attestation (Board)" book ki hai — amount Rs 2,500 set ki hai.`;
+  musadiqa-only → ek hi ADMIN remark (office + Rs); admin ki service → sirf purana ek remark; admin
+  notification "… Booking office "Lahore Office" (Ali) ne extra service … book ki (Rs 2,500)";
+  payment BOGUS → lock khul gaya (200). (Test ke 2 apne expectation ghalat thay — admin add par 400
+  "pehle se add hai" aur notification query — dono hath se tasdeeq.)
+- **Next step**: live par deploy ke baad booking office user se: received payment wale case par set
+  badalne ki koshish → warning; extra service → admin Remarks inbox.

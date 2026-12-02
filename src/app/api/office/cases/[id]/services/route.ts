@@ -121,7 +121,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       });
       const link = `/office/cases/${id}`;
-      const title = `Case ${result.caseNumber}: extra service "${result.service.name}" (Rs ${toNumber(amount).toLocaleString("en-PK")})`;
+      // §W66: booking office ki booking → admin ko kis office ne book ki.
+      const title = `Case ${result.caseNumber}: ${result.bookedBy ? `${result.bookedBy} ne ` : ""}extra service "${result.service.name}"${result.bookedBy ? " book ki" : ""} (Rs ${toNumber(amount).toLocaleString("en-PK")})`;
       await notifyAdmins({ exclude: session.adminId, type: "case.service", title, link });
       // §W59: department ko saaf — kya karna hai (tafseel case ke Remarks mein).
       if (reissue) {

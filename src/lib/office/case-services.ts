@@ -4,6 +4,7 @@ import type { AdminSession } from "@/lib/auth";
 import { toNumber } from "@/lib/office/money";
 import { caseDeptCommissionCredits, type DeptCommissionKind } from "@/lib/office/dept-commission";
 import { CASE_STATUS_ORDER, type RemarkTarget } from "@/lib/office/workflow";
+import { ROLE_LABELS } from "@/lib/office/permissions";
 
 // §W56 — booking office ki EXTRA SERVICE (case banne ke baad). Ek booking mein
 // kai hissay + ek amount (owner ka faisla):
@@ -79,6 +80,11 @@ const ATTESTATION_KIND_LABEL: Record<ServiceRemarkAttestation["kind"], string> =
 export function serviceRemark(input: {
   // Booking office ka apna diya naam (auto naam nahi — wo hisson ko dohrata hai).
   label?: string | null;
+  // §W66: service ka asal naam (label ya auto) — admin ke remark ke liye.
+  serviceName?: string;
+  // §W66: non-admin ne book ki (maslan 'Booking office "X" (user)') → admin ko
+  // alag remark: kis ne, kaunsi service, kitni amount. Admin khud kare to null.
+  bookedBy?: string | null;
   amountText: string;
   // Service se pehle case ka status.
   fromStatus: string;
@@ -88,7 +94,7 @@ export function serviceRemark(input: {
   attestations: ServiceRemarkAttestation[];
   musadiqa: boolean;
   customName?: string | null;
-}): { text: string; targets: RemarkTarget[] } {
+}): { text: string; targets: RemarkTarget[]; adminText: string | null } {
   const order = CASE_STATUS_ORDER[input.fromStatus] ?? 0;
   const steps: string[] = [];
   const targets = new Set<RemarkTarget>(["ADMIN"]);
@@ -130,6 +136,16 @@ export function serviceRemark(input: {
   }
 
   const adminOnly = targets.size === 1;
+  // §W66 (BR34): booking office (non-admin) ki booking → admin ko saaf remark:
+  // is office ne ye extra service book ki aur itni amount set ki. Raqam sirf
+  // ADMIN wale remark mein (departments ko paisa nahi — §N7). Remark pehle hi
+  // sirf admin ka ho (musadiqa / custom) to wahi EK remark (do nahi).
+  const bookedLine = input.bookedBy
+    ? `${input.bookedBy} ne is case ke liye extra service "${input.serviceName || input.label || "Extra service"}" book ki hai — amount ${input.amountText} set ki hai.`
+    : null;
+  if (bookedLine && adminOnly) {
+    return { text: [bookedLine, ...adminLines].join("\n"), targets: [...targets], adminText: null };
+  }
   const head = `Extra service${input.label ? ` "${input.label}"` : ""}${adminOnly ? ` (${input.amountText})` : ""}`;
   const lines =
     steps.length > 1
@@ -139,7 +155,19 @@ export function serviceRemark(input: {
         : adminLines.length === 1
           ? [`${head} — ${adminLines[0]}`]
           : [`${head}:`, ...adminLines];
-  return { text: lines.join("\n"), targets: [...targets] };
+  return { text: lines.join("\n"), targets: [...targets], adminText: bookedLine };
+}
+
+// §W66: remark / notification ke liye "kis ne book ki" — booking office user ho
+// to office ka naam + user, baqi non-admin ka role + naam; super admin = null.
+export function serviceBookedBy(session: AdminSession, officeName: string | null): string | null {
+  if (session.role === "admin") return null;
+  const who = (session.name || "").trim();
+  if (session.role === "booking_office") {
+    return `Booking office${officeName ? ` "${officeName}"` : ""}${who ? ` (${who})` : ""}`;
+  }
+  const role = ROLE_LABELS[session.role || ""] || session.role || "User";
+  return who ? `${role} "${who}"` : role;
 }
 
 // Is kind ka kaam dobara: department commission ek aur dafa (rounds) aur wo
@@ -171,6 +199,7 @@ export async function bookCaseService(session: AdminSession, caseId: string, inp
         id: true,
         caseNumber: true,
         status: true,
+        bookingOfficeId: true,
         deptCommissionRounds: true,
         deptCommissionChargeFrom: true,
         attestations: { select: { id: true, attestationTypeId: true, order: true, status: true } },
@@ -266,9 +295,21 @@ export async function bookCaseService(session: AdminSession, caseId: string, inp
     }
     await tx.case.update({ where: { id: caseId }, data: caseData });
 
+    // §W66: non-admin ne book ki → kis office / user ne (admin ke remark ke liye).
+    let bookedBy: string | null = null;
+    if (session.role !== "admin") {
+      const officeId = session.bookingOfficeId || item.bookingOfficeId;
+      const office = officeId
+        ? await tx.bookingOffice.findUnique({ where: { id: officeId }, select: { name: true } })
+        : null;
+      bookedBy = serviceBookedBy(session, office?.name ?? null);
+    }
+
     // §W59: EK remark (Remarks tab + warning) — har department ka kaam tarteeb se.
     const remark = serviceRemark({
       label: (input.name || "").trim() || null,
+      serviceName: service.name,
+      bookedBy,
       amountText: `Rs ${toNumber(input.amount).toLocaleString("en-PK")}`,
       fromStatus: item.status,
       reissue: input.reissue,
@@ -287,9 +328,23 @@ export async function bookCaseService(session: AdminSession, caseId: string, inp
         recipients: { create: remark.targets.map((target) => ({ target })) },
       },
     });
+    // §W66: booking office ki booking ka admin ko alag remark (sirf ADMIN —
+    // office, service aur amount).
+    if (remark.adminText) {
+      await tx.caseRemark.create({
+        data: {
+          caseId,
+          text: remark.adminText.slice(0, 2000),
+          createdById: session.adminId,
+          createdByRole: session.role || "unknown",
+          recipients: { create: [{ target: "ADMIN" }] },
+        },
+      });
+    }
 
     return {
       service,
+      bookedBy,
       caseNumber: item.caseNumber,
       fromStatus: item.status,
       toStatus: (caseData.status as string | undefined) ?? item.status,

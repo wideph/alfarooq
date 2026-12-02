@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, Check, Layers, Loader2, Plus, Printer, Stamp, Trash2 } from "lucide-react";
+import { CalendarClock, Check, Layers, Loader2, Lock, PackagePlus, Plus, Printer, Stamp, Trash2 } from "lucide-react";
 import type { AdminNavUser, AdminPermission } from "@/components/admin/AdminNav";
 import { adminCanAny } from "@/components/admin/AdminNav";
 import SectionCard from "@/components/ui/SectionCard";
@@ -9,10 +9,11 @@ import StatTile from "@/components/ui/StatTile";
 import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { formatDate, officeFetch, toInputDate } from "@/lib/office/client";
-import { ATTESTATION_STATUS_LABELS, ATTESTATION_STATUS_STYLES } from "@/lib/office/labels";
+import { ATTESTATION_LOCK_MESSAGE, ATTESTATION_STATUS_LABELS, ATTESTATION_STATUS_STYLES } from "@/lib/office/labels";
 import { ATTESTATION_STATUSES } from "@/lib/office/permissions";
 import { type CaseDetail, type CategorySetWithSteps, inputClass, primaryBtnClass } from "@/lib/office/types";
 import DateCheckBadge from "@/components/office/case/DateCheckBadge";
+import ExtraServiceModal from "@/components/office/case/ExtraServiceModal";
 import type { ToastKind } from "@/components/Toast";
 
 type AttestationType = { id: string; name: string; isActive: boolean };
@@ -44,10 +45,40 @@ export default function CaseAttestationsTab(props: Props) {
   );
 }
 
+// §W66 (BR34): pehli payment RECEIVED ke baad set / attestations ki list sirf
+// super admin badal sakta hai (server bhi rokta hai — attestation-lock.ts).
+// Booking office ke liye raasta: extra service.
+function isListLocked(detail: CaseDetail, admin: AdminNavUser) {
+  return admin.role !== "admin" && detail.payments.some((payment) => payment.status === "RECEIVED");
+}
+
+function LockNotice({ detail, onUpdated, onMessage }: Pick<Props, "detail" | "onUpdated" | "onMessage">) {
+  const [booking, setBooking] = useState(false);
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+      <Lock className="h-4 w-4 shrink-0" />
+      <p className="min-w-[12rem] flex-1">{ATTESTATION_LOCK_MESSAGE}</p>
+      {detail.status !== "CANCELLED" && (
+        <button
+          type="button"
+          onClick={() => setBooking(true)}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-primary-600 px-3 text-xs font-semibold text-white hover:bg-primary-700"
+        >
+          <PackagePlus className="h-4 w-4" /> Extra service book karein
+        </button>
+      )}
+      {booking && (
+        <ExtraServiceModal detail={detail} onClose={() => setBooking(false)} onBooked={onUpdated} onMessage={onMessage} />
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------- Set panel ------------------------------- */
 
-function SetPanel({ detail, admin, onReload, onMessage, setPendingReasons }: Props) {
+function SetPanel({ detail, admin, onUpdated, onReload, onMessage, setPendingReasons }: Props) {
   const canSelect = adminCanAny(admin, ["office:cases:write"]);
+  const locked = canSelect && isListLocked(detail, admin);
   const canGenerate =
     adminCanAny(admin, ["office:attestation:write", ATTESTATION_DEPT_PERMISSION]) || admin.role === "cashier";
   const [sets, setSets] = useState<CategorySetWithSteps[]>([]);
@@ -76,6 +107,11 @@ function SetPanel({ detail, admin, onReload, onMessage, setPendingReasons }: Pro
 
   async function selectSet(set: CategorySetWithSteps) {
     if (set.dimmed || busy) return;
+    // §W66: payment ke baad koshish → warning (API tak nahi jata).
+    if (locked) {
+      onMessage(ATTESTATION_LOCK_MESSAGE, "error");
+      return;
+    }
     setBusy(true);
     const res = await officeFetch<{ setName: string; dates: { pendingReasons: string[] } | null }>(
       `/api/office/cases/${detail.id}/set`,
@@ -145,6 +181,7 @@ function SetPanel({ detail, admin, onReload, onMessage, setPendingReasons }: Pro
         <SkeletonRows rows={2} />
       ) : canSelect ? (
         <div className="space-y-2">
+          {locked && <LockNotice detail={detail} onUpdated={onUpdated} onMessage={onMessage} />}
           {sets.length === 0 && <EmptyState icon={Layers} hint="Is category ke liye koi Set of Attestations nahi (Setup se add karein)" />}
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {sets.map((set) => {
@@ -160,7 +197,9 @@ function SetPanel({ detail, admin, onReload, onMessage, setPendingReasons }: Pro
                       ? "cursor-not-allowed border-slate-200 opacity-50"
                       : selected
                         ? "border-primary-500 bg-primary-50"
-                        : "border-slate-200 hover:border-primary-300"
+                        : locked
+                          ? "cursor-not-allowed border-slate-200 opacity-60"
+                          : "border-slate-200 hover:border-primary-300"
                   }`}
                 >
                   <span className="flex items-center justify-between gap-2 font-semibold text-slate-800">
@@ -185,6 +224,7 @@ function SetPanel({ detail, admin, onReload, onMessage, setPendingReasons }: Pro
 
 function StepsPanel({ detail, admin, onUpdated, onReload, onMessage }: Props) {
   const canEditList = adminCanAny(admin, ["office:cases:write"]);
+  const locked = canEditList && isListLocked(detail, admin);
   const canStatus = adminCanAny(admin, ["office:attestation:write"]);
   // §N7: attestation department sirf steps aage barha sakta hai (PENDING → IN_PROGRESS → DONE).
   const canAtta = !canStatus && adminCanAny(admin, [ATTESTATION_DEPT_PERMISSION]);
@@ -201,6 +241,11 @@ function StepsPanel({ detail, admin, onUpdated, onReload, onMessage }: Props) {
   }, [canEditList]);
 
   async function call(url: string, method: string, json?: unknown, success = "Update ho gaya") {
+    // §W66: payment ke baad attestation add / remove ki koshish → warning.
+    if (locked && (method === "POST" || method === "DELETE")) {
+      onMessage(ATTESTATION_LOCK_MESSAGE, "error");
+      return;
+    }
     setBusy(true);
     const res = await officeFetch<CaseDetail & { dateNotice?: string }>(url, { method, json });
     if (res.ok) {
@@ -425,7 +470,8 @@ function StepsPanel({ detail, admin, onUpdated, onReload, onMessage }: Props) {
                     call(`/api/office/cases/${detail.id}/attestations?attestationId=${a.id}`, "DELETE", undefined, "Attestation remove ho gayi")
                   }
                   aria-label="Attestation remove karein"
-                  className="rounded-lg p-2 text-red-500 hover:bg-red-50"
+                  title={locked ? ATTESTATION_LOCK_MESSAGE : undefined}
+                  className={`rounded-lg p-2 ${locked ? "text-slate-300" : "text-red-500 hover:bg-red-50"}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -448,6 +494,7 @@ function StepsPanel({ detail, admin, onUpdated, onReload, onMessage }: Props) {
           </select>
           <button
             disabled={busy || !addId}
+            title={locked ? ATTESTATION_LOCK_MESSAGE : undefined}
             onClick={async () => {
               await call(`/api/office/cases/${detail.id}/attestations`, "POST", { attestationTypeId: addId }, "Attestation add ho gayi");
               setAddId("");

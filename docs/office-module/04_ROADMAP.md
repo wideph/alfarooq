@@ -111,3 +111,4 @@ to `05_AGENT_LOG.md` when you finish or stop.
 - [x] W63 Roll Number 22–29 par set (v) Board + UV ibcc bhi dim (steps se pehchan); attestation date badge se AI check ka waqt / tareekh hataya.
 - [x] W64 Cases list: Expected printing ki jagah Last activity (kaam + waqt), tarteeb aakhri activity se (naya upar); har audit action se update; purane cases audit history se backfill.
 - [x] W65 1Y BBTE + 2Y BBTE ke baqi Sets of Attestations: Board + Back / Current Navttc (+ Special Mofa), Board; 2Y par izafi Board + QR code ibcc (+ Special Mofa) — DAE 3Y BBTE wale formulas, live par bane.
+- [x] W66 Pehli payment receive ke baad Set of Attestations (chunna / badalna / hatana) aur attestations add / remove sirf admin — booking office ko warning + "Extra service book karein"; booking office ki extra service par admin ko remark (office, service, amount) + notification mein office.

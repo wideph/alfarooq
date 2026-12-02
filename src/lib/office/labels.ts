@@ -145,3 +145,8 @@ export const CUSTOM_LABEL_STYLES: Record<string, string> = {
   slate: "bg-slate-700 text-white",
 };
 export const CUSTOM_LABEL_COLORS = Object.keys(CUSTOM_LABEL_STYLES);
+
+// §W66 — pehli payment RECEIVED hone ke baad Set of Attestations / attestations
+// ki list sirf super admin badal sakta hai (server: attestation-lock.ts).
+export const ATTESTATION_LOCK_MESSAGE =
+  "Payment receive hone ke baad Set of Attestations sirf admin change kar sakta hai. Aap sirf extra service book kar sakte hain.";

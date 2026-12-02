@@ -13,6 +13,7 @@ import { formatDmy, nearestAllowedDate } from "@/lib/office/attestation-dates";
 import { planCaseDates } from "@/lib/office/date-recheck";
 import { safeVerifyCaseDates } from "@/lib/office/date-verify";
 import { creditDeptCommission } from "@/lib/office/dept-commission";
+import { ATTESTATION_LOCK_MESSAGE, isAttestationListLocked } from "@/lib/office/attestation-lock";
 import {
   advanceCourierStage,
   evaluateCaseCompletion,
@@ -34,6 +35,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const item = await findAccessibleCase(session, id, { attestations: true });
     if (!item) return notFound("Case nahi mila");
+    // §W66: pehli payment receive ke baad nayi attestation sirf admin (baqi
+    // extra service se — raqam ke saath).
+    if (await isAttestationListLocked(session, id)) return forbidden(ATTESTATION_LOCK_MESSAGE);
     const body = await request.json();
     const attestationTypeId = typeof body.attestationTypeId === "string" ? body.attestationTypeId : "";
     const type = await prisma.attestationType.findUnique({ where: { id: attestationTypeId } });
@@ -235,6 +239,8 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
   const item = await findAccessibleCase(session, id);
   if (!item) return notFound("Case nahi mila");
+  // §W66: pehli payment receive ke baad attestation sirf admin hataye.
+  if (await isAttestationListLocked(session, id)) return forbidden(ATTESTATION_LOCK_MESSAGE);
   const attestationId = new URL(request.url).searchParams.get("attestationId") || "";
   const row = await prisma.caseAttestation.findFirst({ where: { id: attestationId, caseId: id } });
   if (!row) return notFound("Attestation nahi mili");
