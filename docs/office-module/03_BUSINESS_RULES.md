@@ -744,3 +744,33 @@ Owner (2026-11-28): dono par sirf (i) / (ii) the. Ab (live, `scripts/office-bbte
   ho to `Cashier "<naam>"`. Super admin khud book kare to koi alag remark nahi.
 - Admin notification ka title bhi: `Case X: Booking office "<office>" (<user>) ne extra service
   "<naam>" book ki (Rs X)`.
+
+## BR35. Admin ka manual courier kharcha + payment request ka force accept — §W67
+
+- **Manual courier kharcha** (sirf super admin; Finance → "Department kharche" → "Manual courier
+  kharcha"): kuch cases system mein nahi hote magar courier department un ka courier karta hai.
+  Form: courier user (role courier ya `office:courier:write`; jis ne jeb se diya), **Courier** Rs,
+  **Bykea** Rs (kam az kam ek > 0), date, **wajah LAZMI**, case (optional, search — tamam offices,
+  delivered bhi). Har raqam alag row, description `Admin (manual) · Courier|Bykea: <wajah>`.
+  - Wapsi: Courier → user ka "Courier kharcha" (Admin se wasooli baqi +); Bykea → user ka "Other
+    expenses" (BR23 jaisa). Payable expenses KPI / Pay / advance sab pehle jaisa.
+  - **Case NA chuna**: `CompanyExpense` category `DEPT_COURIER` / `DEPT_BYKEA`, paidByAdminId = user
+    — sirf admin profit se minus (companyExpenses), kisi office / case par nahi.
+  - **Case chuna** (maslan ek case ka dobara courier): us case ka `CaseExpense` kind COURIER / BYKEA
+    (paidByAdminId = user, createdById = admin) — manzoor shuda department kharche jaisa: commission
+    office ka rule (`syncCommissionExpenseDeductions`), partner pool (`syncProfitShare`), admin profit.
+  - Review (BR20) nahi — admin khud daal raha hai. Hatana: admin / cashier user ki Details list se
+    (pehle wala DELETE). Audit `dept.expense.manual` (case ho to case ki Last activity "Kharcha");
+    courier user ko notification (wajah ke saath).
+- **Force accept**: admin ki bheji hui payment request user / member ne abhi accept nahi ki to super
+  admin "Force accept" kar sakta hai — department user (`DeptPayoutRequest`: Finance → Department
+  kharche ki pending list + Details drawer) aur booking office member (`PayoutRequest`: Finance →
+  Pending payout requests). Asar bilkul normal accept jaisa (commission / member payout ki PAYOUT
+  DEBIT ledger row, kharchon ki wapsi paid). Pehchan:
+  - Ledger remarks: dept `<remarks> — Force accept (admin: <naam>)`, member `Payout force accept
+    (admin: <naam>) — <remarks>`.
+  - Audit action `dept-payout.force-accept` / `payout.force-accept` (after mein `forced`, `forcedBy`).
+  - API rows `forced: true` (ACCEPTED aur decidedById ≠ receiver) → har list mein chip "Force accept
+    (admin)" (admin, Mera account, member ka view).
+  - Notification: request banane wala + jis user / member ki payment thi.
+  - Sirf `role = admin`; cashier ya koi aur user nahi (403).

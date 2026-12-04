@@ -11,7 +11,9 @@ import { hasAnyDeptCommissionPermission } from "@/lib/office/dept-commission";
 import { commissionExpenseTag } from "@/lib/office/expense-deduction";
 import {
   CASE_DEPT_EXPENSE_KINDS,
+  companyExpenseBucket,
   deptExpenseTotals,
+  isForcedDeptPayout,
   emptyDeptExpenseTotals,
   isCaseDeptExpenseKind,
   reimbursementBucket,
@@ -68,7 +70,7 @@ export async function GET(request: NextRequest) {
         where: { paidByAdminId: requested },
         orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
         take: 200,
-        select: { id: true, amount: true, description: true, expenseDate: true, createdAt: true },
+        select: { id: true, amount: true, description: true, expenseDate: true, createdAt: true, category: true },
       }),
       prisma.deptPayoutRequest.findMany({
         where: { adminId: requested },
@@ -130,7 +132,8 @@ export async function GET(request: NextRequest) {
       });
     }
     for (const row of other) {
-      lists.other.push({
+      // §W67: admin ka bina-case courier kharcha courier list mein (Bykea / other → other).
+      lists[companyExpenseBucket(row.category)].push({
         id: row.id,
         amount: row.amount,
         description: row.description,
@@ -160,6 +163,8 @@ export async function GET(request: NextRequest) {
           createdAt: row.createdAt,
           decidedAt: row.decidedAt,
           createdByName: names[row.createdById] || null,
+          // §W67: user ke bajaye admin ne accept ki (force accept).
+          forced: isForcedDeptPayout(row),
         })),
         reviews: reviews.map((row) => ({
           id: row.id,

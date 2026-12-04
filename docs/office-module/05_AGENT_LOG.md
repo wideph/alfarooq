@@ -2637,3 +2637,35 @@ Investigation-first (live DB audit):
   "pehle se add hai" aur notification query — dono hath se tasdeeq.)
 - **Next step**: live par deploy ke baad booking office user se: received payment wale case par set
   badalne ki koshish → warning; extra service → admin Remarks inbox.
+
+## WAVE 67 (2026-12-04) — Manual courier kharcha + payment request force accept
+
+- **Owner**: (1) admin manual courier kharcha daal sake, bina case, wajah ke saath; system se bahar
+  wale cases ka courier — admin profit se minus, kisi office par nahi; chahe to case chune (ek case ka
+  dobara courier) → us case ke kharche mein courier + Bykea dobara, booking office ke share se pehle
+  wale formula se. Har dafa do kharche: courier → courier user ka Courier kharcha, Bykea → us ka Other
+  expenses. (2) Admin apni bheji payment request force accept kar sake; log mein nazar aaye.
+- **Code**: `dept-expenses.ts` — `DEPT_COURIER` / `DEPT_BYKEA` categories, `companyExpenseBucket`
+  (totals + lists), `isForcedDeptPayout`. Naya `manual-courier-expense.ts` (`courierDeptUsers`,
+  `addManualCourierExpense` — ek transaction, case par `syncCommissionExpenseDeductions`) + route
+  `dept-expenses/manual` (GET users / ?q= cases, POST; sirf role admin; after: audit, syncProfitShare,
+  notification). Force accept: `dept-payouts/[id]` + `payouts/[id]` (non-receiver admin = forced →
+  ledger remarks, audit action, receiver notification); list APIs + `dept-expenses` requests par
+  `forced`. UI: `ManualCourierExpenseModal` (user, Courier / Bykea, date, wajah, case search, asar ka
+  khulasa), `DeptExpenses` (button + `isSuperAdmin`), `DeptRequestList` (`canForce` → "Force accept"
+  + confirm; chip), `DeptExpensesDrawer`, `PendingPayouts` (Force accept), `MemberFinanceView` chip.
+  BR35.
+- **DB**: koi migration nahi (CompanyExpense.category text hai).
+- **Verify**: tsc 0, lint 0. Local throwaway Postgres (scratchpad, port 55466) + dev server 3167:
+  42 checks — GET users / ?q / 403; POST validation (raqam, wajah, ghair-courier user, booking / courier
+  user 403); bina case → DEPT_COURIER 300 + DEPT_BYKEA 200, courier +300 / other +200, lists, user ka
+  apna view; case ke saath → CaseExpense COURIER 400 + BYKEA 100 (paidBy courier), case detail, audit,
+  notification, Last activity; force accept dept (403 non-admin, forced true admin + Mera account, paid
+  +250), commission force → ledger `commission — Force accept (admin: Super)`, user ka apna accept
+  forced false; member payout force → ledger `Payout force accept (admin: Super) — Easypaisa`, member
+  view forced, audit actions, notifications; manual row delete → hisaab se nikla. (Commission wala
+  check pehli dafa 500: `getOfficeDirectory` ka `.next/cache` mein pichle run ka office id — test mahol;
+  courier ko local office ki DEPT_COMMISSION row de kar dobara: 200 + sahi ledger / audit /
+  notification.)
+- **Next step**: live par admin Finance → Department kharche → "Manual courier kharcha" se ek entry +
+  kisi pending request par "Force accept" check kare.

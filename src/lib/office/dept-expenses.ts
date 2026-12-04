@@ -34,6 +34,17 @@ export const CASE_DEPT_EXPENSE_LABELS: Record<CaseDeptExpenseKind, string> = {
   BYKEA: "Bykea charges",
 };
 export const DEPT_OTHER_EXPENSE_CATEGORY = "DEPT_OTHER";
+// §W67: admin ka MANUAL courier / Bykea kharcha jo kisi case se nahi (system se
+// bahar wale cases ka courier) — CompanyExpense (sirf admin profit se minus,
+// kisi office par nahi), paidByAdminId = courier user. Courier → user ka
+// "Courier kharcha" hisaab; Bykea → "Other expenses" (BR23 jaisa).
+export const DEPT_COURIER_EXPENSE_CATEGORY = "DEPT_COURIER";
+export const DEPT_BYKEA_EXPENSE_CATEGORY = "DEPT_BYKEA";
+
+// CompanyExpense (department user ka) kis wapsi hisaab mein.
+export function companyExpenseBucket(category: string | null | undefined): "courier" | "other" {
+  return category === DEPT_COURIER_EXPENSE_CATEGORY ? "courier" : "other";
+}
 
 export function isCaseDeptExpenseKind(value: unknown): value is CaseDeptExpenseKind {
   return typeof value === "string" && (CASE_DEPT_EXPENSE_KINDS as readonly string[]).includes(value);
@@ -43,6 +54,12 @@ export function isCaseDeptExpenseKind(value: unknown): value is CaseDeptExpenseK
 // null) → courier.
 export function reimbursementBucket(kind: string | null | undefined): "courier" | "other" {
   return kind === BYKEA_EXPENSE_KIND ? "other" : "courier";
+}
+
+// §W67: payment request user ke bajaye kisi aur (super admin) ne accept ki =
+// FORCE accept. (Accept sirf receiver ya super admin kar sakta hai.)
+export function isForcedDeptPayout(row: { status: string; adminId: string; decidedById: string | null }) {
+  return row.status === "ACCEPTED" && Boolean(row.decidedById) && row.decidedById !== row.adminId;
 }
 
 export function isDeptPayoutKind(value: unknown): value is DeptPayoutKind {
@@ -74,7 +91,7 @@ export async function deptExpenseTotals(adminIds?: string[]): Promise<Map<string
       _sum: { amount: true },
     }),
     prisma.companyExpense.groupBy({
-      by: ["paidByAdminId"],
+      by: ["paidByAdminId", "category"],
       where: { paidByAdminId: paidBy },
       _sum: { amount: true },
     }),
@@ -101,7 +118,8 @@ export async function deptExpenseTotals(adminIds?: string[]): Promise<Map<string
   }
   for (const row of otherRows) {
     if (!row.paidByAdminId) continue;
-    const bucket = of(row.paidByAdminId).other;
+    // §W67: admin ka bina-case courier kharcha → courier hisaab; baqi other.
+    const bucket = of(row.paidByAdminId)[companyExpenseBucket(row.category)];
     bucket.total = bucket.total.plus(dec(row._sum.amount));
   }
   for (const row of requestRows) {

@@ -66,6 +66,8 @@ export async function GET(request: NextRequest) {
         ...p,
         createdByName: names[p.createdById] || null,
         decidedByName: p.decidedById ? names[p.decidedById] || null : null,
+        // §W67: member ke linked user ke bajaye admin ne accept ki (force accept).
+        forced: p.status === "ACCEPTED" && Boolean(p.decidedById) && p.decidedById !== p.member.adminId,
       }))
     )
   );

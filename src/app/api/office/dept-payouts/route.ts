@@ -9,7 +9,7 @@ import { parseAmount, toNumber } from "@/lib/office/money";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/office/permissions";
 import { cleanText, parseDateOnly, todayPakistan, toJson } from "@/lib/office/serializers";
 import { deptCommissionKindsOf, hasAnyDeptCommissionPermission } from "@/lib/office/dept-commission";
-import { DEPT_PAYOUT_STATUSES, deptExpenseTotals, isDeptPayoutKind } from "@/lib/office/dept-expenses";
+import { DEPT_PAYOUT_STATUSES, deptExpenseTotals, isDeptPayoutKind, isForcedDeptPayout } from "@/lib/office/dept-expenses";
 import { DEPT_PAYOUT_KIND_LABELS } from "@/lib/office/labels";
 
 export const preferredRegion = ["sin1"];
@@ -49,6 +49,8 @@ export async function GET(request: NextRequest) {
           userName: names[row.adminId] || null,
           createdByName: names[row.createdById] || null,
           decidedByName: row.decidedById ? names[row.decidedById] || null : null,
+          // §W67: admin ne user ki jagah accept ki.
+          forced: isForcedDeptPayout(row),
         }))
       )
     );

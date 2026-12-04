@@ -194,7 +194,8 @@ export default function MemberFinanceView({ admin }: { admin: AdminNavUser }) {
                             r.status === "ACCEPTED" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
                           }`}
                         >
-                          {r.status === "ACCEPTED" ? "Accepted" : "Rejected"}
+                          {/* §W67: member ke bajaye admin ne accept kiya. */}
+                          {r.status === "ACCEPTED" ? (r.forced ? "Force accept (admin)" : "Accepted") : "Rejected"}
                         </span>
                       )}
                     </li>

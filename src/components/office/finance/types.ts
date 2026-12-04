@@ -263,6 +263,8 @@ export type PayoutRequestRow = {
   status: "PENDING" | "ACCEPTED" | "REJECTED";
   createdAt: string;
   createdByName?: string | null;
+  // §W67: member ke bajaye admin ne accept kiya (force accept).
+  forced?: boolean;
   member: { id: string; name: string; adminId: string | null } | null;
   bookingOffice: { id: string; name: string } | null;
 };
@@ -473,6 +475,8 @@ export type DeptPayoutRequestRow = {
   status: "PENDING" | "ACCEPTED" | "REJECTED";
   createdAt: string;
   createdByName: string | null;
+  // §W67: user ke bajaye admin ne accept ki (force accept).
+  forced?: boolean;
 };
 
 export type DeptExpenseRow = {
@@ -535,6 +539,7 @@ function deptPayoutRow(raw: any): DeptPayoutRequestRow {
     status,
     createdAt: String(raw?.createdAt ?? ""),
     createdByName: raw?.createdByName ? String(raw.createdByName) : null,
+    forced: Boolean(raw?.forced),
   };
 }
 

@@ -40,6 +40,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return forbidden("Payment sirf wahi user accept kar sakta hai jis ko mili");
       }
       if (payout.status !== "PENDING") return badRequest("Request pehle se decide ho chuki");
+      // §W67: user ke bajaye super admin accept kare = FORCE accept (ledger
+      // remarks, audit action aur user ko notification mein saaf).
+      const forced = !isReceiver;
+      const forceNote = `Force accept (admin${session.name ? `: ${session.name}` : ""})`;
 
       // Commission payout ledger row ko booking office chahiye: user ki aakhri
       // DEPT_COMMISSION entry ka office → pehla active office (purana payout
@@ -77,7 +81,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
                 amount: payout.amount,
                 entryDate: payout.entryDate,
                 method: payout.method,
-                remarks: payout.remarks,
+                remarks: forced ? [payout.remarks, forceNote].filter(Boolean).join(" — ") : payout.remarks,
                 createdById: payout.createdById,
               },
             });
@@ -97,18 +101,27 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
       after(async () => {
         await logOfficeAction(session, {
-          action: "dept-payout.accept",
+          action: forced ? "dept-payout.force-accept" : "dept-payout.accept",
           entity: "DeptPayoutRequest",
           entityId: id,
           before: { status: payout.status },
-          after: updated,
+          after: forced ? { ...updated, forced: true, forcedBy: session.name || session.adminId } : updated,
         });
         await notifyUsers([payout.createdById], {
           exclude: session.adminId,
           type: "request.decided",
-          title: `${label} ki payment accept ho gayi: Rs ${toNumber(payout.amount).toLocaleString("en-PK")}`,
+          title: `${label} ki payment ${forced ? "admin ne force accept ki" : "accept ho gayi"}: Rs ${toNumber(payout.amount).toLocaleString("en-PK")}`,
           link: "/office/finance",
         });
+        // §W67: force accept → jis user ki payment thi us ko bhi pata chale.
+        if (forced) {
+          await notifyUsers([payout.adminId], {
+            exclude: session.adminId,
+            type: "request.decided",
+            title: `Admin ne aap ki ${label} ki payment Rs ${toNumber(payout.amount).toLocaleString("en-PK")} force accept kar di`,
+            link: "/office/finance",
+          });
+        }
       });
       return NextResponse.json(toJson(updated));
     }

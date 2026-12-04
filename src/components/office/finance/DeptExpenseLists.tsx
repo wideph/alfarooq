@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, Loader2, Trash2, X } from "lucide-react";
+import { Check, Loader2, ShieldCheck, Trash2, X } from "lucide-react";
 import { formatDate, formatMoney, officeFetch } from "@/lib/office/client";
 import { caseDetailHref } from "@/lib/office/case-nav";
 import { DEPT_PAYOUT_KIND_LABELS, DEPT_PAYOUT_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/office/labels";
@@ -218,7 +218,8 @@ export function DeptReviewList({
   );
 }
 
-// mode "receiver" = dept user (Mil gaya / Nahi mila); "admin" = cancel.
+// mode "receiver" = dept user (Mil gaya / Nahi mila); "admin" = cancel (+ §W67
+// super admin: "Force accept" — user ki jagah accept, har jagah chip ke saath).
 export function DeptRequestList({
   rows,
   mode,
@@ -226,6 +227,7 @@ export function DeptRequestList({
   onChanged,
   onToast,
   showUser,
+  canForce,
 }: {
   rows: DeptPayoutRequestRow[];
   mode: "receiver" | "admin" | "view";
@@ -233,11 +235,20 @@ export function DeptRequestList({
   onChanged: () => Promise<void> | void;
   onToast: (message: string, kind: ToastKind) => void;
   showUser?: boolean;
+  canForce?: boolean;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
 
   async function decide(row: DeptPayoutRequestRow, action: "accept" | "reject") {
     if (action === "reject" && mode === "admin" && !confirm("Ye payment request cancel karein?")) return;
+    const forcing = action === "accept" && mode === "admin";
+    if (
+      forcing &&
+      !confirm(
+        `${row.userName || "User"} ne abhi ye payment (${formatMoney(row.amount)}) accept nahi ki. Aap admin ki taraf se FORCE accept karein? Ye log mein "Force accept (admin)" likha jayega.`
+      )
+    )
+      return;
     setBusy(row.id);
     const res = await officeFetch(`/api/office/dept-payouts/${row.id}`, { method: "POST", json: { action } });
     setBusy(null);
@@ -247,7 +258,9 @@ export function DeptRequestList({
     }
     onToast(
       action === "accept"
-        ? `${formatMoney(row.amount)} mil gaye — hisaab update`
+        ? forcing
+          ? `${formatMoney(row.amount)} force accept ho gaye — hisaab update`
+          : `${formatMoney(row.amount)} mil gaye — hisaab update`
         : mode === "admin"
           ? "Request cancel ho gayi"
           : "Request wapas kar di",
@@ -270,6 +283,11 @@ export function DeptRequestList({
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CHIP[row.status]}`}>
                 {DEPT_PAYOUT_STATUS_LABELS[row.status]}
               </span>
+              {row.forced && (
+                <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800">
+                  Force accept (admin)
+                </span>
+              )}
             </p>
             <p className="text-xs text-slate-500">
               {formatDate(row.entryDate)}
@@ -300,6 +318,18 @@ export function DeptRequestList({
                   <X className="h-3.5 w-3.5" /> Nahi mila
                 </button>
               </>
+            )}
+            {row.status === "PENDING" && mode === "admin" && canForce && (
+              <button
+                type="button"
+                disabled={busy === row.id}
+                onClick={() => void decide(row, "accept")}
+                title="User ki jagah admin accept kare — log mein Force accept likha jata hai"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+              >
+                {busy === row.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                Force accept
+              </button>
             )}
             {row.status === "PENDING" && mode === "admin" && (
               <button

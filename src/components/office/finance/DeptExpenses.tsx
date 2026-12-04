@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { HandCoins, Receipt } from "lucide-react";
+import { HandCoins, Plus, Receipt } from "lucide-react";
 import { formatMoney, officeFetch } from "@/lib/office/client";
 import { ROLE_LABELS } from "@/lib/office/permissions";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
@@ -10,6 +10,7 @@ import type { ToastKind } from "@/components/Toast";
 import { EmptyState, SectionHeader, TableSkeleton, dueToneClass } from "./ui";
 import DeptPayModal, { deptPayable } from "./DeptPayModal";
 import DeptExpensesDrawer from "./DeptExpensesDrawer";
+import ManualCourierExpenseModal from "./ManualCourierExpenseModal";
 import { DeptRequestList } from "./DeptExpenseLists";
 import {
   normalizeDeptPayouts,
@@ -42,10 +43,14 @@ function MoneyCell({ money }: { money: DeptMoney }) {
 export default function DeptExpenses({
   users,
   onToast,
+  isSuperAdmin = false,
 }: {
   users: DeptCommissionSummaryUser[] | null;
   onToast: (message: string, kind: ToastKind) => void;
+  // §W67: super admin — manual courier kharcha + payment request force accept.
+  isSuperAdmin?: boolean;
 }) {
+  const [manualOpen, setManualOpen] = useState(false);
   const [pay, setPay] = useState<{ user: DeptCommissionSummaryUser; kind: DeptPayoutKind } | null>(null);
   const [detailTarget, setDetailTarget] = useState<DeptCommissionSummaryUser | null>(null);
   const [pending, setPending] = useState<DeptPayoutRequestRow[] | null>(null);
@@ -90,6 +95,18 @@ export default function DeptExpenses({
         title="Department kharche (Courier / Other) — admin se wasooli"
         count={users ? rows.length : undefined}
       />
+      {isSuperAdmin && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setManualOpen(true)}
+            title="Jo case system mein nahi, ya kisi case ka dobara courier"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-primary-600 px-3 text-xs font-semibold text-white hover:bg-primary-700"
+          >
+            <Plus className="h-4 w-4" /> Manual courier kharcha
+          </button>
+        </div>
+      )}
       {reviewCount > 0 && (
         <Link
           href="/office/payments?view=expenses"
@@ -167,6 +184,7 @@ export default function DeptExpenses({
             empty=""
             onChanged={loadPending}
             onToast={onToast}
+            canForce={isSuperAdmin}
           />
         </div>
       )}
@@ -175,8 +193,14 @@ export default function DeptExpenses({
         <DeptPayModal user={pay.user} kind={pay.kind} onClose={() => setPay(null)} onToast={onToast} />
       )}
       {detailTarget && (
-        <DeptExpensesDrawer user={detailTarget} onClose={() => setDetailTarget(null)} onToast={onToast} />
+        <DeptExpensesDrawer
+          user={detailTarget}
+          onClose={() => setDetailTarget(null)}
+          onToast={onToast}
+          canForce={isSuperAdmin}
+        />
       )}
+      {manualOpen && <ManualCourierExpenseModal onClose={() => setManualOpen(false)} onToast={onToast} />}
     </section>
   );
 }

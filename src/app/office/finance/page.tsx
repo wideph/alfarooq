@@ -259,7 +259,7 @@ function FinanceDashboard({
       <DeptCommissions users={deptUsers} onToast={setMessage} />
 
       {/* 2c. §W51 Department kharche (courier / other) — admin se wasooli */}
-      <DeptExpenses users={deptUsers} onToast={setMessage} />
+      <DeptExpenses users={deptUsers} onToast={setMessage} isSuperAdmin={isSuperAdmin} />
 
       {/* 3. Users' accounts (grouped by office) */}
       <UsersAccounts
@@ -270,7 +270,7 @@ function FinanceDashboard({
       />
 
       {/* 4. Pending payout requests — status only */}
-      <PendingPayouts requests={payoutRequests} />
+      <PendingPayouts requests={payoutRequests} canForce={isSuperAdmin} onChanged={loadPayoutRequests} onToast={setMessage} />
 
       {/* 5. Payments received */}
       <PaymentsReceived />

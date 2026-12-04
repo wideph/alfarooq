@@ -43,6 +43,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return forbidden("Payout sirf member ka linked user accept kar sakta hai");
       }
       if (payout.status !== "PENDING") return badRequest("Request pehle se decide ho chuki");
+      // §W67: member ke linked user ke bajaye super admin accept kare = FORCE accept.
+      const forced = !isLinkedAdmin;
+      const forceNote = `Payout force accept (admin${session.name ? `: ${session.name}` : ""})`;
 
       let updated;
       try {
@@ -60,7 +63,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
                 amount: payout.amount,
                 entryDate: payout.entryDate,
                 method: payout.method,
-                remarks: `Payout accept — ${payout.remarks || ""}`.trim(),
+                remarks: forced
+                  ? [forceNote, payout.remarks].filter(Boolean).join(" — ")
+                  : `Payout accept — ${payout.remarks || ""}`.trim(),
                 createdById: session.adminId,
               },
             });
@@ -86,19 +91,28 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
       after(async () => {
         await logOfficeAction(session, {
-          action: "payout.accept",
+          action: forced ? "payout.force-accept" : "payout.accept",
           entity: "PayoutRequest",
           entityId: id,
           before: { status: payout.status },
-          after: updated,
+          after: forced ? { ...updated, forced: true, forcedBy: session.name || session.adminId } : updated,
         });
         // Request creator ko notify (wo linked admin nahi bhi ho sakta).
         await notifyUsers([payout.createdById], {
           exclude: session.adminId,
           type: "request.decided",
-          title: `Payout accept ho gaya: Rs ${toNumber(payout.amount)}`,
+          title: `Payout ${forced ? "admin ne force accept kiya" : "accept ho gaya"}: Rs ${toNumber(payout.amount)}`,
           link: "/office/finance",
         });
+        // §W67: force accept → member ke linked user ko bhi pata chale.
+        if (forced && payout.member.adminId) {
+          await notifyUsers([payout.member.adminId], {
+            exclude: session.adminId,
+            type: "request.decided",
+            title: `Admin ne aap ka payout Rs ${toNumber(payout.amount).toLocaleString("en-PK")} force accept kar diya`,
+            link: "/office/finance",
+          });
+        }
       });
 
       return NextResponse.json(toJson(updated));

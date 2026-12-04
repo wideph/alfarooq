@@ -14,10 +14,13 @@ export default function DeptExpensesDrawer({
   user,
   onClose,
   onToast,
+  canForce,
 }: {
   user: DeptCommissionSummaryUser;
   onClose: () => void;
   onToast: (message: string, kind: ToastKind) => void;
+  // §W67: super admin — pending request "Force accept".
+  canForce?: boolean;
 }) {
   const [data, setData] = useState<DeptExpensesPayload | null>(null);
   const [error, setError] = useState("");
@@ -104,6 +107,7 @@ export default function DeptExpensesDrawer({
                   empty="Abhi koi payment request nahi"
                   onChanged={load}
                   onToast={onToast}
+                  canForce={canForce}
                 />
               </section>
             </>
