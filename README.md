@@ -69,16 +69,10 @@ The app talks to `DATABASE_URL` through Prisma's `pg` driver adapter
 `pgbouncer=true` flag is only read by Prisma CLI tools; the app strips it.
 `DIRECT_URL` is still used by `prisma migrate`.
 
-**Database tables:** Supabase SQL Editor mein paste karke Run karein (database ki har halat mein
-mehfooz — dobara chalane se kuch kharab nahi hota):
+**Database tables:** run once in Supabase SQL Editor before first deploy:
 
-- `prisma/manual/all-migrations.sql` — tamam Prisma migrations EK file mein; jo pehle se lagi hain
-  chhod deti hai, baqi chala kar `_prisma_migrations` mein darj karti hai (phir `prisma migrate deploy`
-  / AW-K ki auto migration kuch dobara nahi chalati). Nayi migration ke baad: `npm run db:manual-sql`.
-- Sirf naye project par ek dafa: `supabase/migrations/002_storage_bucket.sql` (storage bucket).
-
-`supabase/migrations/001…` / `003…` purani hain — ab mat chalayein (in se bana database `_prisma_migrations`
-ke baghair hota hai → `prisma migrate deploy` P3005 deta hai; hal: upar wali file).
+- `supabase/migrations/001_initial_schema.sql`
+- `supabase/migrations/002_storage_bucket.sql`
 
 Then seed admin locally: `npm run db:seed` (with `.env` set), or insert admin via Supabase.
 
@@ -123,7 +117,7 @@ design, business rules, roadmap and agent log live in `docs/office-module/`.
   R2. Only videos bigger than 10 MB need the CORS rule (clear error otherwise).
 - Expected printing date uses the bot AI configured in Admin → Settings (falls back
   to weekend-only skipping when no AI key is set); override from `/office/setup`.
-- Migrations: `npx prisma migrate deploy`, or paste `prisma/manual/all-migrations.sql` into the
-  Supabase SQL editor (all migrations, safe to re-run).
+- Migration: `prisma/migrations/20261001120000_office_module/migration.sql`
+  (`npx prisma migrate deploy`, or paste into the Supabase SQL editor).
 - Optional defaults: `npx tsx scripts/seed-office-defaults.ts`
 - Smoke test against a running server: `npx tsx scripts/test-office.ts`

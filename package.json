@@ -12,7 +12,6 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
-    "db:manual-sql": "node scripts/build-manual-migration-sql.cjs",
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate && node scripts/copy-pdf-worker.js",
     "sync-admin": "tsx scripts/sync-admin-password.ts",

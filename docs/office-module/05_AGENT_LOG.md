@@ -2710,3 +2710,16 @@ Investigation-first (live DB audit):
   2 dafa → theek. Build script: P3005 / P1001 hal, 6543→5432 derive, alfarooq band. tsc 0, lint 0.
 - **Next step**: owner AW-K ke Supabase SQL editor mein `prisma/manual/all-migrations.sql` chalaye →
   natija 32 "lagi hui" → Vercel Redeploy. Phir bhi error ho to Vercel build log / screenshot se aage.
+
+## NOTE (2026-12-08) — AW-K wali tabdeeliyan alfarooq se WAPAS (owner)
+
+- **Owner**: alfarooq aur AW-K **do alag projects** hain; AW-K ke liye ki gayi tabdeeliyon se alfarooq
+  par bhi error aaya — alfarooq se reverse karo.
+- **Kiya**: `git revert` e07176a (AW-K auto migration: `scripts/vercel-build.cjs`, vercel.json
+  buildCommand, `.env.example` AUTO_MIGRATE, CLAUDE.md AW-K hissa) + 654c43d (`prisma/manual/
+  all-migrations.sql`, `scripts/build-manual-migration-sql.cjs`, `db:manual-sql`, README / 00_README /
+  CLAUDE.md). Code ab bilkul W67 (c23d845) jaisa; vercel.json phir `prisma generate && next build`.
+  Ye log append-only hai, is liye upar ke do NOTE rehne diye — woh ab alfarooq par lagu NAHI.
+- **Qaida**: AW-K ka koi kaam alfarooq repo / project mein nahi; alfarooq ka code AW-K par sirf owner ki
+  seedhi hidayat se. AW-K repo ko is revert mein nahi chhuwa.
+- **Next step**: alfarooq Vercel par naya deploy (revert commit) kamyab ho — owner check kare.
