@@ -2687,3 +2687,26 @@ Investigation-first (live DB audit):
   lint 0.
 - **Push**: origin main, phir AW-K `main` force-with-lease (96c030b → naya). AW-K ke Vercel project
   mein DATABASE_URL + DIRECT_URL hone chahiye (warna build rukega, purani site chalti rahegi).
+
+## NOTE (2026-12-07) — AW-K deployment fail (P3005) + Supabase SQL editor ki ek file
+
+- **Owner**: AW-K ki database deployment fail, aur bhi errors — theek karo; batao Supabase SQL editor
+  mein kaun si migrations chalani hain.
+- **Wajah (sab se mumkin)**: README ke mutabiq AW-K ka database `supabase/migrations/001…` SQL se bana
+  tha → `_prisma_migrations` nahi → auto `prisma migrate deploy` = **P3005** (schema khali nahi) → build
+  fail (local par bilkul yehi reproduce hua). Vercel logs hamare paas nahi — owner se log manga.
+- **Code**: `scripts/build-manual-migration-sql.cjs` (`npm run db:manual-sql`, `--check`) →
+  `prisma/manual/all-migrations.sql`: tamam 32 migrations EK transaction; har migration DO block mein —
+  `_prisma_migrations` mein lagi hui darj ho to skip, warna EXECUTE + Prisma jaisi row (sha256 checksum,
+  LF content = Vercel wala); fail / adhuri row → rolled_back; init → IF NOT EXISTS + FK guard; aakhir
+  mein natija SELECT. `vercel-build.cjs`: migrate output parh kar P3005 / P3009 / P3018 / P1001… ka Roman
+  Urdu hal; DIRECT_URL na ho to Supabase pooler 6543 wale DATABASE_URL se 5432 URL. README (purani
+  001 / 003 SQL ki jagah ye file), 00_README rule 6, CLAUDE.md.
+- **Verify** (local Postgres 18, scratchpad, port 55466): khali DB → 32 lagi, `migrate deploy` = No
+  pending, schema dump Prisma wale DB jaisa hubahu; purana supabase 001+003 + 2 July migrations baghair
+  record + data → 32 lagi, data salamat, farq sirf 2 `updatedAt` default; Prisma se 7 purani +
+  office_module ki fail row (P3009 reproduce) → 7 skip, fail row rolled back, 25 lagi, deploy No
+  pending; pura migrated office_test → 32 skip, kuch nahi badla; ek hi simple query (SQL editor jaisa)
+  2 dafa → theek. Build script: P3005 / P1001 hal, 6543→5432 derive, alfarooq band. tsc 0, lint 0.
+- **Next step**: owner AW-K ke Supabase SQL editor mein `prisma/manual/all-migrations.sql` chalaye →
+  natija 32 "lagi hui" → Vercel Redeploy. Phir bhi error ho to Vercel build log / screenshot se aage.

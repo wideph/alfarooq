@@ -50,6 +50,9 @@ sub-part of the existing Alfarooq Services Next.js project.
    idempotent (`IF NOT EXISTS`) like the existing ones. Keep `schema.prisma` and the
    SQL in sync. There is no local DB in the dev environment, so verify with
    `npx prisma validate`, `npx prisma generate` and `npm run typecheck`.
+   After adding a migration run `npm run db:manual-sql` and commit the regenerated
+   `prisma/manual/all-migrations.sql` (the single file owners paste into the Supabase
+   SQL editor; `npm run db:manual-sql -- --check` fails when it is stale).
 7. **Verify before logging "done":** `npm run typecheck` must pass. Run `npm run lint`
    when you touched many files.
 8. **Money is `Decimal(12,2)` in Prisma**, never `Float`. Convert with `Number()` only

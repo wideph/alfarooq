@@ -37,3 +37,6 @@ Before touching anything under `src/app/office`, `src/app/api/office`,
 - Vercel build = `scripts/vercel-build.cjs`: AW-K ki **production** deployment par build se pehle
   `prisma migrate deploy` khud chalta hai (fail → build fail, purani deployment live). alfarooq par
   band — wahan live migration sirf owner ki ijazat se. `AUTO_MIGRATE=1/0` env var se override.
+- Manual / Supabase SQL editor: **sirf ek file** `prisma/manual/all-migrations.sql` (tamam
+  migrations, har DB halat mein mehfooz, `_prisma_migrations` mein darj karti hai → baad ka
+  `migrate deploy` no-op). Nayi migration ke baad `npm run db:manual-sql` chala kar commit karein.
