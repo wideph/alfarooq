@@ -2669,3 +2669,21 @@ Investigation-first (live DB audit):
   notification.)
 - **Next step**: live par admin Finance → Department kharche → "Manual courier kharcha" se ek entry +
   kisi pending request par "Force accept" check kare.
+
+## NOTE (2026-12-07) — AW-K repo par wahi code + auto migration
+
+- **Owner**: `wideph/AW-K` repo par bhi yahi code; ho sake to migration auto chale.
+- **Tahqeeq**: AW-K (private) ki `main` = purani alfarooq history (15 Jul 2026 tak, 51 commits,
+  96c030b — poori ki poori `refs/backup/main-before-wideph` mein maujood, kuch unique nahi); 29 Nov
+  ki wideph history rewrite ki wajah se common history nahi → force push lazmi. Owner ne kaha "local
+  aur is repo ka code same kar do".
+- **Code**: `scripts/vercel-build.cjs` (vercel.json buildCommand): `AUTO_MIGRATE=1` ya (AW-K repo +
+  VERCEL_ENV production, `AUTO_MIGRATE≠0`) → pehle `prisma migrate deploy` (DATABASE_URL + DIRECT_URL
+  lazmi, warna saaf paigham ke saath build fail); phir `prisma generate` + `next build` (pehle jaisa).
+  alfarooq par default band. `.env.example` + CLAUDE.md mein qaida.
+- **Verify**: gating 7 soorten (alfarooq prod band, AW-K prod chalu, AW-K preview band, AUTO_MIGRATE=0
+  band, AUTO_MIGRATE=1 chalu, local band, bina DIRECT_URL → exit 1). Poora build AW-K prod ban kar
+  KHALI local DB par: 32 migrations lagi + generate + next build exit 0; dobara migrate = "No pending".
+  lint 0.
+- **Push**: origin main, phir AW-K `main` force-with-lease (96c030b → naya). AW-K ke Vercel project
+  mein DATABASE_URL + DIRECT_URL hone chahiye (warna build rukega, purani site chalti rahegi).

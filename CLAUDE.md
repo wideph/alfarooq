@@ -29,3 +29,11 @@ Before touching anything under `src/app/office`, `src/app/api/office`,
 2. Read the **last entry** of `docs/office-module/05_AGENT_LOG.md` and continue from
    its "Next step".
 3. When you stop, append your own entry to the log and tick `04_ROADMAP.md`.
+
+## Doosra repo (AW-K) + auto migration (owner, 2026-12-07)
+
+- `https://github.com/wideph/AW-K.git` ko bhi wahi `main` (owner kahe tab): `git push
+  https://wideph@github.com/wideph/AW-K.git main:main` (wahi wideph qaida / hooks).
+- Vercel build = `scripts/vercel-build.cjs`: AW-K ki **production** deployment par build se pehle
+  `prisma migrate deploy` khud chalta hai (fail → build fail, purani deployment live). alfarooq par
+  band — wahan live migration sirf owner ki ijazat se. `AUTO_MIGRATE=1/0` env var se override.
