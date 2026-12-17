@@ -78,3 +78,17 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   intezar (`npx prisma migrate deploy`). Tab tak live par AI Test pages "tayyar ho raha hai" / admin 503.
 - **Next step**: owner ijazat de to live `prisma migrate deploy`; phir Admin → AI Test → Settings
   (fees, bank, domain) + Diploma / Technology add + "AI check".
+
+## Entry 6 — 2026-12-17 — Live migration lag gayi
+
+- Owner ne ijazat di ("chala do"). `prisma migrate status`: sirf `20261216120000_ai_test_module`
+  baqi thi → `npx prisma migrate deploy` → kamyab.
+- Live DB (read-only check): 9 `AiTest*` tables, 8 foreign keys, settings row `default`
+  (fees 1000, resetEmail wideph6@mail.com, waitHours 48, attemptsPerFee 2, domain khali),
+  9 hidayat.
+- Live site (`alfarooq-services.vercel.app`): `/api/ai-test/host` 200 `{"testDomain":""}`,
+  `/ai-test` + `/ai-test/register` 200 (hidayat nazar aati hain, "tayyar ho raha hai" nahi),
+  `/api/admin/ai-test/settings` bina login 401 (503 nahi).
+- **Next step (owner)**: Admin → AI Test → Settings mein bank / account details (abhi khali) +
+  fees check; Diploma / Technology add karein (koi seed nahi — inke baghair register nahi hota);
+  "AI check"; alag domain chahiye to Vercel Domains + DNS CNAME `cname.vercel-dns.com`, phir Settings.
