@@ -74,6 +74,7 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   par logout → delete / band student ka login↔dashboard loop nahi. (3) Local `.env` mein R2 /
   Supabase service key nahi → `AI_TEST_LOCAL_STORAGE_DIR` (sirf local, cloud storage na ho to).
 - Port 3000 par owner ka koi doosra project (dev server) chalta hai — local test 3917 par.
-- **Live migration abhi NAHI lagi** — owner ki ijazat ka intezar (`npx prisma migrate deploy`).
+- **Commit**: 4179c79 (origin main, wideph). **Live migration abhi NAHI lagi** — owner ki ijazat ka
+  intezar (`npx prisma migrate deploy`). Tab tak live par AI Test pages "tayyar ho raha hai" / admin 503.
 - **Next step**: owner ijazat de to live `prisma migrate deploy`; phir Admin → AI Test → Settings
   (fees, bank, domain) + Diploma / Technology add + "AI check".

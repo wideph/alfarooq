@@ -93,7 +93,8 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 - [x] Global widgets portal par chhupe (bot chat, home button, visitor tracker)
 - [x] typecheck / lint / build
 - [x] Test: logic script + local Postgres par migration + AI sawal asal key se
-- [ ] Commit + push (wideph); live migration sirf owner ki ijazat se
+- [x] Commit + push (wideph) — 4179c79
+- [ ] Live migration (`prisma migrate deploy`) — sirf owner ki ijazat se
 
 ## 5. Deploy (owner ke liye)
 
