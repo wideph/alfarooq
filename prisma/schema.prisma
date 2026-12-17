@@ -1055,3 +1055,214 @@ model DeptExpenseRequest {
   @@index([adminId, status])
   @@index([caseId])
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI Test module (docs/ai-test-module/00_PLAN.md). Sirf nayi tables — purani
+// koi table / column nahi badla (migration se pehle bhi baqi site chalti rahe).
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Singleton (id "default"). Khali text fields = code ka default text
+// (src/lib/ai-test/texts.ts).
+model AiTestSettings {
+  id                 String   @id @default("default")
+  // Student portal ka alag domain / subdomain, e.g. "test.example.com". Khali = main domain /ai-test.
+  testDomain         String   @default("")
+  portalTitle        String   @default("")
+  feeAmount          Int      @default(1000)
+  bankName           String   @default("")
+  accountTitle       String   @default("")
+  accountNumber      String   @default("")
+  iban               String   @default("")
+  bankNote           String   @default("")
+  paymentWarning     String   @default("")
+  testWarning        String   @default("")
+  dataDisclaimer     String   @default("")
+  resetEmail         String   @default("wideph6@mail.com")
+  waitHours          Int      @default(48)
+  // Ek fees par kitne attempts (1 + 1 dobara).
+  attemptsPerFee     Int      @default(2)
+  shortQuestionCount Int      @default(5)
+  mcqCount           Int      @default(5)
+  // english | urdu | roman_urdu
+  questionLanguage   String   @default("english")
+  aiExtraNote        String   @default("")
+  updatedAt          DateTime @updatedAt
+}
+
+model AiTestInstruction {
+  id        String   @id @default(cuid())
+  text      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sortOrder])
+}
+
+model AiTestDiplomaType {
+  id           String             @id @default(cuid())
+  name         String
+  sortOrder    Int                @default(0)
+  isActive     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  technologies AiTestTechnology[]
+  students     AiTestStudent[]
+
+  @@index([sortOrder])
+}
+
+model AiTestTechnology {
+  id            String            @id @default(cuid())
+  diplomaTypeId String
+  diplomaType   AiTestDiplomaType @relation(fields: [diplomaTypeId], references: [id], onDelete: Cascade)
+  name          String
+  // AI ke liye topics / syllabus ka ishara (optional).
+  aiTopics      String            @default("")
+  sortOrder     Int               @default(0)
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  students      AiTestStudent[]
+
+  @@index([diplomaTypeId, sortOrder])
+}
+
+model AiTestStudent {
+  id              String             @id @default(cuid())
+  // Username = email (lowercase).
+  email           String             @unique
+  passwordHash    String
+  name            String
+  fatherName      String
+  diplomaTypeId   String?
+  diplomaType     AiTestDiplomaType? @relation(fields: [diplomaTypeId], references: [id], onDelete: SetNull)
+  technologyId    String?
+  technology      AiTestTechnology?  @relation(fields: [technologyId], references: [id], onDelete: SetNull)
+  // Naam snapshot — diploma / technology delete ho jaye tab bhi record mein rahe.
+  diplomaTypeName String
+  technologyName  String
+  // Admin ki ijazat (payment approve / full discount par khud true).
+  testAllowed     Boolean            @default(false)
+  // Fail ke baad dobara test admin ne band kiya.
+  retakeBlocked   Boolean            @default(false)
+  isActive        Boolean            @default(true)
+  // none | pending | passed | failed — aakhri test ka natija (attempt delete ho jaye tab bhi).
+  resultStatus    String             @default("none")
+  resultReason    String             @default("")
+  resultAt        DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  payments        AiTestPayment[]
+  attempts        AiTestAttempt[]
+
+  @@index([createdAt])
+}
+
+model AiTestDiscountCode {
+  id        String          @id @default(cuid())
+  // Uppercase.
+  code      String          @unique
+  // percent | amount
+  kind      String          @default("percent")
+  value     Int
+  maxUses   Int             @default(1)
+  usedCount Int             @default(0)
+  isActive  Boolean         @default(true)
+  expiresAt DateTime?
+  note      String          @default("")
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  payments  AiTestPayment[]
+}
+
+model AiTestPayment {
+  id              String              @id @default(cuid())
+  studentId       String
+  student         AiTestStudent       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feeAmount       Int
+  discountAmount  Int                 @default(0)
+  amountDue       Int
+  discountCodeId  String?
+  discountCodeRef AiTestDiscountCode? @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
+  discountCode    String              @default("")
+  // Storage key ("r2:..." / "sb:..."); full discount par null.
+  slipKey         String?
+  slipName        String?
+  slipMime        String?
+  // pending | approved | rejected
+  status          String              @default("pending")
+  // Reject ki wajah (student ko nazar aati hai).
+  adminNote       String              @default("")
+  attemptsAllowed Int                 @default(2)
+  attemptsUsed    Int                 @default(0)
+  reviewedAt      DateTime?
+  reviewedBy      String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  attempts        AiTestAttempt[]
+
+  @@index([status, createdAt])
+  @@index([studentId, createdAt])
+}
+
+model AiTestAttempt {
+  id               String                 @id @default(cuid())
+  studentId        String
+  student          AiTestStudent          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  paymentId        String?
+  payment          AiTestPayment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  attemptNo        Int                    @default(1)
+  diplomaTypeName  String
+  technologyName   String
+  // in_progress | submitted | passed | failed
+  status           String                 @default("in_progress")
+  // [{ question, expectedAnswer }]
+  shortQuestions   Json
+  // [{ question, options[], correctIndex }] — correctIndex kabhi client ko nahi.
+  mcqs             Json
+  // [index | null]
+  mcqAnswers       Json?
+  // [{ seg, t, type, index }] — recording mein sawal kab dikhaya gaya.
+  events           Json?
+  // Short sawal + MCQ ka mila hua qadam (resume ke liye).
+  step             Int                    @default(0)
+  // Recording sessions ki ginti (har start / resume naya segment).
+  segmentCount     Int                    @default(0)
+  mcqScore         Int?
+  mcqTotal         Int                    @default(0)
+  incomplete       Boolean                @default(false)
+  aiProvider       String                 @default("")
+  aiModel          String                 @default("")
+  startedAt        DateTime               @default(now())
+  submittedAt      DateTime?
+  decidedAt        DateTime?
+  decidedBy        String?
+  failReason       String                 @default("")
+  recordingBytes   Int                    @default(0)
+  recordingDeleted Boolean                @default(false)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  chunks           AiTestRecordingChunk[]
+
+  @@index([status, createdAt])
+  @@index([studentId, createdAt])
+  @@index([createdAt])
+}
+
+model AiTestRecordingChunk {
+  id         String        @id @default(cuid())
+  attemptId  String
+  attempt    AiTestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  // Har recording session (resume / reload) naya segment.
+  segment    Int
+  seq        Int
+  storageKey String
+  size       Int
+  mimeType   String
+  createdAt  DateTime      @default(now())
+
+  @@unique([attemptId, segment, seq])
+}

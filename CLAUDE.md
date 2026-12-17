@@ -29,3 +29,11 @@ Before touching anything under `src/app/office`, `src/app/api/office`,
 2. Read the **last entry** of `docs/office-module/05_AGENT_LOG.md` and continue from
    its "Next step".
 3. When you stop, append your own entry to the log and tick `04_ROADMAP.md`.
+
+## AI Test module (student AI test portal)
+
+Before touching `src/app/ai-test`, `src/app/api/ai-test`, `src/app/api/admin/ai-test`,
+`src/lib/ai-test`, `src/components/ai-test` or the `AiTest*` models: read
+`docs/ai-test-module/00_PLAN.md`, then the **last entry** of `docs/ai-test-module/01_AGENT_LOG.md`
+and continue from its "Next step". Append your own entry when you stop.
+Tests: `npm run test:ai-test` (logic) and `scripts/ai-test-e2e/README.md` (local end-to-end).

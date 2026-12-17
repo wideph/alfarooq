@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 
 // Canonical-host redirect is OPT-IN per deployment: it only runs when the
 // Vercel project sets NEXT_PUBLIC_SITE_URL (or SITE_PUBLIC_URL). A hardcoded
@@ -15,10 +15,103 @@ function parseCanonical(value: string) {
   }
 }
 
-export function middleware(request: NextRequest) {
+// ── AI Test portal ka alag domain (docs/ai-test-module/00_PLAN.md §2) ──────
+// Admin panel se set domain /api/ai-test/host se aata hai (CDN cache). Isolate
+// ki memory mein 60s cache; purana ho to purana hi istemal aur peeche refresh.
+const AI_TEST_PREFIX = "/ai-test";
+const AI_TEST_HOST_PATH = "/api/ai-test/host";
+const HOST_CACHE_MS = 60_000;
+let testHostCache: { value: string; at: number } | null = null;
+let testHostInflight: Promise<string> | null = null;
+
+async function fetchTestHost(origin: string): Promise<string> {
+  try {
+    const response = await fetch(`${origin}${AI_TEST_HOST_PATH}`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok) return testHostCache?.value ?? "";
+    const data = (await response.json()) as { testDomain?: string };
+    const value = String(data.testDomain || "").toLowerCase();
+    testHostCache = { value, at: Date.now() };
+    return value;
+  } catch {
+    return testHostCache?.value ?? "";
+  }
+}
+
+async function getTestHost(request: NextRequest, event: NextFetchEvent): Promise<string> {
+  const origin = request.nextUrl.origin;
+  const refresh = () => {
+    if (!testHostInflight) {
+      testHostInflight = fetchTestHost(origin).finally(() => {
+        testHostInflight = null;
+      });
+    }
+    return testHostInflight;
+  };
+  if (testHostCache) {
+    if (Date.now() - testHostCache.at > HOST_CACHE_MS) event.waitUntil(refresh());
+    return testHostCache.value;
+  }
+  return refresh();
+}
+
+function isLocalOrPreviewHost(host: string) {
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host.endsWith(".vercel.app") ||
+    host.endsWith(".local")
+  );
+}
+
+function hasFileExtension(path: string) {
+  return /\/[^/]+\.[a-zA-Z0-9]{1,8}$/.test(path);
+}
+
+function isAiTestPath(path: string) {
+  return path === AI_TEST_PREFIX || path.startsWith(`${AI_TEST_PREFIX}/`);
+}
+
+function withNoIndex(response: NextResponse, path: string) {
+  // Data and admin surfaces must never be indexed or cached off-site, so the
+  // course / Q&A payloads cannot be picked up by search or Meta crawlers.
+  if (path.startsWith("/api") || path.startsWith("/admin") || isAiTestPath(path)) {
+    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
+  }
+  return response;
+}
+
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const canonical = parseCanonical(CANONICAL_SITE_URL);
-  const host = (request.headers.get("host") || request.nextUrl.host).split(":")[0];
+  const host = (request.headers.get("host") || request.nextUrl.host).split(":")[0].toLowerCase();
   const acceptsHtml = request.headers.get("accept")?.includes("text/html");
+  const path = request.nextUrl.pathname;
+
+  // API / static files: AI test domain ka koi asar nahi (lookup bhi nahi).
+  const skipTestLookup = path.startsWith("/api/") || path.startsWith("/_next/") || hasFileExtension(path);
+  const testHost = skipTestLookup ? "" : await getTestHost(request, event);
+
+  if (testHost && host === testHost) {
+    // Test portal ka domain: "/x" → "/ai-test/x" (URL wahi rehta hai).
+    if (isAiTestPath(path)) return withNoIndex(NextResponse.next(), path);
+    const url = request.nextUrl.clone();
+    url.pathname = path === "/" ? AI_TEST_PREFIX : `${AI_TEST_PREFIX}${path}`;
+    const headers = new Headers(request.headers);
+    headers.set("x-ai-test-base", "root");
+    const response = NextResponse.rewrite(url, { request: { headers } });
+    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
+    return response;
+  }
+
+  if (testHost && isAiTestPath(path) && !isLocalOrPreviewHost(host)) {
+    // Main domain par /ai-test → alag test domain.
+    const target = new URL(`https://${testHost}`);
+    target.pathname = path.slice(AI_TEST_PREFIX.length) || "/";
+    target.search = request.nextUrl.search;
+    return NextResponse.redirect(target, 307);
+  }
 
   if (
     canonical &&
@@ -30,16 +123,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
-  const response = NextResponse.next();
-
-  // Data and admin surfaces must never be indexed or cached off-site, so the
-  // course / Q&A payloads cannot be picked up by search or Meta crawlers.
-  const path = request.nextUrl.pathname;
-  if (path.startsWith("/api") || path.startsWith("/admin")) {
-    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
-  }
-
-  return response;
+  return withNoIndex(NextResponse.next(), path);
 }
 
 export const config = {

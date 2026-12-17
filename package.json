@@ -17,7 +17,8 @@
     "sync-admin": "tsx scripts/sync-admin-password.ts",
     "test": "tsx scripts/test-all.ts",
     "test:office": "tsx scripts/test-office.ts",
-    "db:seed:office": "tsx scripts/seed-office-defaults.ts"
+    "db:seed:office": "tsx scripts/seed-office-defaults.ts",
+    "test:ai-test": "tsx scripts/test-ai-test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

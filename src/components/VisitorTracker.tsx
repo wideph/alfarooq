@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { useEffect, useMemo, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { isAiTestPath, isAiTestPortalDom } from "@/lib/ai-test/portal-client";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
   canonicalizeVisitorUrl,
@@ -74,7 +75,8 @@ export default function VisitorTracker() {
   // §W28: staff pages (/admin + /office) par visitor tracking nahi — pehle
   // /office ke har khule tab se har 5s DB write hoti thi (live DB par sab se
   // zyada chalne wali query yahi UPDATE "Visitor" thi).
-  const isAdminPath = pathname.startsWith("/admin") || pathname.startsWith("/office");
+  // AI Test portal (main domain /ai-test, ya alag test domain — DOM marker) par bhi nahi.
+  const isAdminPath = pathname.startsWith("/admin") || pathname.startsWith("/office") || isAiTestPath(pathname);
   // §W28: tracking IDs layout ki server-rendered settings (context) se — har
   // page load par alag /api/settings fetch ki zaroorat nahi.
   const { settings: siteSettings } = useSiteSettings();
@@ -94,7 +96,7 @@ export default function VisitorTracker() {
   const lastPingedPathRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (isAdminPath) return;
+    if (isAdminPath || isAiTestPortalDom()) return;
 
     const trackingWindow = window as TrackingWindow;
     if (settings?.metaPixelId && trackingWindow.fbq) {
@@ -111,7 +113,7 @@ export default function VisitorTracker() {
   }, [isAdminPath, pathname, settings]);
 
   useEffect(() => {
-    if (isAdminPath) return;
+    if (isAdminPath || isAiTestPortalDom()) return;
 
     visitorKeyRef.current = getOrCreateVisitorKey();
     previousVisitorKeyRef.current = consumePreviousVisitorKey();
@@ -211,7 +213,7 @@ export default function VisitorTracker() {
   }, [isAdminPath]);
 
   useEffect(() => {
-    if (isAdminPath) return;
+    if (isAdminPath || isAiTestPortalDom()) return;
     // §W28: mount par upar wala effect pehla ping bhej chuka hota hai — sirf
     // asal route change par ping (pehle load par 2 POST jate the).
     if (lastPingedPathRef.current === pathname) return;

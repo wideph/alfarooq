@@ -30,6 +30,7 @@ const WEBSITE_PERMISSIONS = [
   { key: "botTraining", label: "AI bot training", read: "botTraining:read", write: "botTraining:write" },
   { key: "botChats", label: "AI bot chats", read: "botChats:read", write: "botChats:write" },
   { key: "admins", label: "Sub-admins", read: "admins:read", write: "admins:write" },
+  { key: "aiTest", label: "AI Test (students / payments / review)", read: "aiTest:read", write: "aiTest:write" },
 ] as const;
 
 const ROLE_OPTIONS = ["sub_admin", "cashier", "attestation", "booking_office"] as const;

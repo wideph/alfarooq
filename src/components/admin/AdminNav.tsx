@@ -8,6 +8,7 @@ import {
   Bot,
   BookOpen,
   Briefcase,
+  ClipboardCheck,
   Home,
   LayoutDashboard,
   MessageSquare,
@@ -88,6 +89,12 @@ const navItems: Array<{
       "botChats:read",
       "botChats:write",
     ],
+  },
+  {
+    href: "/admin/ai-test",
+    label: "AI Test",
+    icon: ClipboardCheck,
+    permissions: ["aiTest:read", "aiTest:write"],
   },
   {
     href: "/admin/sub-admins",

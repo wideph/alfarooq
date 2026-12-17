@@ -1,0 +1,324 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Badge, Btn, ConfirmBox, Empty, Modal, Spinner, api, errorText, input, type Notify } from "@/components/ai-test/admin/shared";
+
+type Technology = { id: string; name: string; aiTopics: string; isActive: boolean; sortOrder: number };
+type Diploma = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  technologies: Technology[];
+  _count: { students: number };
+};
+type Preview = {
+  shortQuestions: Array<{ question: string; expectedAnswer: string }>;
+  mcqs: Array<{ question: string; options: string[]; correctIndex: number }>;
+  provider: string;
+  model: string;
+  ms: number;
+};
+
+function moved<T extends { id: string }>(list: T[], index: number, delta: number) {
+  const target = index + delta;
+  if (target < 0 || target >= list.length) return null;
+  const copy = [...list];
+  [copy[index], copy[target]] = [copy[target], copy[index]];
+  return copy.map((item) => item.id);
+}
+
+export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; notify: Notify }) {
+  const [diplomas, setDiplomas] = useState<Diploma[] | null>(null);
+  const [newDiploma, setNewDiploma] = useState("");
+  const [newTech, setNewTech] = useState<Record<string, string>>({});
+  const [editDiploma, setEditDiploma] = useState<Diploma | null>(null);
+  const [editTech, setEditTech] = useState<Technology | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editTopics, setEditTopics] = useState("");
+  const [deleting, setDeleting] = useState<{ kind: "diploma" | "tech"; id: string; name: string } | null>(null);
+  const [preview, setPreview] = useState<{ tech: Technology; data: Preview | null; error: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setDiplomas((await api<{ diplomas: Diploma[] }>("/api/admin/ai-test/diplomas")).diplomas);
+    } catch (err) {
+      notify(errorText(err), "error");
+      setDiplomas([]);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function run(task: () => Promise<unknown>, message?: string) {
+    setBusy(true);
+    try {
+      await task();
+      if (message) notify(message);
+      await load();
+      return true;
+    } catch (err) {
+      notify(errorText(err), "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runPreview(tech: Technology) {
+    setPreview({ tech, data: null, error: "" });
+    try {
+      const data = await api<Preview>("/api/admin/ai-test/ai-preview", { method: "POST", body: { technologyId: tech.id } });
+      setPreview({ tech, data, error: "" });
+    } catch (err) {
+      setPreview({ tech, data: null, error: errorText(err) });
+    }
+  }
+
+  if (!diplomas) return <Spinner />;
+
+  return (
+    <div className="space-y-5">
+      {canWrite && (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!newDiploma.trim()) return;
+            run(() => api("/api/admin/ai-test/diplomas", { method: "POST", body: { name: newDiploma } }), "Diploma type add").then(
+              (ok) => ok && setNewDiploma("")
+            );
+          }}
+        >
+          <input className={`${input} max-w-sm`} value={newDiploma} onChange={(event) => setNewDiploma(event.target.value)} placeholder="Naya diploma type (misal: DAE, DIT…)" />
+          <Btn kind="primary" type="submit" loading={busy}>
+            <Plus className="h-4 w-4" /> Diploma add
+          </Btn>
+        </form>
+      )}
+
+      {diplomas.length === 0 && <Empty>Abhi koi diploma type nahi. Pehle diploma add karein, phir us mein technologies.</Empty>}
+
+      {diplomas.map((diploma, diplomaIndex) => (
+        <div key={diploma.id} className={`rounded-2xl border p-4 ${diploma.isActive ? "border-slate-200" : "border-slate-200 bg-slate-50 opacity-80"}`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h4 className="text-base font-bold text-slate-900">{diploma.name}</h4>
+              {!diploma.isActive && <Badge>Band</Badge>}
+              <span className="text-xs text-slate-500">{diploma._count.students} students</span>
+            </div>
+            {canWrite && (
+              <div className="flex gap-1">
+                <Btn kind="ghost" title="Upar" disabled={busy || diplomaIndex === 0} onClick={() => {
+                  const ids = moved(diplomas, diplomaIndex, -1);
+                  if (ids) run(() => api("/api/admin/ai-test/diplomas", { method: "PUT", body: { ids } }));
+                }}>
+                  <ArrowUp className="h-4 w-4" />
+                </Btn>
+                <Btn kind="ghost" title="Neeche" disabled={busy || diplomaIndex === diplomas.length - 1} onClick={() => {
+                  const ids = moved(diplomas, diplomaIndex, 1);
+                  if (ids) run(() => api("/api/admin/ai-test/diplomas", { method: "PUT", body: { ids } }));
+                }}>
+                  <ArrowDown className="h-4 w-4" />
+                </Btn>
+                <Btn kind="ghost" onClick={() => run(() => api(`/api/admin/ai-test/diplomas/${diploma.id}`, { method: "PATCH", body: { isActive: !diploma.isActive } }))}>
+                  {diploma.isActive ? "Band" : "Chalu"}
+                </Btn>
+                <Btn kind="ghost" title="Naam" onClick={() => { setEditDiploma(diploma); setEditName(diploma.name); }}>
+                  <Pencil className="h-4 w-4" />
+                </Btn>
+                <Btn kind="ghost" title="Delete" onClick={() => setDeleting({ kind: "diploma", id: diploma.id, name: diploma.name })}>
+                  <Trash2 className="h-4 w-4 text-red-600" />
+                </Btn>
+              </div>
+            )}
+          </div>
+
+          <ul className="space-y-2">
+            {diploma.technologies.map((tech, techIndex) => (
+              <li key={tech.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                <div>
+                  <span className="font-semibold text-slate-800">{tech.name}</span> {!tech.isActive && <Badge>Band</Badge>}
+                  {tech.aiTopics && <div className="max-w-xl truncate text-xs text-slate-500">AI topics: {tech.aiTopics}</div>}
+                </div>
+                <div className="flex gap-1">
+                  {canWrite && (
+                    <>
+                      <Btn kind="ghost" title="Upar" disabled={busy || techIndex === 0} onClick={() => {
+                        const ids = moved(diploma.technologies, techIndex, -1);
+                        if (ids) run(() => api("/api/admin/ai-test/technologies", { method: "PUT", body: { ids } }));
+                      }}>
+                        <ArrowUp className="h-4 w-4" />
+                      </Btn>
+                      <Btn kind="ghost" title="Neeche" disabled={busy || techIndex === diploma.technologies.length - 1} onClick={() => {
+                        const ids = moved(diploma.technologies, techIndex, 1);
+                        if (ids) run(() => api("/api/admin/ai-test/technologies", { method: "PUT", body: { ids } }));
+                      }}>
+                        <ArrowDown className="h-4 w-4" />
+                      </Btn>
+                      <Btn kind="ghost" onClick={() => run(() => api(`/api/admin/ai-test/technologies/${tech.id}`, { method: "PATCH", body: { isActive: !tech.isActive } }))}>
+                        {tech.isActive ? "Band" : "Chalu"}
+                      </Btn>
+                      <Btn kind="ghost" title="Edit" onClick={() => { setEditTech(tech); setEditName(tech.name); setEditTopics(tech.aiTopics); }}>
+                        <Pencil className="h-4 w-4" />
+                      </Btn>
+                      <Btn kind="ghost" title="Delete" onClick={() => setDeleting({ kind: "tech", id: tech.id, name: tech.name })}>
+                        <Trash2 className="h-4 w-4 text-red-600" />
+                      </Btn>
+                      <Btn kind="ghost" title="AI kaise sawal banata hai — check" onClick={() => runPreview(tech)}>
+                        <Sparkles className="h-4 w-4 text-violet-600" /> AI check
+                      </Btn>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+            {diploma.technologies.length === 0 && <li className="text-xs text-slate-500">Is diploma mein abhi koi technology nahi (student ko ye diploma nazar nahi aayega).</li>}
+          </ul>
+
+          {canWrite && (
+            <form
+              className="mt-3 flex flex-wrap gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const name = (newTech[diploma.id] || "").trim();
+                if (!name) return;
+                run(() => api("/api/admin/ai-test/technologies", { method: "POST", body: { diplomaTypeId: diploma.id, name } }), "Technology add").then(
+                  (ok) => ok && setNewTech({ ...newTech, [diploma.id]: "" })
+                );
+              }}
+            >
+              <input
+                className={`${input} max-w-xs`}
+                value={newTech[diploma.id] || ""}
+                onChange={(event) => setNewTech({ ...newTech, [diploma.id]: event.target.value })}
+                placeholder="Nayi technology"
+              />
+              <Btn type="submit" loading={busy}>
+                <Plus className="h-4 w-4" /> Technology add
+              </Btn>
+            </form>
+          )}
+        </div>
+      ))}
+
+      {editDiploma && (
+        <Modal title="Diploma ka naam" onClose={() => setEditDiploma(null)}>
+          <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} />
+          <div className="mt-4 flex justify-end gap-2">
+            <Btn onClick={() => setEditDiploma(null)}>Wapas</Btn>
+            <Btn kind="primary" loading={busy} onClick={() =>
+              run(() => api(`/api/admin/ai-test/diplomas/${editDiploma.id}`, { method: "PATCH", body: { name: editName } }), "Save").then((ok) => ok && setEditDiploma(null))
+            }>
+              Save
+            </Btn>
+          </div>
+        </Modal>
+      )}
+
+      {editTech && (
+        <Modal title="Technology edit" onClose={() => setEditTech(null)}>
+          <div className="space-y-3 text-sm">
+            <label className="block">
+              <span className="mb-1 block font-semibold text-slate-700">Naam</span>
+              <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-semibold text-slate-700">AI ke liye topics / syllabus (optional)</span>
+              <textarea
+                className={`${input} min-h-24`}
+                value={editTopics}
+                onChange={(event) => setEditTopics(event.target.value)}
+                placeholder="Misal: HTML tags, CSS selectors, basic JavaScript, forms"
+              />
+              <span className="mt-1 block text-xs text-slate-500">AI sirf in topics se aasaan sawal banayega. Khali = technology ke aam bunyadi topics.</span>
+            </label>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <Btn onClick={() => setEditTech(null)}>Wapas</Btn>
+            <Btn kind="primary" loading={busy} onClick={() =>
+              run(() => api(`/api/admin/ai-test/technologies/${editTech.id}`, { method: "PATCH", body: { name: editName, aiTopics: editTopics } }), "Save").then((ok) => ok && setEditTech(null))
+            }>
+              Save
+            </Btn>
+          </div>
+        </Modal>
+      )}
+
+      {deleting && (
+        <ConfirmBox
+          text={
+            deleting.kind === "diploma" ? (
+              <>Diploma <b>{deleting.name}</b> aur us ki tamam technologies delete? (Students ka record naam ke saath rehta hai.) Behtar: &quot;Band&quot; kar dein.</>
+            ) : (
+              <>Technology <b>{deleting.name}</b> delete? (Students ka record naam ke saath rehta hai.)</>
+            )
+          }
+          confirmLabel="Delete"
+          danger
+          busy={busy}
+          onConfirm={() =>
+            run(
+              () => api(`/api/admin/ai-test/${deleting.kind === "diploma" ? "diplomas" : "technologies"}/${deleting.id}`, { method: "DELETE" }),
+              "Delete ho gaya"
+            ).then(() => setDeleting(null))
+          }
+          onCancel={() => setDeleting(null)}
+        />
+      )}
+
+      {preview && (
+        <Modal title={`AI check — ${preview.tech.name}`} onClose={() => setPreview(null)} wide>
+          {!preview.data && !preview.error && (
+            <div className="py-6 text-center text-sm text-slate-600">
+              <Spinner />
+              AI sawal bana raha hai (10–45 second)…
+            </div>
+          )}
+          {preview.error && <p className="text-sm text-red-600">{preview.error}</p>}
+          {preview.data && (
+            <div className="space-y-4 text-sm">
+              <p className="text-xs text-slate-500">
+                {preview.data.provider} / {preview.data.model} · {(preview.data.ms / 1000).toFixed(1)}s — ye sirf namoona hai, save nahi hota.
+              </p>
+              <div>
+                <h5 className="mb-1 font-bold">Short sawal</h5>
+                <ol className="list-decimal space-y-2 pl-5">
+                  {preview.data.shortQuestions.map((item, index) => (
+                    <li key={index} dir="auto">
+                      {item.question}
+                      <div className="text-xs text-emerald-700">{item.expectedAnswer}</div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h5 className="mb-1 font-bold">MCQs</h5>
+                <ol className="list-decimal space-y-2 pl-5">
+                  {preview.data.mcqs.map((mcq, index) => (
+                    <li key={index} dir="auto">
+                      {mcq.question}
+                      <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                        {mcq.options.map((option, optionIndex) => (
+                          <li key={optionIndex} className={optionIndex === mcq.correctIndex ? "font-semibold text-emerald-700" : "text-slate-600"}>
+                            {String.fromCharCode(65 + optionIndex)}. {option}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <Btn onClick={() => runPreview(preview.tech)}>
+                <Sparkles className="h-4 w-4" /> Dobara banayein
+              </Btn>
+            </div>
+          )}
+        </Modal>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,117 @@
+# AI Test module — plan, design aur file map
+
+> Agla agent: pehle ye file, phir `01_AGENT_LOG.md` ki **aakhri entry** parhein aur us ke
+> "Next step" se kaam jari rakhein. Kaam rokne se pehle log mein apni entry likhein aur
+> neeche checklist tick karein.
+
+## 1. Owner ki requirement (2026-12-16, khulasa)
+
+Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin panel se set).
+
+1. **Hidayat page (Urdu)** — admin hidayat add / edit / delete / tarteeb (upar-neeche) kar sake.
+2. **Register** — naam, walid ka naam, Diploma type, us diploma ki technology. Disclaimer: "data
+   ghalat hua to natija faida nahi dega — naam / walid ka naam dobara check karein".
+   Diploma types + technologies admin CRUD.
+3. **Login set** — username = email, password. Password reset manual nahi: "password badalne ke
+   liye is email par email karein: wideph6@mail.com" (admin settings se badal sakta hai).
+4. **Payment** — admin ka set kiya account / bank detail + saaf warning: sirf isi account mein
+   payment; kisi aur account mein payment par fraud ki zimmedari aap ki. Fees 1000 (admin set) pay
+   kar ke slip upload. "Payment ke 48 ghante baad kisi bhi waqt Click to Test button nazar aana
+   shuru ho jayega."
+   **Discount code** (admin create, limited entries): partial → baqi fees ki slip; full → foran
+   Click to Test.
+5. **Admin allow** → student ko "Click to Test" button.
+6. **Test** — camera permission → selfie cam (video call ki tarah chhoti tasveer ek taraf) →
+   poori recording → screen par dobara fraud / account warning → AI ke 5 aasaan short sawal
+   (jawab awaz mein, recording mein) → 5 MCQ (AI khud score kare; score sirf admin ko).
+7. **Admin review** — recording + AI ke sawal + MCQ natija; Pass / Fail + fail ki wajah (optional,
+   student ko nazar aaye). Natija declare hote hi recording khud delete.
+8. **Fail** → usi fees mein ek dafa dobara test; admin kisi khas soorat mein band kar sake.
+9. **Purana record** — admin kisi tareekh se purane tests ka record delete kar sake.
+10. AI = system ki pehle se maujood key (`SiteSettings.botProvider/botModel/botApiKey`).
+11. Testing + ready-to-deploy + ye log.
+
+## 2. Design faisle
+
+- **Sirf nayi tables** (koi purani table / column nahi badla) → migration apply hone se pehle bhi
+  baqi site ki queries nahi tootein. Migration: `prisma/migrations/20261216120000_ai_test_module`.
+- **Student portal** routes `src/app/ai-test/*` (Urdu, RTL). Admin `src/app/admin/ai-test`
+  (Roman Urdu, baqi admin jaisa).
+- **Domain**: `AiTestSettings.testDomain`. `src/middleware.ts` → `/api/ai-test/host` (CDN cache +
+  isolate memory cache 60s, stale-while-revalidate) se domain parhta hai.
+  - Request ka host == testDomain → path `/x` ko `/ai-test/x` par **rewrite** (`/api`, `/_next`,
+    files waise hi). Request header `x-ai-test-base: ""` → links `/register` (prefix ke baghair).
+  - Doosre host par `/ai-test/*` aur testDomain set ho → us domain par redirect (localhost /
+    *.vercel.app par nahi, taake test ho sake).
+  - Domain khali → portal main domain par `/ai-test` par chalta hai.
+  - Owner ko: domain Vercel project → Settings → Domains mein add + DNS CNAME.
+- **Student auth**: apni cookie `ai_test_session` (JWT, secret = `JWT_SECRET + "::ai-test"`, admin
+  token se alag), bcrypt password. Admin student ka password reset kar sakta hai.
+- **Payments**: `AiTestPayment` (slip, discount, amountDue, status pending/approved/rejected,
+  `attemptsAllowed` default settings se 2, `attemptsUsed`). Approve → `student.testAllowed = true`.
+  Full discount → payment khud approved. Reject → code ki entry wapas.
+- **Eligibility** `src/lib/ai-test/state.ts` (pure function, test script se check): approved payment
+  ke attempts baqi + testAllowed + natija passed / review mein na ho + (fail ke baad) retakeBlocked
+  na ho. Counters payment / student par hain, is liye purane attempts delete karne se kuch nahi
+  toot-ta.
+- **AI sawal** `src/lib/ai-test/questions.ts` — `callBotJson` (bot-ai.ts) se JSON; normalize, MCQ
+  options shuffle (sahih jawab server par, client ko kabhi nahi). Pichle attempts ke sawal "repeat
+  na karo" list mein.
+- **Recording**: MediaRecorder (webm / mp4), 10 second ke tukde → `POST
+  /api/ai-test/attempt/[id]/chunk` (har tukda < 4 MB, Vercel limit ke andar) → storage
+  (`src/lib/ai-test/storage.ts`: R2 configured ho to R2, warna Supabase Storage; key par `r2:` /
+  `sb:` prefix). Row `AiTestRecordingChunk`. Page reload / resume = naya `segment`.
+  Admin playback: tukde same-origin route se la kar Blob → `<video>`. Natija → files + rows delete.
+- **Resume**: in-progress attempt 3 ghante tak jari rakh sakte hain (progress save hota hai); us ke
+  baad khud "submitted" (adhoora) ho jata hai.
+
+## 3. File map
+
+| Hissa | File |
+| --- | --- |
+| Schema | `prisma/schema.prisma` (AiTest* models), migration `20261216120000_ai_test_module` |
+| Lib | `src/lib/ai-test/{settings,session,state,questions,storage,discount,texts,serialize,http}.ts` |
+| Middleware | `src/middleware.ts` (domain rewrite / redirect) |
+| Student API | `src/app/api/ai-test/**` |
+| Admin API | `src/app/api/admin/ai-test/**` |
+| Student pages | `src/app/ai-test/**`, components `src/components/ai-test/portal/*` |
+| Admin page | `src/app/admin/ai-test/page.tsx`, components `src/components/ai-test/admin/*` |
+| Permissions | `aiTest:read`, `aiTest:write` (`src/lib/auth.ts`, SubAdminPanel, AdminNav) |
+| Test | `scripts/test-ai-test.ts` (`npm run test:ai-test`) |
+
+## 4. Checklist
+
+- [x] Schema + migration
+- [x] Lib (settings, session, state, questions, storage, discount, texts)
+- [x] Middleware domain routing + /api/ai-test/host
+- [x] Student API (config, register, login, logout, me, discount, payment, attempt start /
+      progress / chunk / submit)
+- [x] Admin API (settings, instructions, diplomas / techs, codes, students, payments, attempts
+      review / decide / recording / purge, AI preview)
+- [x] Student pages (hidayat, register, login, dashboard, test runner)
+- [x] Admin panel (tabs)
+- [x] Global widgets portal par chhupe (bot chat, home button, visitor tracker)
+- [x] typecheck / lint / build
+- [x] Test: logic script + local Postgres par migration + AI sawal asal key se
+- [ ] Commit + push (wideph); live migration sirf owner ki ijazat se
+
+## 5. Deploy (owner ke liye)
+
+1. **Migration** (sirf nayi tables, purana data nahi chhuta): owner ki ijazat se
+   `npx prisma migrate deploy` (DIRECT_URL = Supabase session pooler 5432), ya Supabase SQL editor
+   mein `prisma/migrations/20261216120000_ai_test_module/migration.sql` chala kar
+   `_prisma_migrations` mein row (behtar: `migrate deploy`). Migration ke baghair code deploy ho to
+   baqi site theek chalti hai; sirf AI Test pages "tayyar ho raha hai" / admin 503 dikhate hain.
+2. `git push` → Vercel deploy (koi naya env var zaroori nahi; AI key = Admin → Settings → AI bot).
+3. Admin → **AI Test** → Settings: fees, bank / account, (optional) domain; Diploma / Technology
+   add; "AI check" se sawal dekh lein; Hidayat check.
+4. **Alag domain / subdomain**: Vercel → Project → Settings → Domains mein add (misal
+   `test.example.com`), DNS mein `CNAME test → cname.vercel-dns.com`; phir Admin → AI Test →
+   Settings → domain likh kar save (2–3 minute). Main domain ka `/ai-test` khud us domain par chala
+   jata hai.
+5. Sub-admin ko ijazat: Admins → permission "AI Test" (read / write).
+
+## 6. Testing
+
+- `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, domain, middleware).
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 58 checks.

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { isAiTestPath, isAiTestPortalDom } from "@/lib/ai-test/portal-client";
 import { Bot, Loader2, MessageCircle, Send, X } from "lucide-react";
 import LinkifiedText from "@/components/LinkifiedText";
 import { getOrCreateVisitorKey, peekPreviousVisitorKey } from "@/lib/visitor-client";
@@ -32,7 +33,8 @@ export default function BotChatWidget() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [botName, setBotName] = useState("Asad");
-  const hidden = pathname.startsWith("/admin") || pathname.startsWith("/office");
+  // AI Test portal par bhi nahi (alag domain par CSS [data-site-chrome] chhupata hai).
+  const hidden = pathname.startsWith("/admin") || pathname.startsWith("/office") || isAiTestPath(pathname);
   const bottomClass = pathname !== "/" && !hidden ? "bottom-28 sm:bottom-32" : "bottom-5";
   const visitorKeyRef = useRef<string | null>(null);
   const panelEndRef = useRef<HTMLDivElement | null>(null);
@@ -48,6 +50,8 @@ export default function BotChatWidget() {
   // courses list route ke saath nahi badalti).
   useEffect(() => {
     if (hidden) return;
+
+    if (isAiTestPortalDom()) return;
 
     fetch("/api/bot/config")
       .then((res) => res.json())
@@ -143,6 +147,7 @@ export default function BotChatWidget() {
   return (
     <>
       <button
+        data-site-chrome=""
         ref={toggleRef}
         type="button"
         onClick={() => setOpen(true)}
@@ -155,6 +160,7 @@ export default function BotChatWidget() {
 
       {open && (
         <div
+          data-site-chrome=""
           ref={panelRef}
           className="fixed inset-x-3 bottom-4 z-[110] sm:left-auto sm:right-6 sm:w-[24rem]"
           onClickCapture={(event) => {
