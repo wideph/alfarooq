@@ -88,8 +88,8 @@ export default function SettingsTab({ canWrite, notify }: { canWrite: boolean; n
           hint={
             <>
               Misal: <code>test.alfarooq.com</code>. Khali = website par <code>/ai-test</code>. Domain lagane se pehle: Vercel → Project →
-              Settings → Domains mein ye domain add karein aur DNS mein CNAME <code>cname.vercel-dns.com</code>. Save ke baad 2–3 minute lag
-              sakte hain.
+              Settings → Domains mein ye domain add karein aur DNS mein CNAME <code>cname.vercel-dns.com</code>. Save ke baad ~1 minute tak
+              domain par main website aa sakti hai — phir page reload karein.
             </>
           }
         >

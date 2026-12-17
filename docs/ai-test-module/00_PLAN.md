@@ -37,8 +37,8 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
   baqi site ki queries nahi tootein. Migration: `prisma/migrations/20261216120000_ai_test_module`.
 - **Student portal** routes `src/app/ai-test/*` (Urdu, RTL). Admin `src/app/admin/ai-test`
   (Roman Urdu, baqi admin jaisa).
-- **Domain**: `AiTestSettings.testDomain`. `src/middleware.ts` → `/api/ai-test/host` (CDN cache +
-  isolate memory cache 60s, stale-while-revalidate) se domain parhta hai.
+- **Domain**: `AiTestSettings.testDomain`. `src/middleware.ts` → `/api/ai-test/host` (CDN 15s+30s +
+  isolate memory: 15s seedha, 15–60s peeche refresh, 60s+ pehle taaza) se domain parhta hai.
   - Request ka host == testDomain → path `/x` ko `/ai-test/x` par **rewrite** (`/api`, `/_next`,
     files waise hi). Request header `x-ai-test-base: ""` → links `/register` (prefix ke baghair).
   - Doosre host par `/ai-test/*` aur testDomain set ho → us domain par redirect (localhost /
@@ -108,7 +108,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
    add; "AI check" se sawal dekh lein; Hidayat check.
 4. **Alag domain / subdomain**: Vercel → Project → Settings → Domains mein add (misal
    `test.example.com`), DNS mein `CNAME test → cname.vercel-dns.com`; phir Admin → AI Test →
-   Settings → domain likh kar save (2–3 minute). Main domain ka `/ai-test` khud us domain par chala
+   Settings → domain likh kar save (~1 minute). Main domain ka `/ai-test` khud us domain par chala
    jata hai.
 5. Sub-admin ko ijazat: Admins → permission "AI Test" (read / write).
 

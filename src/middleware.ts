@@ -16,11 +16,14 @@ function parseCanonical(value: string) {
 }
 
 // ── AI Test portal ka alag domain (docs/ai-test-module/00_PLAN.md §2) ──────
-// Admin panel se set domain /api/ai-test/host se aata hai (CDN cache). Isolate
-// ki memory mein 60s cache; purana ho to purana hi istemal aur peeche refresh.
+// Admin panel se set domain /api/ai-test/host se aata hai (CDN cache 15s).
+// Isolate ki memory: 15s tak seedha; 15–60s purana ho to purana + peeche
+// refresh; 60s se purana ho to pehle taaza lo. (Pehle sirf peeche refresh tha:
+// kam traffic par naya domain kai minute / kai reload tak main site dikhata.)
 const AI_TEST_PREFIX = "/ai-test";
 const AI_TEST_HOST_PATH = "/api/ai-test/host";
-const HOST_CACHE_MS = 60_000;
+const HOST_CACHE_MS = 15_000;
+const HOST_MAX_STALE_MS = 60_000;
 let testHostCache: { value: string; at: number } | null = null;
 let testHostInflight: Promise<string> | null = null;
 
@@ -30,13 +33,15 @@ async function fetchTestHost(origin: string): Promise<string> {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(2500),
     });
-    if (!response.ok) return testHostCache?.value ?? "";
+    if (!response.ok) throw new Error(`host ${response.status}`);
     const data = (await response.json()) as { testDomain?: string };
     const value = String(data.testDomain || "").toLowerCase();
     testHostCache = { value, at: Date.now() };
     return value;
   } catch {
-    return testHostCache?.value ?? "";
+    // Nakaami par bhi waqt likh lo: har request 2.5s intezar na kare.
+    testHostCache = { value: testHostCache?.value ?? "", at: Date.now() };
+    return testHostCache.value;
   }
 }
 
@@ -51,8 +56,11 @@ async function getTestHost(request: NextRequest, event: NextFetchEvent): Promise
     return testHostInflight;
   };
   if (testHostCache) {
-    if (Date.now() - testHostCache.at > HOST_CACHE_MS) event.waitUntil(refresh());
-    return testHostCache.value;
+    const age = Date.now() - testHostCache.at;
+    if (age <= HOST_MAX_STALE_MS) {
+      if (age > HOST_CACHE_MS) event.waitUntil(refresh());
+      return testHostCache.value;
+    }
   }
   return refresh();
 }

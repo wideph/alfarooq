@@ -184,6 +184,30 @@ async function main() {
   check("localhost /ai-test → redirect nahi", local.status !== 307 && !local.headers.get("location"));
   const home = await call("https://www.alfarooq.example/");
   check("main domain home → koi tabdeeli nahi", !home.headers.get("x-middleware-rewrite") && !home.headers.get("location"));
+
+  // Admin ne domain badla: 60s se purani yaad par pehli hi request naya domain le.
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ testDomain: "new-test.example.com" }), {
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  const realNow = Date.now;
+  Date.now = () => realNow() + 61_000;
+  const changed = await call("https://new-test.example.com/");
+  Date.now = realNow;
+  check(
+    "domain badla → 60s baad pehli request par naya domain (main site nahi)",
+    (changed.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test")
+  );
+  globalThis.fetch = (async () => {
+    throw new Error("down");
+  }) as typeof fetch;
+  Date.now = () => realNow() + 200_000;
+  const down = await call("https://new-test.example.com/register");
+  Date.now = realNow;
+  check(
+    "host API band → purana domain hi chalta rahe",
+    (down.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register")
+  );
   globalThis.fetch = realFetch;
 
   console.log(`\n${passed} passed, ${failed} failed\n`);

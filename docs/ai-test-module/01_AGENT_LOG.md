@@ -92,3 +92,19 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
 - **Next step (owner)**: Admin → AI Test → Settings mein bank / account details (abhi khali) +
   fees check; Diploma / Technology add karein (koi seed nahi — inke baghair register nahi hota);
   "AI check"; alag domain chahiye to Vercel Domains + DNS CNAME `cname.vercel-dns.com`, phir Settings.
+
+## Entry 7 — 2026-12-17 — Test domain par main website khulna (cache der)
+
+- Owner: Settings mein `test-your-skill.vercel.app` + Vercel mein add kiya → kholne par main
+  website. Jaanch: live par ab `/` → `X-Matched-Path: /ai-test` (portal, hidayat), `/register` 200,
+  `/dashboard` → `/login`. `NEXT_PUBLIC_SITE_URL` production par set nahi (robots mein `Host`
+  nahi) → canonical 308 nahi; service worker nahi. Wajah: domain 3 jagah cache — CDN
+  (`s-maxage=60, stale-while-revalidate=300`) + middleware memory (60s, hamesha peeche refresh).
+  Kam traffic par purana khali domain kai minute / kai reload tak → us dauran main site.
+- **Fix**: `/api/ai-test/host` CDN `s-maxage=15, stale-while-revalidate=30`; middleware 15s
+  seedha, 15–60s peeche refresh, 60s+ pehle taaza fetch; fetch nakaam ho to bhi waqt likha
+  (har request 2.5s intezar na kare). Settings hint "~1 minute". Test: 39/39 (2 naye: domain
+  badla → 60s baad pehli request naya domain; host API band → purana domain chalta rahe).
+- Note: main domain bhi `.vercel.app` hai → us par `/ai-test` test domain par redirect nahi hota
+  (preview hosts wala qaida) — dono jagah portal chalta hai; koi nuqsan nahi.
+- **Next step (owner)**: Settings mein bank details, Diploma / Technology add, "AI check".
