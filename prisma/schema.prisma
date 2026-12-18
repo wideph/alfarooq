@@ -1143,6 +1143,8 @@ model AiTestStudent {
   // Naam snapshot — diploma / technology delete ho jaye tab bhi record mein rahe.
   diplomaTypeName String
   technologyName  String
+  // Qabiliyat ka level (1 = sab se aasaan … 5 = sab se mushkil) — student khud chunta hai.
+  level           Int?
   // Admin ki ijazat (payment approve / full discount par khud true).
   testAllowed     Boolean            @default(false)
   // Fail ke baad dobara test admin ne band kiya.
@@ -1217,6 +1219,10 @@ model AiTestAttempt {
   attemptNo        Int                    @default(1)
   diplomaTypeName  String
   technologyName   String
+  // Kis level ka test (snapshot: naam + AI ko di gayi mushkil ki hidayat).
+  level            Int?
+  levelName        String                 @default("")
+  levelDifficulty  String                 @default("")
   // in_progress | submitted | passed | failed
   status           String                 @default("in_progress")
   // [{ question, expectedAnswer }]
@@ -1265,4 +1271,20 @@ model AiTestRecordingChunk {
   createdAt  DateTime      @default(now())
 
   @@unique([attemptId, segment, seq])
+}
+
+// Test ke 5 level (1 = sab se aasaan … 5 = sab se mushkil). Admin naam, student
+// ke liye wazahat, AI ke liye mushkil ki hidayat aur sawalon ki tadaad set karta hai.
+model AiTestLevel {
+  level       Int      @id
+  // Student ko dikhne wala naam, misal "لیول 1 — ابتدائی".
+  name        String
+  // Student ke liye: kis qabiliyat wale ye level chunein.
+  studentNote String   @default("")
+  // AI ke liye mushkil ki hidayat (sirf admin / AI).
+  difficulty  String   @default("")
+  shortCount  Int      @default(5)
+  mcqCount    Int      @default(5)
+  isActive    Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
 }

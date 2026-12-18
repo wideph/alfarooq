@@ -68,8 +68,6 @@ export type ResolvedAiTestSettings = {
   resetEmail: string;
   waitHours: number;
   attemptsPerFee: number;
-  shortQuestionCount: number;
-  mcqCount: number;
   questionLanguage: QuestionLanguage;
   aiExtraNote: string;
 };
@@ -90,8 +88,6 @@ export function resolveAiTestSettings(row: AiTestSettings): ResolvedAiTestSettin
     resetEmail: row.resetEmail.trim() || "wideph6@mail.com",
     waitHours: Math.max(0, row.waitHours),
     attemptsPerFee: Math.min(10, Math.max(1, row.attemptsPerFee)),
-    shortQuestionCount: Math.min(15, Math.max(1, row.shortQuestionCount)),
-    mcqCount: Math.min(15, Math.max(1, row.mcqCount)),
     questionLanguage: isQuestionLanguage(row.questionLanguage) ? row.questionLanguage : "english",
     aiExtraNote: row.aiExtraNote.trim(),
   };
@@ -112,8 +108,6 @@ export function publicAiTestSettings(settings: ResolvedAiTestSettings) {
     dataDisclaimer: settings.dataDisclaimer,
     resetEmail: settings.resetEmail,
     waitHours: settings.waitHours,
-    shortQuestionCount: settings.shortQuestionCount,
-    mcqCount: settings.mcqCount,
   };
 }
 

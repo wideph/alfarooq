@@ -57,6 +57,7 @@ export function studentAttemptView(attempt: AiTestAttempt) {
     status: attempt.status,
     step: attempt.step,
     startedAt: attempt.startedAt.toISOString(),
+    levelName: attempt.levelName,
     shortQuestions: shortQuestions.map((item) => ({ question: item.question })),
     mcqs: mcqs.map((item) => ({ question: item.question, options: item.options })),
     mcqAnswers: readMcqAnswers(attempt.mcqAnswers, mcqs.length),

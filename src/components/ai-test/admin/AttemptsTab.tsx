@@ -26,6 +26,8 @@ type AttemptRow = {
   status: string;
   diplomaTypeName: string;
   technologyName: string;
+  level: number | null;
+  levelName: string;
   mcqScore: number | null;
   mcqTotal: number;
   incomplete: boolean;
@@ -43,6 +45,7 @@ type Chunk = { id: string; segment: number; seq: number; size: number; mimeType:
 type AttemptEvent = { seg: number; t: number; type: string; index: number };
 
 type AttemptDetail = AttemptRow & {
+  levelDifficulty: string;
   aiProvider: string;
   aiModel: string;
   shortQuestions: Array<{ question: string; expectedAnswer: string }>;
@@ -59,6 +62,12 @@ type AttemptDetail = AttemptRow & {
   payment: { amountDue: number; discountCode: string; attemptsAllowed: number; attemptsUsed: number } | null;
   chunks: Chunk[];
 };
+
+export function levelBadge(level: number | null) {
+  if (!level) return <Badge>Level —</Badge>;
+  const tone = level >= 5 ? "red" : level === 4 ? "amber" : level === 3 ? "blue" : "green";
+  return <Badge tone={tone}>Level {level}</Badge>;
+}
 
 export function statusBadge(status: string, incomplete?: boolean) {
   if (status === "submitted") return <Badge tone="amber">Review baqi{incomplete ? " (adhoora)" : ""}</Badge>;
@@ -267,6 +276,10 @@ function AttemptReview({
               <div>
                 {attempt.diplomaTypeName} — <b>{attempt.technologyName}</b>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {levelBadge(attempt.level)}
+                <b>{attempt.levelName || "Level nahi (purana test)"}</b>
+              </div>
               <div>
                 Attempt #{attempt.attemptNo} · {statusBadge(attempt.status, attempt.incomplete)}
               </div>
@@ -277,6 +290,11 @@ function AttemptReview({
                 AI: {attempt.aiProvider} / {attempt.aiModel}
               </div>
             </div>
+            {attempt.levelDifficulty && (
+              <div className="text-xs text-slate-500 sm:col-span-2">
+                <span className="font-semibold text-slate-600">AI ko di gayi mushkil ki hidayat:</span> {attempt.levelDifficulty}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-primary-200 bg-primary-50 p-4">
@@ -575,7 +593,7 @@ export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; n
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-2">Student</th>
-                <th className="py-2 pr-2">Technology</th>
+                <th className="py-2 pr-2">Technology / Level</th>
                 <th className="py-2 pr-2">Status</th>
                 <th className="py-2 pr-2">MCQ</th>
                 <th className="py-2 pr-2">Recording</th>
@@ -594,7 +612,9 @@ export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; n
                   </td>
                   <td className="py-2 pr-2">
                     {row.technologyName}
-                    <div className="text-xs text-slate-500">{row.diplomaTypeName} · #{row.attemptNo}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-slate-500">
+                      {levelBadge(row.level)} {row.diplomaTypeName} · #{row.attemptNo}
+                    </div>
                   </td>
                   <td className="py-2 pr-2">{statusBadge(row.status, row.incomplete)}</td>
                   <td className="py-2 pr-2 font-semibold">

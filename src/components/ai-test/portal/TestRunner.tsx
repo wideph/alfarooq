@@ -497,6 +497,7 @@ export default function TestRunner() {
           <div className="mb-1 flex justify-between text-xs text-slate-500">
             <span>
               {phase === "confirm" ? "آخری مرحلہ" : `سوال ${step + 1} / ${totalSteps}`}
+              {attempt.levelName ? ` · ${attempt.levelName}` : ""}
             </span>
             <span>{isShort && phase === "question" ? "مختصر سوال — بول کر جواب دیں" : "کثیر الانتخابی سوال"}</span>
           </div>

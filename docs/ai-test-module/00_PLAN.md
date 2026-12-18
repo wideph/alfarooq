@@ -30,6 +30,10 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 9. **Purana record** — admin kisi tareekh se purane tests ka record delete kar sake.
 10. AI = system ki pehle se maujood key (`SiteSettings.botProvider/botModel/botApiKey`).
 11. Testing + ready-to-deploy + ye log.
+12. **Levels (2026-12-17)** — diploma test ke 5 level: 1 aasaan … 5 sab se mushkil; sawal bhi 1 mein
+    sab se kam, har agle mein zyada. AI Pakistani taleemi nizam ke mutabiq sawal banaye. Har level ki
+    mushkil (AI hidayat) aur sawalon ki tadaad admin set kare. Student apna qabiliyat ka level khud
+    chune, AI usi ke mutabiq test banaye; admin ko har test ke saath us ka level nazar aaye.
 
 ## 2. Design faisle
 
@@ -57,6 +61,18 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 - **AI sawal** `src/lib/ai-test/questions.ts` — `callBotJson` (bot-ai.ts) se JSON; normalize, MCQ
   options shuffle (sahih jawab server par, client ko kabhi nahi). Pichle attempts ke sawal "repeat
   na karo" list mein.
+- **Levels** (§1.12) `AiTestLevel` (PK `level` 1–5; naam, studentNote, difficulty = AI hidayat,
+  shortCount, mcqCount, isActive). Defaults `src/lib/ai-test/levels.ts` `DEFAULT_LEVELS` (= migration
+  `20261217120000_ai_test_levels` ka seed): 3+5, 4+7, 5+10, 6+13, 8+15. Khali naam / hidayat =
+  default. `AiTestStudent.level` (register par zaroori; dashboard se test se pehle ya fail ke baad
+  badal sakta hai — jari test / review / pass par nahi; admin Students tab se). `AiTestAttempt`
+  par snapshot `level`, `levelName`, `levelDifficulty`. Level na ho (purana student) → dashboard
+  "Click to Test" ki jagah level chunwata hai, start 409.
+- **AI sawal tezi**: short aur MCQ alag, har ek ≤ 4 sawal ke groups (`splitBatches`) — sab calls
+  saath saath; har group ko syllabus ka alag hissa; `mergeUniqueQuestions` dohraye hata kar kam hon
+  to ek top-up call. DeepSeek ka "thinking" band (`callBotJson(..., { noThinking: true })`) — warna
+  v4-pro 4 mushkil MCQ par 3680 reasoning tokens, 30s+, jawab adhoora (`finish: length`). Ab level 5
+  (8 + 15) ~7s.
 - **Recording**: MediaRecorder (webm / mp4), 10 second ke tukde → `POST
   /api/ai-test/attempt/[id]/chunk` (har tukda < 4 MB, Vercel limit ke andar) → storage
   (`src/lib/ai-test/storage.ts`: R2 configured ho to R2, warna Supabase Storage; key par `r2:` /
@@ -69,8 +85,9 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 
 | Hissa | File |
 | --- | --- |
-| Schema | `prisma/schema.prisma` (AiTest* models), migration `20261216120000_ai_test_module` |
-| Lib | `src/lib/ai-test/{settings,session,state,questions,storage,discount,texts,serialize,http}.ts` |
+| Schema | `prisma/schema.prisma` (AiTest* models), migrations `20261216120000_ai_test_module`, `20261217120000_ai_test_levels` |
+| Lib | `src/lib/ai-test/{settings,session,state,questions,levels,storage,discount,texts,attempts,dashboard,http,parse}.ts` |
+| Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
 | Middleware | `src/middleware.ts` (domain rewrite / redirect) |
 | Student API | `src/app/api/ai-test/**` |
 | Admin API | `src/app/api/admin/ai-test/**` |
@@ -95,10 +112,14 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 - [x] Test: logic script + local Postgres par migration + AI sawal asal key se
 - [x] Commit + push (wideph) — 4179c79
 - [x] Live migration (`prisma migrate deploy`) — owner ki ijazat se, 2026-12-17
+- [x] Levels: schema + migration `20261217120000_ai_test_levels`, lib, API, register / dashboard /
+      admin Levels tab, AI check level, tests (logic 56, e2e 78)
+- [ ] Levels: live migration (owner ki ijazat) → phir push (code naye columns parhta hai — migration
+      se pehle deploy hua to AI Test portal / admin error dega)
 
 ## 5. Deploy (owner ke liye)
 
-1. **Migration** (sirf nayi tables, purana data nahi chhuta): owner ki ijazat se
+1. **Migration** (nayi tables / nayi khali columns, purana data nahi chhuta): owner ki ijazat se
    `npx prisma migrate deploy` (DIRECT_URL = Supabase session pooler 5432), ya Supabase SQL editor
    mein `prisma/migrations/20261216120000_ai_test_module/migration.sql` chala kar
    `_prisma_migrations` mein row (behtar: `migrate deploy`). Migration ke baghair code deploy ho to
@@ -114,5 +135,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 
 ## 6. Testing
 
-- `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, domain, middleware).
-- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 58 checks.
+- `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
+  groups, domain, middleware) — 56 checks.
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 78 checks (levels, level 5
+  ke 8 + 15 sawal asal AI se).

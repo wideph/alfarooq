@@ -19,8 +19,6 @@ type SettingsForm = {
   resetEmail: string;
   waitHours: number;
   attemptsPerFee: number;
-  shortQuestionCount: number;
-  mcqCount: number;
   questionLanguage: string;
   aiExtraNote: string;
 };
@@ -151,13 +149,10 @@ export default function SettingsTab({ canWrite, notify }: { canWrite: boolean; n
               : `Website bot wali AI key istemal hogi: ${ai.provider} / ${ai.model}. (Badalne ke liye Admin → Settings → AI bot.)`}
           </div>
         )}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Row label="Short sawal (awaz)">
-            <input className={input} type="number" min={1} max={15} value={form.shortQuestionCount} onChange={(event) => set("shortQuestionCount", Number(event.target.value))} />
-          </Row>
-          <Row label="MCQs">
-            <input className={input} type="number" min={1} max={15} value={form.mcqCount} onChange={(event) => set("mcqCount", Number(event.target.value))} />
-          </Row>
+        <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+          Sawalon ki tadaad aur mushkil ab har level ki alag hai — <b>Levels</b> tab mein set karein.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
           <Row label="Ek fees par attempts" hint="2 = pehla + fail par ek dafa dobara">
             <input className={input} type="number" min={1} max={10} value={form.attemptsPerFee} onChange={(event) => set("attemptsPerFee", Number(event.target.value))} />
           </Row>
@@ -169,7 +164,7 @@ export default function SettingsTab({ canWrite, notify }: { canWrite: boolean; n
             </select>
           </Row>
         </div>
-        <Row label="AI ke liye mazeed hidayat (optional)" hint="Misal: sawal Pakistan ke DAE syllabus ke mutabiq hon.">
+        <Row label="AI ke liye mazeed hidayat (optional)" hint="AI pehle se Pakistan ke taleemi nizam (DAE boards, TEVTA / NAVTTC) ke mutabiq sawal banata hai — yahan sab levels ke liye mazeed hidayat.">
           <textarea className={`${input} min-h-16`} value={form.aiExtraNote} onChange={(event) => set("aiExtraNote", event.target.value)} />
         </Row>
       </section>

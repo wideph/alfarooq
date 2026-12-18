@@ -35,6 +35,7 @@ export async function GET(request: Request) {
         fatherName: true,
         diplomaTypeName: true,
         technologyName: true,
+        level: true,
         testAllowed: true,
         retakeBlocked: true,
         isActive: true,

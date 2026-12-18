@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ClipboardCheck, GraduationCap, ListOrdered, Receipt, Settings, Tag, Users } from "lucide-react";
+import { ClipboardCheck, GraduationCap, Layers, ListOrdered, Receipt, Settings, Tag, Users } from "lucide-react";
 import AttemptsTab from "@/components/ai-test/admin/AttemptsTab";
 import CatalogTab from "@/components/ai-test/admin/CatalogTab";
 import CodesTab from "@/components/ai-test/admin/CodesTab";
 import InstructionsTab from "@/components/ai-test/admin/InstructionsTab";
+import LevelsTab from "@/components/ai-test/admin/LevelsTab";
 import PaymentsTab from "@/components/ai-test/admin/PaymentsTab";
 import SettingsTab from "@/components/ai-test/admin/SettingsTab";
 import StudentsTab from "@/components/ai-test/admin/StudentsTab";
@@ -18,6 +19,7 @@ const TABS = [
   { key: "students", label: "Students", icon: Users },
   { key: "codes", label: "Discount codes", icon: Tag },
   { key: "catalog", label: "Diploma / Technology", icon: GraduationCap },
+  { key: "levels", label: "Levels", icon: Layers },
   { key: "instructions", label: "Hidayat", icon: ListOrdered },
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
@@ -45,7 +47,7 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
       <div>
         <h2 className="text-xl font-bold text-slate-900">AI Test</h2>
         <p className="text-sm text-slate-500">
-          Students ka AI test: payments, review (recording + sawal), natija, codes, diploma / technology, hidayat, domain.
+          Students ka AI test: payments, review (recording + sawal + level), natija, codes, diploma / technology, 5 levels, hidayat, domain.
         </p>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -72,6 +74,7 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
         {tab === "students" && <StudentsTab canWrite={canWrite} notify={notify} />}
         {tab === "codes" && <CodesTab canWrite={canWrite} notify={notify} />}
         {tab === "catalog" && <CatalogTab canWrite={canWrite} notify={notify} />}
+        {tab === "levels" && <LevelsTab canWrite={canWrite} notify={notify} />}
         {tab === "instructions" && <InstructionsTab canWrite={canWrite} notify={notify} />}
         {tab === "settings" && <SettingsTab canWrite={canWrite} notify={notify} />}
       </div>

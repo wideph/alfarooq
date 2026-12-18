@@ -17,6 +17,8 @@ type Preview = {
   mcqs: Array<{ question: string; options: string[]; correctIndex: number }>;
   provider: string;
   model: string;
+  level: number;
+  levelName: string;
   ms: number;
 };
 
@@ -37,7 +39,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
   const [editName, setEditName] = useState("");
   const [editTopics, setEditTopics] = useState("");
   const [deleting, setDeleting] = useState<{ kind: "diploma" | "tech"; id: string; name: string } | null>(null);
-  const [preview, setPreview] = useState<{ tech: Technology; data: Preview | null; error: string } | null>(null);
+  const [preview, setPreview] = useState<{ tech: Technology; level: number; data: Preview | null; error: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -68,13 +70,14 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
     }
   }
 
-  async function runPreview(tech: Technology) {
-    setPreview({ tech, data: null, error: "" });
+  async function runPreview(tech: Technology, level = 1) {
+    setPreview({ tech, level, data: null, error: "" });
     try {
-      const data = await api<Preview>("/api/admin/ai-test/ai-preview", { method: "POST", body: { technologyId: tech.id } });
-      setPreview({ tech, data, error: "" });
+      const data = await api<Preview>("/api/admin/ai-test/ai-preview", { method: "POST", body: { technologyId: tech.id, level } });
+      setPreview((current) => (current && current.level === level && current.tech.id === tech.id ? { tech, level, data, error: "" } : current));
     } catch (err) {
-      setPreview({ tech, data: null, error: errorText(err) });
+      const error = errorText(err);
+      setPreview((current) => (current && current.level === level && current.tech.id === tech.id ? { tech, level, data: null, error } : current));
     }
   }
 
@@ -234,7 +237,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                 onChange={(event) => setEditTopics(event.target.value)}
                 placeholder="Misal: HTML tags, CSS selectors, basic JavaScript, forms"
               />
-              <span className="mt-1 block text-xs text-slate-500">AI sirf in topics se aasaan sawal banayega. Khali = technology ke aam bunyadi topics.</span>
+              <span className="mt-1 block text-xs text-slate-500">AI sirf in topics se sawal banayega (mushkil student ke level ke mutabiq). Khali = technology ke aam topics (Pakistan ka syllabus).</span>
             </label>
           </div>
           <div className="mt-4 flex justify-end gap-2">
@@ -271,7 +274,23 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
       )}
 
       {preview && (
-        <Modal title={`AI check — ${preview.tech.name}`} onClose={() => setPreview(null)} wide>
+        <Modal title={`AI check — ${preview.tech.name} — Level ${preview.level}`} onClose={() => setPreview(null)} wide>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-slate-700">Level:</span>
+            {[1, 2, 3, 4, 5].map((level) => (
+              <button
+                key={level}
+                type="button"
+                onClick={() => runPreview(preview.tech, level)}
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+                  preview.level === level ? "bg-primary-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {level}
+              </button>
+            ))}
+            <span className="text-xs text-slate-500">1 = sab se aasaan · 5 = sab se mushkil</span>
+          </div>
           {!preview.data && !preview.error && (
             <div className="py-6 text-center text-sm text-slate-600">
               <Spinner />
@@ -282,7 +301,8 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
           {preview.data && (
             <div className="space-y-4 text-sm">
               <p className="text-xs text-slate-500">
-                {preview.data.provider} / {preview.data.model} · {(preview.data.ms / 1000).toFixed(1)}s — ye sirf namoona hai, save nahi hota.
+                {preview.data.levelName} · {preview.data.shortQuestions.length} zabani + {preview.data.mcqs.length} MCQ · {preview.data.provider} /{" "}
+                {preview.data.model} · {(preview.data.ms / 1000).toFixed(1)}s — ye sirf namoona hai, save nahi hota.
               </p>
               <div>
                 <h5 className="mb-1 font-bold">Short sawal</h5>
@@ -312,7 +332,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                   ))}
                 </ol>
               </div>
-              <Btn onClick={() => runPreview(preview.tech)}>
+              <Btn onClick={() => runPreview(preview.tech, preview.level)}>
                 <Sparkles className="h-4 w-4" /> Dobara banayein
               </Btn>
             </div>

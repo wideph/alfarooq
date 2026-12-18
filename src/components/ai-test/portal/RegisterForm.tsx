@@ -4,18 +4,22 @@ import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight } from "lucide-react";
+import LevelPicker from "@/components/ai-test/portal/LevelPicker";
 import { usePortalHref } from "@/components/ai-test/portal/PortalProvider";
 import { Alert, Card, Field, PrimaryButton, Title, inputClass, postJson } from "@/components/ai-test/portal/ui";
 import { RESET_PASSWORD_TEXT } from "@/lib/ai-test/texts";
+import type { PublicLevel } from "@/lib/ai-test/levels";
 
 type Diploma = { id: string; name: string; technologies: Array<{ id: string; name: string }> };
 
 export default function RegisterForm({
   diplomas,
+  levels,
   dataDisclaimer,
   resetEmail,
 }: {
   diplomas: Diploma[];
+  levels: PublicLevel[];
   dataDisclaimer: string;
   resetEmail: string;
 }) {
@@ -26,6 +30,7 @@ export default function RegisterForm({
   const [fatherName, setFatherName] = useState("");
   const [diplomaTypeId, setDiplomaTypeId] = useState("");
   const [technologyId, setTechnologyId] = useState("");
+  const [level, setLevel] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +40,7 @@ export default function RegisterForm({
 
   const diploma = useMemo(() => diplomas.find((item) => item.id === diplomaTypeId) || null, [diplomas, diplomaTypeId]);
   const technology = diploma?.technologies.find((item) => item.id === technologyId) || null;
+  const chosenLevel = levels.find((item) => item.level === level) || null;
 
   function nextStep(event: FormEvent) {
     event.preventDefault();
@@ -43,6 +49,7 @@ export default function RegisterForm({
     if (fatherName.trim().length < 2) return setError("والد کا پورا نام لکھیں۔");
     if (!diploma) return setError("ڈپلومہ کی قسم منتخب کریں۔");
     if (!technology) return setError("اپنی ٹیکنالوجی منتخب کریں۔");
+    if (!chosenLevel) return setError("اپنی قابلیت کا لیول منتخب کریں۔");
     if (!checked) return setError("نام اور والد کا نام چیک کر کے تصدیق والا خانہ منتخب کریں۔");
     setStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -60,6 +67,7 @@ export default function RegisterForm({
         fatherName,
         diplomaTypeId,
         technologyId,
+        level,
         email,
         password,
         disclaimerAccepted: checked,
@@ -72,7 +80,7 @@ export default function RegisterForm({
     }
   }
 
-  if (diplomas.length === 0) {
+  if (diplomas.length === 0 || levels.length === 0) {
     return (
       <Card>
         <Title>رجسٹریشن</Title>
@@ -124,6 +132,10 @@ export default function RegisterForm({
               ))}
             </select>
           </Field>
+          <div>
+            <span className="mb-1.5 block text-sm font-semibold text-slate-800">آپ کی قابلیت کا لیول</span>
+            <LevelPicker levels={levels} value={level} onChange={setLevel} />
+          </div>
 
           <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
             <p className="mb-3 flex gap-2 text-amber-900">
@@ -164,6 +176,7 @@ export default function RegisterForm({
         <div>نام: <b>{name}</b></div>
         <div>والد کا نام: <b>{fatherName}</b></div>
         <div>ڈپلومہ: <b>{diploma?.name}</b> — ٹیکنالوجی: <b>{technology?.name}</b></div>
+        <div>لیول: <b>{chosenLevel?.name}</b></div>
       </div>
       <form onSubmit={submit} className="space-y-5">
         <Field label="ای میل ایڈریس (یہی آپ کا یوزر نیم ہو گا)">

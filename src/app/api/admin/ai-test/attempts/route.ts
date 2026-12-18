@@ -24,6 +24,8 @@ export async function GET(request: Request) {
         status: true,
         diplomaTypeName: true,
         technologyName: true,
+        level: true,
+        levelName: true,
         mcqScore: true,
         mcqTotal: true,
         incomplete: true,

@@ -139,7 +139,11 @@ export async function callBotJson(
   user: string,
   prefillKey: string,
   maxTokens = 2500,
-  timeoutMs = PROVIDER_TIMEOUT_MS
+  timeoutMs = PROVIDER_TIMEOUT_MS,
+  // DeepSeek v4 pehle andar "sochta" hai (reasoning tokens): mushkil kaam par
+  // max_tokens wahin khatam, jawab khali / adhoora aur 30s+. AI Test ke sawal
+  // isay band kar ke maangta hai (website bot par koi asar nahi).
+  options: { noThinking?: boolean } = {}
 ) {
   if (settings.botProvider === "claude") {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -191,6 +195,7 @@ export async function callBotJson(
       temperature: 0.2,
       max_tokens: maxTokens,
       response_format: { type: "json_object" },
+      ...(options.noThinking && settings.botProvider === "deepseek" ? { thinking: { type: "disabled" } } : {}),
     }),
   });
 

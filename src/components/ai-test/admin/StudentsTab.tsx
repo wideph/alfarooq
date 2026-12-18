@@ -23,6 +23,7 @@ type StudentRow = {
   fatherName: string;
   diplomaTypeName: string;
   technologyName: string;
+  level: number | null;
   testAllowed: boolean;
   retakeBlocked: boolean;
   isActive: boolean;
@@ -61,6 +62,8 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
   const [editing, setEditing] = useState<StudentRow | null>(null);
   const [editName, setEditName] = useState("");
   const [editFather, setEditFather] = useState("");
+  const [editLevel, setEditLevel] = useState<number | null>(null);
+  const [levels, setLevels] = useState<Array<{ level: number; name: string }>>([]);
   const [deleting, setDeleting] = useState<StudentRow | null>(null);
 
   const load = useCallback(async () => {
@@ -77,6 +80,15 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    api<{ levels: Array<{ level: number; name: string }> }>("/api/admin/ai-test/levels")
+      .then((data) => setLevels(data.levels))
+      .catch(() => setLevels([]));
+  }, []);
+
+  const levelName = (level: number | null) =>
+    level ? levels.find((item) => item.level === level)?.name || `Level ${level}` : "Level nahi chuna";
 
   async function patch(student: StudentRow, body: Record<string, unknown>, message: string) {
     setBusyId(student.id);
@@ -140,7 +152,8 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
                   </div>
                   <div className="text-xs text-slate-500">{student.email}</div>
                   <div className="text-xs text-slate-600">
-                    {student.diplomaTypeName} — <b>{student.technologyName}</b>
+                    {student.diplomaTypeName} — <b>{student.technologyName}</b> ·{" "}
+                    <span className={student.level ? "font-semibold text-primary-700" : "text-amber-700"}>{levelName(student.level)}</span>
                   </div>
                   <div className="mt-1 text-xs text-slate-500">
                     Register: {fmtDate(student.createdAt, false)} · Login: {fmtDate(student.lastLoginAt)} · Tests: {student._count.attempts}
@@ -200,11 +213,12 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
                     </Btn>
                     <Btn
                       kind="ghost"
-                      title="Naam theek karein"
+                      title="Naam / level theek karein"
                       onClick={() => {
                         setEditing(student);
                         setEditName(student.name);
                         setEditFather(student.fatherName);
+                        setEditLevel(student.level);
                       }}
                     >
                       <Pencil className="h-4 w-4" />
@@ -245,10 +259,27 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
       )}
 
       {editing && (
-        <Modal title="Naam theek karein" onClose={() => setEditing(null)}>
+        <Modal title="Naam / level theek karein" onClose={() => setEditing(null)}>
           <div className="space-y-3">
             <input className={input} dir="auto" value={editName} onChange={(event) => setEditName(event.target.value)} placeholder="Naam" />
             <input className={input} dir="auto" value={editFather} onChange={(event) => setEditFather(event.target.value)} placeholder="Walid ka naam" />
+            {levels.length > 0 && (
+              <label className="block text-sm">
+                <span className="mb-1 block font-semibold text-slate-700">Level (agle test se lagu)</span>
+                <select
+                  className={input}
+                  value={editLevel ?? ""}
+                  onChange={(event) => setEditLevel(event.target.value ? Number(event.target.value) : null)}
+                >
+                  <option value="">— Level nahi chuna —</option>
+                  {levels.map((item) => (
+                    <option key={item.level} value={item.level}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <Btn onClick={() => setEditing(null)}>Wapas</Btn>
@@ -256,7 +287,9 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
               kind="primary"
               loading={busyId === editing.id}
               onClick={async () => {
-                if (await patch(editing, { name: editName, fatherName: editFather }, "Naam save")) setEditing(null);
+                const body: Record<string, unknown> = { name: editName, fatherName: editFather };
+                if (editLevel) body.level = editLevel;
+                if (await patch(editing, body, "Save ho gaya")) setEditing(null);
               }}
             >
               Save

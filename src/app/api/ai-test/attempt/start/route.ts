@@ -4,10 +4,11 @@ import { loadStudentDashboard } from "@/lib/ai-test/dashboard";
 import { studentAttemptView } from "@/lib/ai-test/attempts";
 import { generateTestQuestions, questionTexts } from "@/lib/ai-test/questions";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
+import { getLevel } from "@/lib/ai-test/levels";
 import { guardStudent, jsonError, serverError } from "@/lib/ai-test/http";
 
 export const preferredRegion = ["sin1"];
-// AI sawal banane mein 10–45 second lag sakte hain.
+// AI sawal banane mein 10–45 second lag sakte hain (short + MCQ saath saath).
 export const maxDuration = 60;
 
 // Naya segment (recording session) de kar attempt wapas.
@@ -31,10 +32,14 @@ export async function POST() {
     if (dashboard.state.stage !== "ready" || !dashboard.state.paymentId) {
       return jsonError("ابھی ٹیسٹ شروع نہیں ہو سکتا — صفحہ دوبارہ کھولیں۔", 409);
     }
+    if (!student.level) {
+      return jsonError("پہلے ڈیش بورڈ پر اپنی قابلیت کا لیول منتخب کریں۔", 409);
+    }
     const paymentId = dashboard.state.paymentId;
 
-    const [settings, technology, previous] = await Promise.all([
+    const [settings, level, technology, previous] = await Promise.all([
       getResolvedAiTestSettings(),
+      getLevel(student.level),
       student.technologyId
         ? prisma.aiTestTechnology.findUnique({ where: { id: student.technologyId }, select: { aiTopics: true } })
         : Promise.resolve(null),
@@ -51,8 +56,10 @@ export async function POST() {
       technologyName: student.technologyName,
       topics: technology?.aiTopics,
       language: settings.questionLanguage,
-      shortCount: settings.shortQuestionCount,
-      mcqCount: settings.mcqCount,
+      level: level.level,
+      difficulty: level.difficulty,
+      shortCount: level.shortCount,
+      mcqCount: level.mcqCount,
       extraNote: settings.aiExtraNote,
       avoidQuestions: previous.flatMap((item) => questionTexts(item.shortQuestions, item.mcqs)),
     });
@@ -81,6 +88,9 @@ export async function POST() {
           attemptNo,
           diplomaTypeName: student.diplomaTypeName,
           technologyName: student.technologyName,
+          level: level.level,
+          levelName: level.name,
+          levelDifficulty: level.difficulty,
           shortQuestions: generated.shortQuestions,
           mcqs: generated.mcqs,
           mcqAnswers: generated.mcqs.map(() => null),

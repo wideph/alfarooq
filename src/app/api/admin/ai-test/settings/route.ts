@@ -74,8 +74,6 @@ export async function PUT(request: Request) {
       resetEmail: resetEmail || "wideph6@mail.com",
       waitHours: int(body.waitHours, 48, 0, 1000),
       attemptsPerFee: int(body.attemptsPerFee, 2, 1, 10),
-      shortQuestionCount: int(body.shortQuestionCount, 5, 1, 15),
-      mcqCount: int(body.mcqCount, 5, 1, 15),
       questionLanguage: isQuestionLanguage(language) ? language : "english",
       aiExtraNote: str(body.aiExtraNote, 2000),
     };

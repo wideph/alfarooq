@@ -108,3 +108,34 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
 - Note: main domain bhi `.vercel.app` hai → us par `/ai-test` test domain par redirect nahi hota
   (preview hosts wala qaida) — dono jagah portal chalta hai; koi nuqsan nahi.
 - **Next step (owner)**: Settings mein bank details, Diploma / Technology add, "AI check".
+
+## Entry 8 — 2026-12-17/18 — Test ke 5 levels
+
+- **Owner**: diploma test ke 5 level (1 aasaan … 5 sab se mushkil; sawal bhi 1 mein kam, har agle
+  mein zyada); AI Pakistani taleemi nizam ke mutabiq; har level ki mushkil + sawalon ki tadaad admin
+  set kare; student apna level khud chune; admin ko test ke saath level nazar aaye.
+- **Bana** (tafseel `00_PLAN.md` §1.12, §2 "Levels" / "AI sawal tezi"):
+  - Schema `AiTestLevel` + `AiTestStudent.level` + `AiTestAttempt.level/levelName/levelDifficulty`;
+    migration `20261217120000_ai_test_levels` (IF NOT EXISTS, seed ON CONFLICT DO NOTHING, hidayat
+    02 / 07 sirf tab badalti hain jab admin ne text na badla ho).
+  - `src/lib/ai-test/levels.ts` (DEFAULT_LEVELS 3+5, 4+7, 5+10, 6+13, 8+15; resolve / public).
+  - Register par `LevelPicker` (zaroori); dashboard par level + "لیول تبدیل کریں" (test se pehle /
+    fail ke baad); level na ho to Click to Test ki jagah chunao; test runner mein level ka naam.
+  - Admin: naya **Levels** tab (naam, student wazahat, AI hidayat, tadaad, band / chalu, Default);
+    Tests review list + detail mein level badge + AI ko di gayi hidayat; Students mein level + edit;
+    AI check mein Level 1–5. Settings se purani global tadaad hata di (DB columns reh gaye).
+  - Prompt: Pakistani examiner (DAE boards, TEVTA / NAVTTC), "Test level N of 5" + admin ki hidayat.
+- **Masla + hal**: pehle e2e mein level 5 (8 + 15) 45–52s par fail. Naap: `deepseek-v4-pro` 4 MCQ par
+  3680 reasoning tokens, `finish: length`, jawab adhoora / khali, 33s. Hal: (1) sawal ≤ 4 ke groups,
+  sab saath saath, syllabus ke alag hisse, dohraye hata kar top-up; (2) `callBotJson` mein optional
+  `{ noThinking: true }` → DeepSeek ko `thinking: {type: "disabled"}` (deepseek-chat / v4-flash /
+  v4-pro teeno 200). Website bot / office calls par koi asar nahi (option sirf AI Test deta hai).
+- **Test**: tsc saaf, lint saaf, `npm run test:ai-test` 56/56, local Postgres par migration +
+  dobara chalana mehfooz + `migrate diff` AiTest farq 0 + seed == DEFAULT_LEVELS, `next build` 0,
+  e2e 78/78 (20s; level 2 → 3.5s, level 5 8 + 15 → 6.6s, AI check level 4 6 + 13 → 4.8s).
+  Browser: register par level cards (RTL) + selected; admin Levels tab.
+- **Note (pre-existing, chheda nahi)**: website bot chat bhi `deepseek-v4-pro` + `max_tokens 500`
+  se `callBotJson` bulata hai — thinking ki wajah se lambe sawal par jawab kat sakta hai; owner ko
+  bataya.
+- **Next step**: owner ki ijazat → live `prisma migrate deploy` (sirf `20261217120000_ai_test_levels`)
+  → phir push (pehle push kiya to live AI Test error dega). Phir Admin → AI Test → Levels dekh lein.

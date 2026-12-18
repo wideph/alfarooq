@@ -5,6 +5,7 @@ import SetupMissing from "@/components/ai-test/portal/SetupMissing";
 import { getPortalBase, portalPath } from "@/lib/ai-test/portal-server";
 import { getCurrentStudent } from "@/lib/ai-test/session";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
+import { getAllLevels, publicLevels } from "@/lib/ai-test/levels";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function AiTestRegisterPage() {
   if (await getCurrentStudent().catch(() => null)) redirect(portalPath(base, "/dashboard"));
 
   try {
-    const [diplomas, settings] = await Promise.all([
+    const [diplomas, settings, levels] = await Promise.all([
       prisma.aiTestDiplomaType.findMany({
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -28,10 +29,12 @@ export default async function AiTestRegisterPage() {
         },
       }),
       getResolvedAiTestSettings(),
+      getAllLevels(),
     ]);
     return (
       <RegisterForm
         diplomas={diplomas.filter((diploma) => diploma.technologies.length > 0)}
+        levels={publicLevels(levels)}
         dataDisclaimer={settings.dataDisclaimer}
         resetEmail={settings.resetEmail}
       />

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { MIN_PASSWORD_LENGTH } from "@/lib/ai-test/session";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
+import { parseLevel } from "@/lib/ai-test/levels";
 import { deleteAiTestObjects } from "@/lib/ai-test/storage";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 
@@ -69,6 +70,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       isActive?: boolean;
       name?: string;
       fatherName?: string;
+      level?: number;
     } = {};
     if (body.testAllowed !== undefined) data.testAllowed = Boolean(body.testAllowed);
     if (body.retakeBlocked !== undefined) data.retakeBlocked = Boolean(body.retakeBlocked);
@@ -82,6 +84,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const fatherName = str(body.fatherName, 80);
       if (fatherName.length < 2) return jsonError("Walid ka naam sahi likhein");
       data.fatherName = fatherName;
+    }
+    if (body.level !== undefined) {
+      const level = parseLevel(body.level);
+      if (!level) return jsonError("Level 1 se 5 tak chunein");
+      data.level = level;
     }
     const updated = await prisma.aiTestStudent.update({ where: { id }, data });
     return NextResponse.json({ student: { id: updated.id } });

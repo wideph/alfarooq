@@ -5,7 +5,15 @@
 import { NextRequest } from "next/server";
 import { computeDashboardState, scoreMcqs, type PaymentStateInput } from "../src/lib/ai-test/state";
 import { computeDiscount, discountCodeProblem, normalizeDiscountCode } from "../src/lib/ai-test/discount";
-import { parseGeneratedQuestions, shuffleMcq } from "../src/lib/ai-test/questions";
+import {
+  QUESTION_BATCH_SIZE,
+  buildQuestionPrompt,
+  mergeUniqueQuestions,
+  parseGeneratedQuestions,
+  shuffleMcq,
+  splitBatches,
+} from "../src/lib/ai-test/questions";
+import { DEFAULT_LEVELS, LEVEL_MCQ_MAX, parseLevel, publicLevels, resolveLevel } from "../src/lib/ai-test/levels";
 import { normalizeTestDomain } from "../src/lib/ai-test/settings";
 
 let passed = 0;
@@ -149,6 +157,94 @@ async function main() {
   }
   check("kam sawal → error (dobara koshish)", threw);
   check("score", scoreMcqs([{ correctIndex: 1 }, { correctIndex: 0 }, { correctIndex: 2 }], [1, 2, null]) === 1);
+  const shortOnly = parseGeneratedQuestions(raw, 3, 0);
+  check("sirf short hissa (MCQ 0)", shortOnly.shortQuestions.length === 3 && shortOnly.mcqs.length === 0);
+  const mcqOnly = parseGeneratedQuestions(raw, 0, 4);
+  check("sirf MCQ hissa (short 0)", mcqOnly.shortQuestions.length === 0 && mcqOnly.mcqs.length === 4);
+  const dup = parseGeneratedQuestions(
+    JSON.stringify({
+      mcqs: [
+        { question: "Same?", options: ["a", "b", "c", "d"], correctIndex: 0 },
+        { question: "same?", options: ["e", "f", "g", "h"], correctIndex: 1 },
+        { question: "Other?", options: ["a", "b", "c", "d"], correctIndex: 2 },
+      ],
+    }),
+    0,
+    2
+  );
+  check("dohraya hua sawal chhoda", dup.mcqs.length === 2 && dup.mcqs[1].question === "Other?");
+
+  console.log("\n▶ Levels (1 aasaan … 5 mushkil)");
+  const totals = DEFAULT_LEVELS.map((item) => item.shortCount + item.mcqCount);
+  check("default: har agle level mein zyada sawal", totals.every((total, index) => index === 0 || total > totals[index - 1]), totals);
+  check("5 level, 1 se 5", DEFAULT_LEVELS.map((item) => item.level).join() === "1,2,3,4,5");
+  check("parseLevel", parseLevel("3") === 3 && parseLevel(0) === null && parseLevel(6) === null && parseLevel("x") === null && parseLevel(2.5) === null);
+  const custom = resolveLevel(
+    { level: 4, name: " ", studentNote: "Note", difficulty: "", shortCount: 0, mcqCount: 99, isActive: false },
+    4
+  );
+  check(
+    "khali naam / hidayat → default, tadaad hadd mein",
+    custom.name === DEFAULT_LEVELS[3].name &&
+      custom.difficulty === DEFAULT_LEVELS[3].difficulty &&
+      custom.shortCount === DEFAULT_LEVELS[3].shortCount &&
+      custom.mcqCount === LEVEL_MCQ_MAX &&
+      custom.studentNote === "Note"
+  );
+  check("row na ho → default", resolveLevel(null, 2).mcqCount === DEFAULT_LEVELS[1].mcqCount);
+  const shown = publicLevels([custom, resolveLevel(null, 1)]);
+  check("student ko sirf chalu level, AI hidayat ke baghair", shown.length === 1 && shown[0].level === 1 && !("difficulty" in shown[0]));
+  const request = {
+    diplomaName: "DAE",
+    technologyName: "Electrical",
+    language: "english" as const,
+    level: 5,
+    difficulty: "Very hard expert scenarios",
+    shortCount: 8,
+    mcqCount: 15,
+  };
+  const shortPrompt = buildQuestionPrompt(request, "short");
+  const mcqPrompt = buildQuestionPrompt(request, "mcq");
+  check(
+    "prompt: level + hidayat + Pakistan",
+    shortPrompt.user.includes("Test level: 5 of 5") &&
+      shortPrompt.user.includes("Very hard expert scenarios") &&
+      shortPrompt.system.includes("Pakistan")
+  );
+  check(
+    "prompt: short hissa sirf short, MCQ hissa sirf MCQ",
+    shortPrompt.user.includes("exactly 8 short") &&
+      !shortPrompt.user.includes("multiple-choice") &&
+      mcqPrompt.user.includes("exactly 15 multiple-choice") &&
+      !mcqPrompt.user.includes("shortQuestions")
+  );
+
+  console.log("\n▶ Sawal groups mein (dheema AI bhi 60s ke andar)");
+  check(
+    "splitBatches: 15 → 4,4,4,3 · 8 → 4,4 · 3 → 3 · 0 → []",
+    splitBatches(15).join() === "4,4,4,3" && splitBatches(8).join() === "4,4" && splitBatches(3).join() === "3" && splitBatches(0).length === 0
+  );
+  let batchesOk = true;
+  for (let count = 1; count <= 30; count += 1) {
+    const parts = splitBatches(count);
+    if (parts.reduce((a, b) => a + b, 0) !== count || parts.some((p) => p < 1 || p > QUESTION_BATCH_SIZE)) batchesOk = false;
+  }
+  check("splitBatches 1–30: jor sahi, har group ≤ " + QUESTION_BATCH_SIZE, batchesOk);
+  const groupPrompt = buildQuestionPrompt(request, "mcq", { index: 1, total: 4, count: 4 });
+  check(
+    "group prompt: apni tadaad + syllabus ka alag hissa",
+    groupPrompt.user.includes("exactly 4 multiple-choice") && groupPrompt.user.includes("group 2 of 4") && groupPrompt.user.includes("ONLY from part 2")
+  );
+  check("akela group → hissa wali line nahi", !buildQuestionPrompt(request, "short", { index: 0, total: 1, count: 3 }).user.includes("group 1 of 1"));
+  const merged = mergeUniqueQuestions(
+    [
+      [{ question: "What is Ohm law?" }, { question: "Define current." }],
+      [{ question: "what is ohm\u2019s law" }, { question: "What is Ohm law ?" }, { question: "Define voltage." }],
+    ],
+    10
+  );
+  check("groups milao: dohraya (huroof / nishan farq) hata", merged.length === 4 && merged.map((m) => m.question).includes("Define voltage."), merged);
+  check("groups milao: limit", mergeUniqueQuestions([[{ question: "a" }, { question: "b" }, { question: "c" }]], 2).length === 2);
 
   console.log("\n▶ Domain");
   check("https://Test.Example.com/x → test.example.com", normalizeTestDomain("https://Test.Example.com/x") === "test.example.com");
