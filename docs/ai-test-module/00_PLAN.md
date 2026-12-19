@@ -47,6 +47,10 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
     files waise hi). Request header `x-ai-test-base: ""` → links `/register` (prefix ke baghair).
   - Doosre host par `/ai-test/*` aur testDomain set ho → us domain par redirect (localhost /
     *.vercel.app par nahi, taake test ho sake).
+  - `kabiliq.com` aur `www.kabiliq.com` ek hi maane jaate hain (Vercel aksar ek ko doosre par 308
+    karta hai). Portal ke jawab par header `x-ai-test-portal: 1`; admin Settings → "Domain check"
+    (`/api/admin/ai-test/domain-check`) saved domain par (1) isi project ka `/api/ai-test/host` aur
+    (2) home page par ye header dekhta hai.
   - Domain khali → portal main domain par `/ai-test` par chalta hai.
   - Owner ko: domain Vercel project → Settings → Domains mein add + DNS CNAME.
 - **Student auth**: apni cookie `ai_test_session` (JWT, secret = `JWT_SECRET + "::ai-test"`, admin

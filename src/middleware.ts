@@ -82,6 +82,17 @@ function isAiTestPath(path: string) {
   return path === AI_TEST_PREFIX || path.startsWith(`${AI_TEST_PREFIX}/`);
 }
 
+// "kabiliq.com" aur "www.kabiliq.com" ek hi test domain: Vercel aksar ek ko
+// doosre par 308 karta hai (admin ne bina www likha, visitor www par pahunchta
+// tha → main website). Admin jo bhi likhe, dono par portal.
+function isTestHost(host: string, testHost: string) {
+  const bare = (value: string) => value.replace(/^www\./, "");
+  return Boolean(testHost) && bare(host) === bare(testHost);
+}
+
+// Admin "Domain check" isi header se pehchanta hai ke jawab portal ka hai.
+const PORTAL_HEADER = "x-ai-test-portal";
+
 function withNoIndex(response: NextResponse, path: string) {
   // Data and admin surfaces must never be indexed or cached off-site, so the
   // course / Q&A payloads cannot be picked up by search or Meta crawlers.
@@ -101,15 +112,20 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const skipTestLookup = path.startsWith("/api/") || path.startsWith("/_next/") || hasFileExtension(path);
   const testHost = skipTestLookup ? "" : await getTestHost(request, event);
 
-  if (testHost && host === testHost) {
+  if (isTestHost(host, testHost)) {
     // Test portal ka domain: "/x" → "/ai-test/x" (URL wahi rehta hai).
-    if (isAiTestPath(path)) return withNoIndex(NextResponse.next(), path);
+    if (isAiTestPath(path)) {
+      const response = withNoIndex(NextResponse.next(), path);
+      response.headers.set(PORTAL_HEADER, "1");
+      return response;
+    }
     const url = request.nextUrl.clone();
     url.pathname = path === "/" ? AI_TEST_PREFIX : `${AI_TEST_PREFIX}${path}`;
     const headers = new Headers(request.headers);
     headers.set("x-ai-test-base", "root");
     const response = NextResponse.rewrite(url, { request: { headers } });
     response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
+    response.headers.set(PORTAL_HEADER, "1");
     return response;
   }
 

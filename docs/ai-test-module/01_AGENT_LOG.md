@@ -139,3 +139,17 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   bataya.
 - **Next step**: owner ki ijazat → live `prisma migrate deploy` (sirf `20261217120000_ai_test_levels`)
   → phir push (pehle push kiya to live AI Test error dega). Phir Admin → AI Test → Levels dekh lein.
+
+## Entry 9 — 2026-12-20 — Domain par main website (www) + levels live
+
+- **Owner**: Settings mein domain dalne par us domain par AI Test ki jagah website ka doosra hissa.
+- **Jaanch**: live settings `testDomain = kabiliq.com`. `https://kabiliq.com/` → Vercel 308 →
+  `https://www.kabiliq.com/` → `X-Matched-Path: /`, title "Alfarooq Services" (main site).
+  Middleware sirf `host === testHost` dekhta tha; `www.kabiliq.com` ≠ `kabiliq.com` → rewrite nahi.
+- **Fix**: `src/middleware.ts` `isTestHost` — `www.` hata kar milao (dono taraf); portal jawab par
+  `x-ai-test-portal: 1`. Admin Settings mein **Domain check** button
+  (`src/app/api/admin/ai-test/domain-check/route.ts`): isi project se juda? home par portal?
+  Hint: www ke saath / baghair dono chalte hain. Test 60/60 (4 naye: www, www/register, shop.
+  subdomain par nahi, header). tsc / lint saaf, `next build` 0.
+- **Live**: owner ne kaha "migration chalao aur push karo" → levels migration
+  `20261217120000_ai_test_levels` live par, phir commits push (tafseel neeche commit / verify).

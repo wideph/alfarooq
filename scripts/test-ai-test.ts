@@ -269,6 +269,17 @@ async function main() {
     "test domain /register → /ai-test/register",
     (register.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register")
   );
+  check("portal jawab par x-ai-test-portal nishan", root.headers.get("x-ai-test-portal") === "1");
+  // Vercel bina-www ko www par bhejta hai (kabiliq.com → www.kabiliq.com): dono par portal.
+  const www = await call("https://www.test.example.com/");
+  check(
+    "www.test.example.com / → /ai-test (settings mein bina www)",
+    (www.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test") && www.headers.get("x-ai-test-portal") === "1"
+  );
+  const wwwRegister = await call("https://www.test.example.com/register");
+  check("www.../register → /ai-test/register", (wwwRegister.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register"));
+  const otherSub = await call("https://shop.test.example.com/");
+  check("doosra subdomain (shop.) → portal nahi", !otherSub.headers.get("x-middleware-rewrite"));
   const api = await call("https://test.example.com/api/ai-test/me");
   check("test domain /api → rewrite nahi", !api.headers.get("x-middleware-rewrite"));
   const mainPortal = await call("https://www.alfarooq.example/ai-test/login");

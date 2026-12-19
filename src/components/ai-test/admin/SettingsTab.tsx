@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ExternalLink, Save } from "lucide-react";
+import { CheckCircle2, ExternalLink, Save, ShieldCheck, XCircle } from "lucide-react";
 import { Btn, Spinner, api, errorText, input, type Notify } from "@/components/ai-test/admin/shared";
 
 type SettingsForm = {
@@ -25,6 +25,7 @@ type SettingsForm = {
 
 type Defaults = { portalTitle: string; paymentWarning: string; testWarning: string; dataDisclaimer: string };
 type AiStatus = { provider: string; model: string; problem: string | null };
+type DomainCheck = { domain: string; ok: boolean; steps: Array<{ label: string; ok: boolean; detail: string }>; message: string };
 
 function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -41,6 +42,8 @@ export default function SettingsTab({ canWrite, notify }: { canWrite: boolean; n
   const [defaults, setDefaults] = useState<Defaults | null>(null);
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [saving, setSaving] = useState(false);
+  const [check, setCheck] = useState<DomainCheck | null>(null);
+  const [checking, setChecking] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +80,18 @@ export default function SettingsTab({ canWrite, notify }: { canWrite: boolean; n
 
   const portalUrl = form.testDomain ? `https://${form.testDomain}` : "/ai-test";
 
+  async function checkDomain() {
+    setChecking(true);
+    setCheck(null);
+    try {
+      setCheck(await api<DomainCheck>("/api/admin/ai-test/domain-check"));
+    } catch (err) {
+      notify(errorText(err), "error");
+    } finally {
+      setChecking(false);
+    }
+  }
+
   return (
     <form onSubmit={save} className="space-y-8">
       <section className="space-y-3">
@@ -86,16 +101,46 @@ export default function SettingsTab({ canWrite, notify }: { canWrite: boolean; n
           hint={
             <>
               Misal: <code>test.alfarooq.com</code>. Khali = website par <code>/ai-test</code>. Domain lagane se pehle: Vercel → Project →
-              Settings → Domains mein ye domain add karein aur DNS mein CNAME <code>cname.vercel-dns.com</code>. Save ke baad ~1 minute tak
-              domain par main website aa sakti hai — phir page reload karein.
+              Settings → Domains mein ye domain add karein aur DNS mein CNAME <code>cname.vercel-dns.com</code>. <code>www</code> ke saath ya
+              baghair — dono par portal chalta hai. Save ke baad ~1 minute tak domain par main website aa sakti hai, phir &quot;Domain
+              check&quot; karein.
             </>
           }
         >
           <input className={input} dir="ltr" value={form.testDomain} onChange={(event) => set("testDomain", event.target.value)} placeholder="test.example.com" />
         </Row>
-        <a href={portalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700">
-          <ExternalLink className="h-4 w-4" /> Portal kholen ({portalUrl})
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a href={portalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700">
+            <ExternalLink className="h-4 w-4" /> Portal kholen ({portalUrl})
+          </a>
+          <Btn onClick={checkDomain} loading={checking} title="Save kiya hua domain check karein">
+            <ShieldCheck className="h-4 w-4" /> Domain check
+          </Btn>
+        </div>
+        {check && (
+          <div className={`space-y-2 rounded-xl p-3 text-sm ${check.ok ? "bg-emerald-50" : "bg-amber-50"}`}>
+            {check.message && <p className="text-slate-700">{check.message}</p>}
+            {check.domain && (
+              <p className="font-semibold text-slate-800">
+                {check.ok ? "Sab theek — " : "Masla — "}
+                {check.domain}
+              </p>
+            )}
+            {check.steps.map((step) => (
+              <div key={step.label} className="flex gap-2">
+                {step.ok ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                )}
+                <div>
+                  <div className="font-semibold text-slate-800">{step.label}</div>
+                  <div className="text-xs text-slate-600">{step.detail}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <Row label="Portal ka unwan (khali = default)">
           <input className={input} dir="auto" value={form.portalTitle} onChange={(event) => set("portalTitle", event.target.value)} placeholder={defaults.portalTitle} />
         </Row>
