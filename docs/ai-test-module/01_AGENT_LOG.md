@@ -222,7 +222,11 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   image mein ✓ glyph nahi (font network se aata) → SVG.
 - **Test**: tsc / lint saaf, `npm run test:ai-test` 144/144, `next build` 0, e2e 135/135 (26s).
   Browser: home ur / en / ar (desktop + 390px), verify, privacy, register, login, dashboard.
-- **Live**: koi migration nahi. Commit + push (neeche), phir www.kabiliq.com par jaanch.
+- **Live**: koi migration nahi. Commit `abe3562` push (wideph), deploy ~2.5 min. www.kabiliq.com par
+  jaanch: `/`, `/en`, `/ar` 200 + apna title / canonical / hreflang (x-default) / "index, follow" /
+  JSON-LD (Organization, WebSite, FAQPage) / saare hisse; `/en` `/ar` par cookie set; robots.txt +
+  sitemap.xml (9 URL) + og-image.png (205 KB) + icon + manifest 200; `/ur/verify` → 308, cookie en +
+  `/verify` → 307 `/en/verify`; `/en/register` noindex, `/ar/privacy` index; "AI Test" kahin nahi.
 - **Next step (owner)**: Google Search Console + Bing mein domain (DNS TXT) aur
   `https://www.kabiliq.com/sitemap.xml` jama; `/privacy` ka matn parh lein; idare ki pehchan (naam /
   pata / rabta), Terms + refund policy, pass ka likha hua mayaar, CNIC tasdeeq — list 03 §4.
