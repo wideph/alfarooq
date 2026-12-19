@@ -26,6 +26,8 @@ import {
 import { certificateView } from "../src/lib/ai-test/certificates";
 import { buildImagePdf, pdfString } from "../src/lib/ai-test/pdf";
 import { DEFAULT_TEXTS, TEST_LANGUAGE_TO_QUESTION } from "../src/lib/ai-test/texts";
+import { localePrefix, localizedPath, portalInnerPath, splitLocalePath } from "../src/lib/ai-test/locale-path";
+import { absoluteUrl, jsonLd, languageAlternates } from "../src/lib/ai-test/seo";
 import type { AiTestCertificate, AiTestSettings } from "@prisma/client";
 
 // Dictionary ka dhancha: har key ki qisam (string / function / array lambai).
@@ -308,6 +310,34 @@ async function main() {
   check("tareekh Pakistan ke waqt mein (en)", dateEn === "21 December 2026", dateEn);
   check("tareekh ar / ur mein latin hindse", /2026/.test(formatDate("2026-12-20T05:00:00Z", "ar")) && /2026/.test(formatDate("2026-12-20T05:00:00Z", "ur")));
 
+  console.log("\n▶ Zaban URL mein + SEO");
+  check("localePrefix: ur khali, en / ar apna", localePrefix("ur") === "" && localePrefix("en") === "/en" && localePrefix("ar") === "/ar");
+  const split = (path: string) => { const r = splitLocalePath(path); return `${r.locale}|${r.path}`; };
+  check(
+    "splitLocalePath",
+    split("/en") === "en|/" && split("/ar/verify/KQ-1") === "ar|/verify/KQ-1" && split("/ur/") === "ur|/" && split("/english") === "null|/english" && split("/") === "null|/" && split("/verify") === "null|/verify"
+  );
+  check(
+    "localizedPath",
+    localizedPath("", "ur", "/") === "/" && localizedPath("", "en", "/") === "/en" && localizedPath("", "ar", "/verify") === "/ar/verify" && localizedPath("/kabiliq", "ur", "/") === "/kabiliq" && localizedPath("/kabiliq", "en", "/register") === "/kabiliq/en/register"
+  );
+  check(
+    "portalInnerPath: base / zaban / andar ka raasta hata kar",
+    portalInnerPath("/kabiliq/ar/verify/KQ-1", "/kabiliq") === "/verify/KQ-1" && portalInnerPath("/en", "") === "/" && portalInnerPath("/ai-test/verify", "") === "/verify" && portalInnerPath("/kabiliq", "/kabiliq") === "/" && portalInnerPath("/test", "") === "/test"
+  );
+  const seoCtx = { origin: "https://www.kabiliq.com", rawBase: "" };
+  const alternates = languageAlternates(seoCtx, "/verify");
+  check("canonical URL (home / zaban)", absoluteUrl(seoCtx, "ur", "/") === "https://www.kabiliq.com/" && absoluteUrl(seoCtx, "en", "/") === "https://www.kabiliq.com/en");
+  check(
+    "hreflang: ur / en / ar + x-default (Urdu)",
+    alternates.ur === "https://www.kabiliq.com/verify" && alternates.en === "https://www.kabiliq.com/en/verify" && alternates.ar === "https://www.kabiliq.com/ar/verify" && alternates["x-default"] === alternates.ur
+  );
+  check("JSON-LD mein '<' escape", !jsonLd({ a: "</script><b>" }).includes("<"));
+  for (const locale of LOCALES) {
+    const seoText = DICTS[locale].seo;
+    check(`${locale}: title ≤ 65, description 70–200 huroof`, seoText.homeTitle.length <= 65 && seoText.homeDescription.length >= 70 && seoText.homeDescription.length <= 200, [seoText.homeTitle.length, seoText.homeDescription.length]);
+  }
+
   console.log("\n▶ Admin ka mawaad teen zabanon mein");
   const stored = { en: { text: " Hello ", junk: 5 }, ar: { text: "" }, fr: { text: "x" }, ur: "bad" };
   check("readI18n: sirf ur/en/ar, sirf string, khali hata", JSON.stringify(readI18n(stored)) === JSON.stringify({ en: { text: "Hello" } }));
@@ -398,8 +428,11 @@ async function main() {
     })) as typeof fetch;
   const { middleware } = await import("../src/middleware");
   const event = { waitUntil: () => undefined } as unknown as Parameters<typeof middleware>[1];
-  const call = (url: string) =>
-    middleware(new NextRequest(url, { headers: { host: new URL(url).host, accept: "text/html" } }), event);
+  const call = (url: string, cookie = "") =>
+    middleware(
+      new NextRequest(url, { headers: { host: new URL(url).host, accept: "text/html", ...(cookie ? { cookie } : {}) } }),
+      event
+    );
 
   const root = await call("https://test.example.com/");
   check("test domain / → /ai-test (rewrite)", (root.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test"));
@@ -441,11 +474,71 @@ async function main() {
   const verifyResult = await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA");
   check("verify form index, verify natija noindex", !verifyForm.headers.get("x-robots-tag") && (verifyResult.headers.get("x-robots-tag") || "").includes("noindex"));
   check("test domain par andar ka base 'root'", root.headers.get("x-middleware-request-x-ai-test-base") === "root");
+  // Zaban URL mein: /en, /ar (Urdu bina prefix).
+  const enHome = await call("https://test.example.com/en");
+  check(
+    "/en → andar /ai-test, zaban en, cookie kq_lang=en, index ho sakta",
+    (enHome.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test") &&
+      enHome.headers.get("x-middleware-request-x-kq-lang") === "en" &&
+      (enHome.headers.get("set-cookie") || "").includes("kq_lang=en") &&
+      !enHome.headers.get("x-robots-tag")
+  );
+  check("/ (Urdu) → zaban ur, cookie nahi", root.headers.get("x-middleware-request-x-kq-lang") === "ur" && !root.headers.get("set-cookie"));
+  const arVerify = await call("https://test.example.com/ar/verify");
+  check(
+    "/ar/verify → /ai-test/verify, zaban ar, index",
+    (arVerify.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/verify") &&
+      arVerify.headers.get("x-middleware-request-x-kq-lang") === "ar" &&
+      !arVerify.headers.get("x-robots-tag")
+  );
+  const enRegister = await call("https://test.example.com/en/register");
+  check("/en/register noindex", (enRegister.headers.get("x-robots-tag") || "").includes("noindex"));
+  const urPrefixed = await call("https://test.example.com/ur/verify?x=1");
+  check("/ur/verify → /verify (308)", urPrefixed.status === 308 && (urPrefixed.headers.get("location") || "").endsWith("/verify?x=1"));
+  const cookieEn = await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA", "kq_lang=en");
+  check(
+    "cookie en + bina prefix → /en/... (307)",
+    cookieEn.status === 307 && new URL(cookieEn.headers.get("location") || "x:/").pathname === "/en/verify/KQ-7F3K-9M2P-4XQA"
+  );
+  const cookieSame = await call("https://test.example.com/en", "kq_lang=en");
+  check("cookie en + /en → redirect nahi, cookie dobara nahi", !cookieSame.headers.get("location") && !cookieSame.headers.get("set-cookie"));
+  const cookieUr = await call("https://test.example.com/", "kq_lang=ur");
+  check("cookie ur + / → redirect nahi", !cookieUr.headers.get("location"));
+  const notLocale = await call("https://test.example.com/english");
+  check("/english zaban nahi", (notLocale.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/english"));
+  const privacy = await call("https://test.example.com/privacy");
+  check("/privacy index ho sakta", !privacy.headers.get("x-robots-tag") && (privacy.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/privacy"));
+  // SEO files: test domain ki apni robots.txt / sitemap.xml.
+  const robots = await call("https://test.example.com/robots.txt");
+  const sitemap = await call("https://www.test.example.com/sitemap.xml");
+  check(
+    "test domain /robots.txt + /sitemap.xml → portal ki files",
+    (robots.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/robots.txt") && (sitemap.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/sitemap.xml")
+  );
+  const robotsCookie = await call("https://test.example.com/robots.txt", "kq_lang=en");
+  check("robots.txt par zaban ka redirect nahi", !robotsCookie.headers.get("location"));
+  const mainRobots = await call("https://www.alfarooq.example/robots.txt");
+  check("main domain /robots.txt → apni (rewrite nahi)", !mainRobots.headers.get("x-middleware-rewrite"));
   const local = await call("http://localhost:3000/ai-test/login");
   check(
     "localhost /ai-test/login → /kabiliq/login (308, test domain nahi)",
     local.status === 308 && new URL(local.headers.get("location") || "x:/").pathname === "/kabiliq/login" && new URL(local.headers.get("location") || "x:/").host === "localhost:3000"
   );
+  const localAr = await call("http://localhost:3000/kabiliq/ar/register");
+  check(
+    "localhost /kabiliq/ar/register → andar /ai-test/register, zaban ar, noindex",
+    (localAr.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/register") &&
+      localAr.headers.get("x-middleware-request-x-kq-lang") === "ar" &&
+      localAr.headers.get("x-middleware-request-x-ai-test-base") === "/kabiliq" &&
+      (localAr.headers.get("x-robots-tag") || "").includes("noindex")
+  );
+  const localCookie = await call("http://localhost:3000/kabiliq/dashboard", "kq_lang=ar");
+  check(
+    "localhost /kabiliq/dashboard + cookie ar → /kabiliq/ar/dashboard",
+    localCookie.status === 307 && new URL(localCookie.headers.get("location") || "x:/").pathname === "/kabiliq/ar/dashboard"
+  );
+  const localManifest = await call("http://localhost:3000/kabiliq/manifest.webmanifest", "kq_lang=en");
+  check("/kabiliq/manifest.webmanifest → file (zaban ka redirect nahi)", (localManifest.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/manifest.webmanifest"));
   const localKabiliq = await call("http://localhost:3000/kabiliq/register");
   check(
     "localhost /kabiliq/register → andar /ai-test/register, base /kabiliq",

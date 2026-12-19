@@ -37,7 +37,7 @@ export default function LoginForm({ resetEmail }: { resetEmail: string }) {
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo className="h-12 w-12" />
           <h1 className="kq-display mt-4 text-2xl text-slate-900">{t.login.title}</h1>
-          <p className="mt-1 text-sm text-slate-600">{t.login.subtitle}</p>
+          <p className="mt-2 text-sm text-slate-600">{t.login.subtitle}</p>
         </div>
         <form onSubmit={submit} className="space-y-5">
           <Field label={t.login.email}>

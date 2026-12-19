@@ -2,19 +2,27 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { DEFAULT_LOCALE, getDict, type Locale } from "@/lib/ai-test/i18n";
+import { localePrefix } from "@/lib/ai-test/locale-path";
 
-type PortalContext = { base: string; locale: Locale };
+// rawBase: "" (test domain) ya "/kabiliq" (main domain) — zaban ke baghair.
+type PortalContext = { rawBase: string; locale: Locale };
 
-const PortalBaseContext = createContext<PortalContext>({ base: "/kabiliq", locale: DEFAULT_LOCALE });
+const PortalBaseContext = createContext<PortalContext>({ rawBase: "/kabiliq", locale: DEFAULT_LOCALE });
 
-export function PortalProvider({ base, locale, children }: { base: string; locale: Locale; children: ReactNode }) {
-  return <PortalBaseContext.Provider value={{ base, locale }}>{children}</PortalBaseContext.Provider>;
+export function PortalProvider({ rawBase, locale, children }: { rawBase: string; locale: Locale; children: ReactNode }) {
+  return <PortalBaseContext.Provider value={{ rawBase, locale }}>{children}</PortalBaseContext.Provider>;
 }
 
-// "/register" → "/kabiliq/register" (main domain) ya "/register" (test domain).
+// "/register" → "/register" (test domain, Urdu), "/en/register" (English),
+// "/kabiliq/ar/register" (main domain, Arabic).
 export function usePortalHref() {
-  const { base } = useContext(PortalBaseContext);
+  const { rawBase, locale } = useContext(PortalBaseContext);
+  const base = `${rawBase}${localePrefix(locale)}`;
   return (path: string) => (!path || path === "/" ? base || "/" : `${base}${path}`);
+}
+
+export function usePortalRawBase(): string {
+  return useContext(PortalBaseContext).rawBase;
 }
 
 export function useLocale(): Locale {

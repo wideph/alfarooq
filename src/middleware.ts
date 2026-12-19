@@ -1,4 +1,11 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
+import {
+  PORTAL_DEFAULT_LOCALE,
+  PORTAL_LOCALE_COOKIE,
+  PORTAL_LOCALE_HEADER,
+  isPortalLocale,
+  splitLocalePath,
+} from "@/lib/ai-test/locale-path";
 
 // Canonical-host redirect is OPT-IN per deployment: it only runs when the
 // Vercel project sets NEXT_PUBLIC_SITE_URL (or SITE_PUBLIC_URL). A hardcoded
@@ -78,7 +85,8 @@ function isLocalOrPreviewHost(host: string) {
 }
 
 function hasFileExtension(path: string) {
-  return /\/[^/]+\.[a-zA-Z0-9]{1,8}$/.test(path);
+  // 12 tak: ".webmanifest" bhi file hai.
+  return /\/[^/]+\.[a-zA-Z0-9]{1,12}$/.test(path);
 }
 
 function hasPrefix(path: string, prefix: string) {
@@ -99,11 +107,15 @@ function stripPortalPrefix(path: string) {
   return path.slice(prefix.length) || "/";
 }
 
-// Test domain par sirf home aur verify form index ho sakte hain; dashboard,
-// test, register, login aur verify ke natije (zaati data) noindex.
+// Test domain par sirf home, verify form aur privacy page index ho sakte hain;
+// dashboard, test, register, login aur verify ke natije (zaati data) noindex.
 function isIndexablePortalPath(path: string) {
-  return path === "/" || path === "/verify";
+  return path === "/" || path === "/verify" || path === "/privacy";
 }
+
+// Test domain ki apni SEO files (src/app/ai-test/<naam>/route.ts) — warna yahan
+// main website ki robots.txt / sitemap aati.
+const PORTAL_ROOT_FILES = new Set(["/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/og-image.png"]);
 
 // "kabiliq.com" aur "www.kabiliq.com" ek hi test domain: Vercel aksar ek ko
 // doosre par 308 karta hai (admin ne bina www likha, visitor www par pahunchta
@@ -125,17 +137,69 @@ function withNoIndex(response: NextResponse, path: string) {
   return response;
 }
 
+// Portal ka ek page: zaban URL se ("/en/...", "/ar/...", Urdu bina prefix), andar
+// /ai-test/... par rewrite. publicPrefix: "" (test domain) ya "/kabiliq" (main domain).
+//   /ur/x                → /x (308; Urdu ka ek hi address)
+//   /x + cookie en / ar  → /en/x (307; wapas aane wale ko us ki zaban — crawler ke paas cookie nahi)
+//   /en/x                → rewrite + cookie "kq_lang" (API ke paighamat bhi usi zaban mein)
+function portalPage(request: NextRequest, publicPrefix: "" | typeof PUBLIC_PREFIX, inner: string) {
+  const { locale: urlLocale, path: rest } = splitLocalePath(inner);
+  const isFile = hasFileExtension(rest);
+  const suffix = rest === "/" ? "" : rest;
+
+  if (urlLocale === PORTAL_DEFAULT_LOCALE) {
+    const url = request.nextUrl.clone();
+    url.pathname = `${publicPrefix}${suffix}` || "/";
+    return NextResponse.redirect(url, 308);
+  }
+
+  const cookieValue = request.cookies.get(PORTAL_LOCALE_COOKIE)?.value;
+  const cookieLocale = isPortalLocale(cookieValue) ? cookieValue : null;
+  if (!urlLocale && !isFile && request.method === "GET" && cookieLocale && cookieLocale !== PORTAL_DEFAULT_LOCALE) {
+    const url = request.nextUrl.clone();
+    url.pathname = `${publicPrefix}/${cookieLocale}${suffix}`;
+    return NextResponse.redirect(url, 307);
+  }
+
+  const url = request.nextUrl.clone();
+  url.pathname = `${AI_TEST_PREFIX}${suffix}`;
+  const headers = new Headers(request.headers);
+  headers.set("x-ai-test-base", publicPrefix || "root");
+  headers.set(PORTAL_LOCALE_HEADER, urlLocale || PORTAL_DEFAULT_LOCALE);
+  const response = NextResponse.rewrite(url, { request: { headers } });
+  // Main domain ka /kabiliq kabhi index nahi (asal address test domain hai).
+  if (publicPrefix || !isIndexablePortalPath(rest)) {
+    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
+  }
+  response.headers.set(PORTAL_HEADER, "1");
+  if (urlLocale && !isFile && cookieLocale !== urlLocale) {
+    response.cookies.set(PORTAL_LOCALE_COOKIE, urlLocale, { path: "/", maxAge: 31_536_000, sameSite: "lax" });
+  }
+  return response;
+}
+
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const canonical = parseCanonical(CANONICAL_SITE_URL);
   const host = (request.headers.get("host") || request.nextUrl.host).split(":")[0].toLowerCase();
   const acceptsHtml = request.headers.get("accept")?.includes("text/html");
   const path = request.nextUrl.pathname;
 
-  // API / static files: AI test domain ka koi asar nahi (lookup bhi nahi).
-  const skipTestLookup = path.startsWith("/api/") || path.startsWith("/_next/") || hasFileExtension(path);
+  // API / static files: test domain ka koi asar nahi (lookup bhi nahi) — siwaye
+  // portal ki apni SEO files ke (robots.txt, sitemap.xml...).
+  const portalFile = PORTAL_ROOT_FILES.has(path);
+  const skipTestLookup = !portalFile && (path.startsWith("/api/") || path.startsWith("/_next/") || hasFileExtension(path));
   const testHost = skipTestLookup ? "" : await getTestHost(request, event);
 
   if (isTestHost(host, testHost)) {
+    if (portalFile) {
+      const url = request.nextUrl.clone();
+      url.pathname = `${AI_TEST_PREFIX}${path}`;
+      const headers = new Headers(request.headers);
+      headers.set("x-ai-test-base", "root");
+      const response = NextResponse.rewrite(url, { request: { headers } });
+      response.headers.set(PORTAL_HEADER, "1");
+      return response;
+    }
     // Test domain par /kabiliq/x ya /ai-test/x → saaf raasta /x.
     if (isPortalPath(path)) {
       const url = request.nextUrl.clone();
@@ -143,14 +207,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
       return NextResponse.redirect(url, 308);
     }
     // Test portal ka domain: "/x" → "/ai-test/x" (URL wahi rehta hai).
-    const url = request.nextUrl.clone();
-    url.pathname = path === "/" ? AI_TEST_PREFIX : `${AI_TEST_PREFIX}${path}`;
-    const headers = new Headers(request.headers);
-    headers.set("x-ai-test-base", "root");
-    const response = NextResponse.rewrite(url, { request: { headers } });
-    if (!isIndexablePortalPath(path)) response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
-    response.headers.set(PORTAL_HEADER, "1");
-    return response;
+    return portalPage(request, "", path);
   }
 
   if (testHost && isPortalPath(path) && !isLocalOrPreviewHost(host)) {
@@ -170,14 +227,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   if (hasPrefix(path, PUBLIC_PREFIX)) {
     // Main domain: /kabiliq/x → andar /ai-test/x (links /kabiliq ke saath).
-    const url = request.nextUrl.clone();
-    url.pathname = `${AI_TEST_PREFIX}${path.slice(PUBLIC_PREFIX.length)}`;
-    const headers = new Headers(request.headers);
-    headers.set("x-ai-test-base", PUBLIC_PREFIX);
-    const response = NextResponse.rewrite(url, { request: { headers } });
-    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
-    response.headers.set(PORTAL_HEADER, "1");
-    return response;
+    return portalPage(request, PUBLIC_PREFIX, path.slice(PUBLIC_PREFIX.length) || "/");
   }
 
   if (

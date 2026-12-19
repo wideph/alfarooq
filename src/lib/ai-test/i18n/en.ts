@@ -27,12 +27,21 @@ export const en = {
     register: "Register",
     account: "My account",
     logout: "Log out",
+    how: "How it works",
+    levels: "Levels",
+    certificate: "Certificate",
+    faq: "FAQ",
   },
   footer: {
     about:
       "Kabiliq is a skills assessment and certification platform for technical students and professionals, aligned with Pakistan's technical education system.",
     rights: (year: number) => `© ${year} Kabiliq. All rights reserved.`,
     secure: "Proctored assessments · Online-verifiable certificates",
+    candidates: "For candidates",
+    employers: "For employers",
+    information: "Information",
+    guidelines: "Guidelines",
+    privacy: "Privacy & recording",
   },
   home: {
     eyebrow: "Technical skills assessment",
@@ -51,7 +60,7 @@ export const en = {
     howTitle: "How it works",
     steps: [
       { title: "Register", body: "Create your account and choose your program, trade, level and test language." },
-      { title: "Pay the fee", body: "Deposit the fee in the official account only and upload the slip." },
+      { title: "Pay the fee", body: "Deposit the fee in the designated account only and upload the slip." },
       { title: "Take the assessment", body: "Short spoken questions and multiple-choice questions, recorded on camera." },
       { title: "Get certified", body: "After review, download your certificate as a PDF in Urdu, English or Arabic." },
     ],
@@ -261,6 +270,145 @@ export const en = {
     verifyLink: "Verification link",
     revoked: "This certificate has been revoked.",
     revokedStamp: "REVOKED",
+  },
+  seo: {
+    homeTitle: "Kabiliq Test — Skills Assessment & Verifiable Certificates",
+    homeDescription:
+      "Proctored skills assessment for technical and vocational trades. Take the test at your own level in Urdu, English or Arabic and earn a certificate anyone can verify online.",
+    verifyTitle: "Verify a Kabiliq Certificate",
+    verifyDescription:
+      "Check whether a Kabiliq certificate is genuine. Enter the certificate number or scan its QR code to see the holder, program, level and issue date.",
+    privacyDescription:
+      "What information Kabiliq collects, how assessment recordings are used and deleted, and what a certificate verification page shows.",
+  },
+  landing: {
+    trust: ["Recorded on camera", "Reviewed by an examiner", "Verified online"],
+    whyEyebrow: "Why Kabiliq",
+    whyTitle: "An assessment you can trust",
+    whySubtitle: "Built for candidates, institutes and employers who need an honest measure of practical skill.",
+    why: [
+      {
+        title: "Aligned with the technical syllabus",
+        body: "Questions follow the syllabus and workplace practice of Pakistan's technical programs — DAE and other diplomas, TEVTA and NAVTTC courses.",
+      },
+      {
+        title: "An individual paper for every candidate",
+        body: "Each assessment is prepared individually for your trade and level, so answers cannot simply be memorised in advance.",
+      },
+      {
+        title: "Proctored and examiner-reviewed",
+        body: "The whole assessment is recorded on camera, and an examiner reviews the recording before any result is issued.",
+      },
+      {
+        title: "Your level, your language",
+        body: "Choose one of five levels, from beginner to expert, and take the assessment in Urdu, English or Arabic.",
+      },
+      {
+        title: "A certificate that can be checked",
+        body: "Every certificate carries a unique number and a QR code. Anyone can confirm it on this website in seconds.",
+      },
+      {
+        title: "From your own device",
+        body: "Register, pay the fee and take the assessment on your phone or computer, then follow your result in your account.",
+      },
+    ],
+    howEyebrow: "The process",
+    howSubtitle: "Four simple steps from registration to certificate.",
+    stepLabel: (step: number) => `Step ${step}`,
+    levelsEyebrow: "Competency levels",
+    levelsTitle: "Five levels, one clear standard",
+    levelsSubtitle: "Choose the level that matches your real ability. The higher the level, the more — and harder — the questions.",
+    levelQuestions: (short: number, mcq: number) => `${short} spoken · ${mcq} multiple-choice`,
+    programsEyebrow: "Programs",
+    programsTitle: "Programs and trades",
+    programsSubtitle: "Assessments are currently offered in these programs and trades.",
+    certEyebrow: "The certificate",
+    certTitle: "A certificate employers can check in seconds",
+    certSubtitle: "When you pass, your certificate is issued in your name and can be verified on this website.",
+    certPoints: [
+      "A unique certificate number and QR code",
+      "Urdu, English and Arabic — one certificate, one number",
+      "Print-ready PDF download",
+      "Checked online by anyone, at any time",
+    ],
+    certSample: "Sample",
+    certVerified: "Verified",
+    guidelinesEyebrow: "Before you begin",
+    faqEyebrow: "Questions",
+    faqTitle: "Frequently asked questions",
+    faq: [
+      {
+        q: "What is the Kabiliq Test?",
+        a: "Kabiliq is a skills assessment for technical and vocational trades. You take a proctored test in your own trade and at your own level, and when you pass you receive a certificate that can be verified online.",
+      },
+      {
+        q: "Who can take it?",
+        a: "Students and working professionals of the programs and trades listed on this page. You choose the level that matches your ability — from a short-course beginner to an experienced professional.",
+      },
+      {
+        q: "How does the assessment work?",
+        a: "First you answer short questions by speaking, then multiple-choice questions on screen. The whole assessment is recorded through your camera and microphone, and an examiner reviews it before your result is issued.",
+      },
+      {
+        q: "Which languages are available?",
+        a: "Urdu, English and Arabic. You choose the test language when you register and can change it before the test. Your certificate can be downloaded in all three languages.",
+      },
+      {
+        q: "What do I need on test day?",
+        a: "A phone or computer with a working camera and microphone, a stable internet connection, and a bright, quiet place where you can sit alone.",
+      },
+      {
+        q: "How do I pay the fee?",
+        a: "After registration, your account shows the designated account details. Deposit the fee only in that account and upload the payment slip. Your test opens once the payment is confirmed.",
+      },
+      {
+        q: "What if I do not pass?",
+        a: "Your account shows your result, and tells you whether you can take the assessment again on the same fee.",
+      },
+      {
+        q: "How does an employer verify a certificate?",
+        a: "By scanning the QR code on the certificate or entering the certificate number on the Verify page. The page shows whether the certificate is valid and who it was issued to.",
+      },
+      {
+        q: "What happens to my recording?",
+        a: "Your recording is used only to review your assessment, and it is deleted after your result is declared.",
+      },
+    ],
+    finalTitle: "Ready to prove your skills?",
+    finalBody: "Create your account in two minutes and take the assessment when you are ready.",
+  },
+  privacy: {
+    title: "Privacy and recording",
+    intro: "This page explains, in plain language, what information this portal collects, how it is used, and what other people can see.",
+    updated: (date: string) => `Last updated: ${date}`,
+    sections: [
+      {
+        title: "Information you give us",
+        body: "When you register we ask for your name and your father's name (they are printed on your certificate), your email address and a password, and your program, trade, level and test language. Your password is stored only as a secure hash — nobody at Kabiliq can read it. When you pay the fee, you upload a photo of your payment slip.",
+      },
+      {
+        title: "Recording during the assessment",
+        body: "The assessment is recorded through your camera and microphone, and the portal asks for your permission before recording starts. The recording is used only so that an examiner can review your assessment. It is deleted after your result is declared.",
+      },
+      {
+        title: "What a verification page shows",
+        body: "Anyone who has your certificate number or QR code can see your name, your father's name, your program and trade, your level, the date of issue, and whether the certificate is valid. Your email address, payment details and recording are never shown.",
+      },
+      {
+        title: "Cookies",
+        body: "The portal uses two essential cookies: one keeps you signed in, and one remembers your language. It does not use advertising or tracking cookies.",
+      },
+      {
+        title: "Who can see your information",
+        body: "Your details, payment slip and recording are seen only by authorised Kabiliq staff who confirm payments and review assessments.",
+      },
+      {
+        title: "Correcting or deleting your information",
+        body: "If your name is wrong, or you want your account deleted, write to us at the email address below. A certificate that has already been issued remains verifiable unless it is revoked.",
+      },
+    ],
+    contactTitle: "Contact",
+    contactBody: "Questions about your information? Write to us at:",
   },
   err: {
     relogin: "Please log in again.",

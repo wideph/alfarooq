@@ -199,3 +199,30 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   Settings mein "AI ke liye mazeed hidayat" check karein (abhi likha hai "beginner level student" —
   ye sab levels ko aasaan kar deta hai; khali ya aam hidayat behtar); Hidayat / Levels mein tarjume
   dekh lein; pehle Pass par certificate + `/verify` check.
+
+## Entry 11 — 2026-12-21 — SEO ka poora nizam + naya design (khas tor par Urdu)
+
+- **Owner**: (1) dobara dekho — international standard ke liye mujhe kya karna chahiye, (2) SEO ki
+  tamam tarteeb, (3) design — khas tor par Urdu — "wao", international idare jaisa.
+  Tafseel / file map: `03_SEO_DESIGN.md`.
+- **SEO**: zaban URL mein (`/`, `/en`, `/ar`; main domain `/kabiliq/en/...`) — middleware
+  `portalPage` (prefix → header `x-kq-lang` + cookie; `/ur/..` → 308; cookie en / ar + bina prefix →
+  307), `locale-path.ts`, `getLocale()` header pehle; links khud prefix lagate hain; switcher asal
+  links (test ke dauran chhupa). Canonical + hreflang (+ x-default), Open Graph / Twitter, share
+  image `/og-image.png` (next/og), JSON-LD (Organization, WebSite, FAQPage), test domain ki apni
+  `robots.txt` + `sitemap.xml` (pehle main website ki aati thi), manifest + PNG icons, theme colour,
+  `<html lang>` script. Index: home / verify / privacy × 3 zabanen; baqi noindex.
+- **Design**: Urdu surkhiyan + matn Noto Nastaliq Urdu variable (700 / 600 / 400), Arabic surkhiyan
+  Noto Kufi, sizes `kq-h1..h3 / kq-lead`; naya home (hero + naqsh, khususiyaat, Kyun Kabiliq,
+  Tareeqa, Levels + Programs DB se, asal certificate ka "SAMPLE" namoona, Hidayat, FAQ, CTA), gehra
+  footer, header anchors + Register, verify hero, `/privacy` page (sirf code se tasdeeq shuda
+  haqaiq). Urdu "سرکاری اکاؤنٹ" → "مقررہ اکاؤنٹ".
+- **Masle + hal**: `.webmanifest` 11 huroof — `hasFileExtension` 8 tak tha → zaban ka redirect lag
+  raha tha (ab 12); hidayat `dir="auto"` "Kabiliq …" par LTR ho jati thi → huroof dekh kar; share
+  image mein ✓ glyph nahi (font network se aata) → SVG.
+- **Test**: tsc / lint saaf, `npm run test:ai-test` 144/144, `next build` 0, e2e 135/135 (26s).
+  Browser: home ur / en / ar (desktop + 390px), verify, privacy, register, login, dashboard.
+- **Live**: koi migration nahi. Commit + push (neeche), phir www.kabiliq.com par jaanch.
+- **Next step (owner)**: Google Search Console + Bing mein domain (DNS TXT) aur
+  `https://www.kabiliq.com/sitemap.xml` jama; `/privacy` ka matn parh lein; idare ki pehchan (naam /
+  pata / rabta), Terms + refund policy, pass ka likha hua mayaar, CNIC tasdeeq — list 03 §4.

@@ -1,7 +1,8 @@
 # Kabiliq Test module (andar ka naam "AI Test") — plan, design aur file map
 
 > 2026-12-20 se module ka naam **Kabiliq Test** hai (portal `/kabiliq`, admin `/admin/kabiliq`,
-> teen zabanen, certificates). Upgrade ke faisle: `02_KABILIQ_UPGRADE.md`. Andar ke naam
+> teen zabanen, certificates). Upgrade ke faisle: `02_KABILIQ_UPGRADE.md`; SEO + design (zaban URL mein
+> `/en`, `/ar`; sitemap; Nastaliq): `03_SEO_DESIGN.md`. Andar ke naam
 > (`AiTest*` models, `/api/ai-test`, `src/**/ai-test`, cookie `ai_test_session`) jaan boojh kar wahi.
 
 > Agla agent: pehle ye file, phir `01_AGENT_LOG.md` ki **aakhri entry** parhein aur us ke
@@ -99,6 +100,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 | Naam / raaste | `src/lib/ai-test/{names,portal-server,portal-client}.ts`; `/kabiliq/*` → andar `/ai-test/*` (middleware), purana `/ai-test/*` → 308 |
 | Certificate | lib `src/lib/ai-test/{certificates,certificate-code,pdf}.ts`; UI `src/components/ai-test/certificate/{draw.ts,CertificateCard.tsx,fonts.ts}`; verify pages `src/app/ai-test/verify/**`; admin API `api/admin/ai-test/certificates/**`, tab `admin/CertificatesTab.tsx` |
 | Auto-translate | `api/admin/ai-test/translate`, `admin/shared.tsx` `TranslationEditor` |
+| SEO | `src/lib/ai-test/{seo,locale-path}.ts`; routes `src/app/ai-test/{robots.txt,sitemap.xml,manifest.webmanifest,og-image.png,icon/[size]}/route.ts(x)`; `privacy/page.tsx`; fonts `portal/fonts.ts`; home ka namoona `portal/SampleCertificate.tsx` |
 | Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
 | Middleware | `src/middleware.ts` (domain rewrite / redirect) |
 | Student API | `src/app/api/ai-test/**` |
@@ -148,7 +150,8 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 ## 6. Testing
 
 - `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
-  groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF) —
-  118 checks.
-- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 120 checks (levels, level 5
-  ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh).
+  groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF,
+  zaban ke URL, hreflang / canonical) — 144 checks.
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 135 checks (levels, level 5
+  ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh,
+  SEO: zaban ke URL, robots / sitemap / share image / JSON-LD).

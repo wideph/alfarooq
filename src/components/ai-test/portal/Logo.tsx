@@ -1,5 +1,5 @@
 // Kabiliq ka nishan: chhe-kona (hexagon) + "K" + sunehri nuqta. Certificate
-// (canvas) bhi yahi paths istemal karta hai (src/components/ai-test/certificate/draw.ts).
+// (canvas) aur share image bhi yahi paths istemal karte hain.
 export const LOGO_HEX_PATH = "M20 2 L36 11 V29 L20 38 L4 29 V11 Z";
 export const LOGO_K_PATH = "M15 12 V28 M15 20.5 L25.5 12 M18.2 18.4 L26.5 28";
 
@@ -19,15 +19,24 @@ export default function Logo({ className = "h-9 w-9", title = "Kabiliq" }: { cla
   );
 }
 
-export function Wordmark({ tagline }: { tagline?: string }) {
+// tone "light": gehre (navy) pas-manzar par safed naam.
+export function Wordmark({ tagline, tone = "dark" }: { tagline?: string; tone?: "dark" | "light" }) {
   return (
     <span className="flex items-center gap-2.5" dir="ltr">
       <Logo />
       <span className="flex flex-col leading-none">
-        <span className="font-[family-name:var(--font-inter)] text-[1.35rem] font-bold tracking-tight text-slate-900">
+        <span
+          className={`font-[family-name:var(--font-inter)] text-[1.4rem] font-bold tracking-tight ${
+            tone === "light" ? "text-white" : "text-[#0B1F3A]"
+          }`}
+        >
           Kabiliq
         </span>
-        {tagline && <span className="mt-1 hidden text-[0.68rem] font-medium text-slate-500 sm:block">{tagline}</span>}
+        {tagline && (
+          <span className={`mt-1 hidden text-[0.68rem] font-medium sm:block ${tone === "light" ? "text-slate-300" : "text-slate-500"}`}>
+            {tagline}
+          </span>
+        )}
       </span>
     </span>
   );

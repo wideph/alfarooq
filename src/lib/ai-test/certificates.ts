@@ -25,6 +25,8 @@ export type CertificateView = {
   level: number | null;
   texts: CertificateTexts;
   verifyUrl: string;
+  // Home page ka namoona (asal certificate nahi) — "SAMPLE" ki mohr.
+  sample?: boolean;
 };
 
 export function readCertificateTexts(value: Prisma.JsonValue | null | undefined, fallback: {

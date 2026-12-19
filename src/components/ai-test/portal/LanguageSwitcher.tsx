@@ -1,24 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Check, ChevronDown, Globe } from "lucide-react";
-import { useLocale, useT } from "@/components/ai-test/portal/PortalProvider";
+import { useLocale, usePortalRawBase, useT } from "@/components/ai-test/portal/PortalProvider";
 import { LOCALES, LOCALE_INFO, localeCookie, type Locale } from "@/lib/ai-test/i18n";
+import { localizedPath, portalInnerPath } from "@/lib/ai-test/locale-path";
 
-// Zaban badlo: cookie "kq_lang" + server components dobara (dir / lang / texts).
-export function useSwitchLocale() {
-  const router = useRouter();
-  return (locale: Locale) => {
-    document.cookie = localeCookie(locale);
-    router.refresh();
+// Har zaban ka apna address ("/", "/en", "/ar" + wahi page). Asal <a href> — search
+// engine bhi in par chalte hain. Click par cookie "kq_lang" pehle (warna middleware
+// purani zaban par wapas bhej deta), phir poora page naye address par.
+function useLocaleLinks() {
+  const rawBase = usePortalRawBase();
+  const inner = portalInnerPath(usePathname() || "/", rawBase);
+  return {
+    inner,
+    hrefFor: (locale: Locale) => localizedPath(rawBase, locale, inner),
+    remember: (locale: Locale) => {
+      document.cookie = localeCookie(locale);
+    },
   };
 }
 
 export default function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const locale = useLocale();
   const t = useT();
-  const switchLocale = useSwitchLocale();
+  const { inner, hrefFor, remember } = useLocaleLinks();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
 
@@ -36,44 +43,48 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
     };
   }, [open]);
 
+  // Test ke dauran zaban badalne se page dobara load hota (recording rukti) — wahan nahi.
+  if (inner === "/test") return null;
+
   return (
     <div ref={boxRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-haspopup="listbox"
+        aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t.common.language}
-        className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-white"
       >
         <Globe className="h-4 w-4 text-teal-700" />
-        {!compact && <span>{LOCALE_INFO[locale].label}</span>}
-        <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+        {!compact && <span className="hidden sm:inline">{LOCALE_INFO[locale].label}</span>}
+        <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <ul
-          role="listbox"
-          className="absolute end-0 z-50 mt-2 w-44 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-xl"
+          role="menu"
+          className="absolute end-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
         >
           {LOCALES.map((item) => (
-            <li key={item}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={item === locale}
+            <li key={item} role="none">
+              <a
+                role="menuitem"
+                href={hrefFor(item)}
+                hrefLang={LOCALE_INFO[item].htmlLang}
                 lang={LOCALE_INFO[item].htmlLang}
                 dir={LOCALE_INFO[item].dir}
-                onClick={() => {
-                  setOpen(false);
-                  if (item !== locale) switchLocale(item);
-                }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-start text-sm ${
+                aria-current={item === locale ? "true" : undefined}
+                onClick={() => remember(item)}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-start text-sm ${
                   item === locale ? "bg-teal-50 font-bold text-teal-800" : "text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                <span>{LOCALE_INFO[item].label}</span>
+                <span>
+                  {LOCALE_INFO[item].label}
+                  <span className="ms-2 text-xs font-normal text-slate-400">{LOCALE_INFO[item].english}</span>
+                </span>
                 {item === locale && <Check className="h-4 w-4" />}
-              </button>
+              </a>
             </li>
           ))}
         </ul>
@@ -82,27 +93,37 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
   );
 }
 
-// Footer: teeno zabanen seedhe button.
-export function LanguageLinks() {
+// Footer: teeno zabanen seedhe links.
+export function LanguageLinks({ dark = false }: { dark?: boolean }) {
   const locale = useLocale();
-  const switchLocale = useSwitchLocale();
+  const { inner, hrefFor, remember } = useLocaleLinks();
+  if (inner === "/test") return null;
   return (
     <ul className="flex flex-wrap gap-2">
-      {LOCALES.map((item) => (
-        <li key={item}>
-          <button
-            type="button"
-            lang={LOCALE_INFO[item].htmlLang}
-            onClick={() => item !== locale && switchLocale(item)}
-            aria-pressed={item === locale}
-            className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-              item === locale ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            {LOCALE_INFO[item].label}
-          </button>
-        </li>
-      ))}
+      {LOCALES.map((item) => {
+        const active = item === locale;
+        const tone = dark
+          ? active
+            ? "bg-white text-[#0B1F3A]"
+            : "bg-white/10 text-slate-200 hover:bg-white/20"
+          : active
+            ? "bg-teal-700 text-white"
+            : "bg-slate-100 text-slate-600 hover:bg-slate-200";
+        return (
+          <li key={item}>
+            <a
+              href={hrefFor(item)}
+              hrefLang={LOCALE_INFO[item].htmlLang}
+              lang={LOCALE_INFO[item].htmlLang}
+              aria-current={active ? "true" : undefined}
+              onClick={() => remember(item)}
+              className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold transition ${tone}`}
+            >
+              {LOCALE_INFO[item].label}
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }

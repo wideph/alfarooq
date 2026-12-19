@@ -340,18 +340,19 @@ function drawQr(ctx: CanvasRenderingContext2D, qr: QrMatrix, x: number, y: numbe
   }
 }
 
-function drawRevoked(ctx: CanvasRenderingContext2D, label: string, fonts: Fonts, locale: Locale) {
+// Tirchhi mohr: "REVOKED" (surkh) ya home page ke namoone par "SAMPLE" (halki).
+function drawStamp(ctx: CanvasRenderingContext2D, label: string, fonts: Fonts, locale: Locale, color = "#DC2626", alpha = 0.82) {
   ctx.save();
   ctx.translate(CERT_W / 2, CERT_H / 2);
   ctx.rotate(-0.28);
-  ctx.globalAlpha = 0.82;
-  ctx.strokeStyle = "#DC2626";
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 10;
   ctx.font = hasArabicScript(label) ? fontFor(label, locale, fonts, 120, "bold") : `700 130px ${fonts.display}`;
   ctx.direction = hasArabicScript(label) ? "rtl" : "ltr";
   const width = ctx.measureText(label).width + 90;
   ctx.strokeRect(-width / 2, -105, width, 190);
-  ctx.fillStyle = "#DC2626";
+  ctx.fillStyle = color;
   ctx.textAlign = "center";
   ctx.fillText(label, 0, 45);
   ctx.restore();
@@ -476,7 +477,8 @@ export function drawCertificate(
   const note = `${t.digital} ‪${host}/verify‬`;
   centerText(ctx, note, cx, 1160, locale === "en" ? `500 15px ${fonts.sans}` : fontFor(note, locale, fonts, 16), MUTED, locale, 640);
 
-  if (view.status === "revoked") drawRevoked(ctx, t.revokedStamp, fonts, locale);
+  if (view.status === "revoked") drawStamp(ctx, t.revokedStamp, fonts, locale);
+  else if (view.sample) drawStamp(ctx, getDict(locale).landing.certSample.toUpperCase(), fonts, locale, "#0B1F3A", 0.28);
   return { qrRect: [qrX, qrY, qrSize] };
 }
 
