@@ -26,6 +26,7 @@ export async function GET(request: Request) {
         technologyName: true,
         level: true,
         levelName: true,
+        language: true,
         mcqScore: true,
         mcqTotal: true,
         incomplete: true,
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
         createdAt: true,
         student: { select: { id: true, name: true, fatherName: true, email: true } },
         _count: { select: { chunks: true } },
+        certificate: { select: { code: true, status: true } },
       },
     });
     const pendingReview = await prisma.aiTestAttempt.count({ where: { status: "submitted" } });

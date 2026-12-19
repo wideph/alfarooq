@@ -1,4 +1,8 @@
-# AI Test module — plan, design aur file map
+# Kabiliq Test module (andar ka naam "AI Test") — plan, design aur file map
+
+> 2026-12-20 se module ka naam **Kabiliq Test** hai (portal `/kabiliq`, admin `/admin/kabiliq`,
+> teen zabanen, certificates). Upgrade ke faisle: `02_KABILIQ_UPGRADE.md`. Andar ke naam
+> (`AiTest*` models, `/api/ai-test`, `src/**/ai-test`, cookie `ai_test_session`) jaan boojh kar wahi.
 
 > Agla agent: pehle ye file, phir `01_AGENT_LOG.md` ki **aakhri entry** parhein aur us ke
 > "Next step" se kaam jari rakhein. Kaam rokne se pehle log mein apni entry likhein aur
@@ -89,14 +93,18 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 
 | Hissa | File |
 | --- | --- |
-| Schema | `prisma/schema.prisma` (AiTest* models), migrations `20261216120000_ai_test_module`, `20261217120000_ai_test_levels` |
+| Schema | `prisma/schema.prisma` (AiTest* models + `AiTestCertificate`), migrations `20261216120000_ai_test_module`, `20261217120000_ai_test_levels`, `20261220120000_kabiliq_upgrade` |
 | Lib | `src/lib/ai-test/{settings,session,state,questions,levels,storage,discount,texts,attempts,dashboard,http,parse}.ts` |
+| Zabanen | `src/lib/ai-test/i18n/{index,en,ur,ar}.ts` (dictionary; `en.ts` = dhancha), `i18n-server.ts` (cookie `kq_lang`), `content.ts` (admin mawaad ke `i18n` tarjume: `pickText` / `mergeI18n`), client `portal/PortalProvider.tsx` (`useT`, `useLocale`), `portal/LanguageSwitcher.tsx` |
+| Naam / raaste | `src/lib/ai-test/{names,portal-server,portal-client}.ts`; `/kabiliq/*` → andar `/ai-test/*` (middleware), purana `/ai-test/*` → 308 |
+| Certificate | lib `src/lib/ai-test/{certificates,certificate-code,pdf}.ts`; UI `src/components/ai-test/certificate/{draw.ts,CertificateCard.tsx,fonts.ts}`; verify pages `src/app/ai-test/verify/**`; admin API `api/admin/ai-test/certificates/**`, tab `admin/CertificatesTab.tsx` |
+| Auto-translate | `api/admin/ai-test/translate`, `admin/shared.tsx` `TranslationEditor` |
 | Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
 | Middleware | `src/middleware.ts` (domain rewrite / redirect) |
 | Student API | `src/app/api/ai-test/**` |
 | Admin API | `src/app/api/admin/ai-test/**` |
 | Student pages | `src/app/ai-test/**`, components `src/components/ai-test/portal/*` |
-| Admin page | `src/app/admin/ai-test/page.tsx`, components `src/components/ai-test/admin/*` |
+| Admin page | `src/app/admin/kabiliq/page.tsx` (+ `layout.tsx` certificate fonts; purana `admin/ai-test` → redirect), components `src/components/ai-test/admin/*` |
 | Permissions | `aiTest:read`, `aiTest:write` (`src/lib/auth.ts`, SubAdminPanel, AdminNav) |
 | Test | `scripts/test-ai-test.ts` (`npm run test:ai-test`) |
 
@@ -118,8 +126,8 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 - [x] Live migration (`prisma migrate deploy`) — owner ki ijazat se, 2026-12-17
 - [x] Levels: schema + migration `20261217120000_ai_test_levels`, lib, API, register / dashboard /
       admin Levels tab, AI check level, tests (logic 56, e2e 78)
-- [ ] Levels: live migration (owner ki ijazat) → phir push (code naye columns parhta hai — migration
-      se pehle deploy hua to AI Test portal / admin error dega)
+- [x] Levels: live migration (owner ki ijazat) → phir push — 2026-12-20
+- [x] Kabiliq upgrade (naam, teen zabanen, certificates, naya design) — `02_KABILIQ_UPGRADE.md`
 
 ## 5. Deploy (owner ke liye)
 
@@ -140,6 +148,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 ## 6. Testing
 
 - `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
-  groups, domain, middleware) — 56 checks.
-- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 78 checks (levels, level 5
-  ke 8 + 15 sawal asal AI se).
+  groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF) —
+  118 checks.
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 120 checks (levels, level 5
+  ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh).

@@ -33,6 +33,9 @@ export async function GET(request: Request) {
         email: true,
         name: true,
         fatherName: true,
+        nameNative: true,
+        fatherNameNative: true,
+        testLanguage: true,
         diplomaTypeName: true,
         technologyName: true,
         level: true,
@@ -50,6 +53,7 @@ export async function GET(request: Request) {
           select: { status: true, amountDue: true, attemptsAllowed: true, attemptsUsed: true, discountCode: true },
         },
         _count: { select: { attempts: true } },
+        certificates: { orderBy: { issuedAt: "desc" }, take: 1, select: { code: true, status: true } },
       },
     });
     return NextResponse.json({ students });

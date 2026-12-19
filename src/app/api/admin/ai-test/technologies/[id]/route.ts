@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { mergeI18n, type I18nMap } from "@/lib/ai-test/content";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 
 export const preferredRegion = ["sin1"];
@@ -10,7 +11,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     const { id } = await params;
     const body = await readJson(request);
-    const data: { name?: string; aiTopics?: string; isActive?: boolean } = {};
+    const data: { name?: string; aiTopics?: string; isActive?: boolean; i18n?: I18nMap } = {};
     if (body.name !== undefined) {
       const name = str(body.name, 160);
       if (!name) return jsonError("Naam khali nahi ho sakta");
@@ -18,6 +19,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     if (body.aiTopics !== undefined) data.aiTopics = str(body.aiTopics, 2000);
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+    if (body.i18n !== undefined) {
+      const current = await prisma.aiTestTechnology.findUnique({ where: { id }, select: { i18n: true } });
+      data.i18n = mergeI18n(current?.i18n, body.i18n, ["name"]);
+    }
     const technology = await prisma.aiTestTechnology.update({ where: { id }, data });
     return NextResponse.json({ technology });
   } catch (error) {

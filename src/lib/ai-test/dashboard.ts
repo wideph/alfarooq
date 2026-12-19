@@ -1,14 +1,20 @@
 import type { AiTestStudent } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { finalizeStaleAttempts } from "@/lib/ai-test/attempts";
+import { certificateView, getStudentCertificate } from "@/lib/ai-test/certificates";
+import { pickName } from "@/lib/ai-test/content";
+import { parseLocale, type Locale } from "@/lib/ai-test/i18n";
+import { getLocale } from "@/lib/ai-test/i18n-server";
+import { getPublicPortalUrl } from "@/lib/ai-test/portal-server";
 import { computeDashboardState } from "@/lib/ai-test/state";
 import { getResolvedAiTestSettings, publicAiTestSettings } from "@/lib/ai-test/settings";
-import { getAllLevels, publicLevels } from "@/lib/ai-test/levels";
+import { getAllLevels, levelText, publicLevels } from "@/lib/ai-test/levels";
 
-// Student dashboard / test page ka poora haal (ek jagah se).
-export async function loadStudentDashboard(studentRow: AiTestStudent) {
+// Student dashboard / test page ka poora haal (ek jagah se), student ki zaban mein.
+export async function loadStudentDashboard(studentRow: AiTestStudent, localeArg?: Locale) {
+  const locale = localeArg ?? (await getLocale());
   const finalized = await finalizeStaleAttempts(studentRow.id);
-  const [student, payments, attempts, settings, levels] = await Promise.all([
+  const [student, payments, attempts, settings, levels, diploma, technology] = await Promise.all([
     finalized > 0 ? prisma.aiTestStudent.findUnique({ where: { id: studentRow.id } }) : Promise.resolve(studentRow),
     prisma.aiTestPayment.findMany({
       where: { studentId: studentRow.id },
@@ -21,20 +27,38 @@ export async function loadStudentDashboard(studentRow: AiTestStudent) {
     }),
     getResolvedAiTestSettings(),
     getAllLevels(),
+    studentRow.diplomaTypeId
+      ? prisma.aiTestDiplomaType.findUnique({ where: { id: studentRow.diplomaTypeId }, select: { name: true, i18n: true } })
+      : Promise.resolve(null),
+    studentRow.technologyId
+      ? prisma.aiTestTechnology.findUnique({ where: { id: studentRow.technologyId }, select: { name: true, i18n: true } })
+      : Promise.resolve(null),
   ]);
   const current = student || studentRow;
   const state = computeDashboardState({ student: current, payments, attempts, now: new Date() });
   const latest = payments[0] || null;
+  const level = levels.find((item) => item.level === current.level);
+
+  // Pass ke baad certificate (na ho to yahin jari).
+  const certificateRow =
+    current.resultStatus === "passed" || state.stage === "passed" ? await getStudentCertificate(current) : null;
+  const certificate = certificateRow
+    ? certificateView(certificateRow, await getPublicPortalUrl(settings.testDomain))
+    : null;
 
   return {
+    locale,
     student: {
       name: current.name,
       fatherName: current.fatherName,
+      nameNative: current.nameNative,
+      fatherNameNative: current.fatherNameNative,
       email: current.email,
-      diplomaTypeName: current.diplomaTypeName,
-      technologyName: current.technologyName,
+      diplomaTypeName: diploma ? pickName(diploma.name, diploma.i18n, locale) : current.diplomaTypeName,
+      technologyName: technology ? pickName(technology.name, technology.i18n, locale) : current.technologyName,
       level: current.level,
-      levelName: levels.find((item) => item.level === current.level)?.name ?? "",
+      levelName: level ? levelText(level, locale).name : "",
+      testLanguage: parseLocale(current.testLanguage),
       resultStatus: current.resultStatus,
       resultReason: current.resultStatus === "failed" ? current.resultReason : "",
       resultAt: current.resultAt?.toISOString() ?? null,
@@ -51,9 +75,10 @@ export async function loadStudentDashboard(studentRow: AiTestStudent) {
           createdAt: latest.createdAt.toISOString(),
         }
       : null,
-    settings: publicAiTestSettings(settings),
+    settings: publicAiTestSettings(settings, locale),
     // Student apna level khud chunta / badalta hai (test shuru hone se pehle).
-    levels: publicLevels(levels),
+    levels: publicLevels(levels, locale),
+    certificate,
   };
 }
 

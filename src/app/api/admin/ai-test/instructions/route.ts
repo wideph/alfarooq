@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
+import { mergeI18n } from "@/lib/ai-test/content";
 
 export const preferredRegion = ["sin1"];
 
@@ -17,7 +18,7 @@ export async function GET() {
   }
 }
 
-// Nayi hidayat (aakhir mein, ya `position` par).
+// Nayi hidayat (aakhir mein). Urdu text + ikhtiyari tarjume { en: { text }, ar: { text } }.
 export async function POST(request: Request) {
   const { denied } = await guardAiTestAdmin("aiTest:write");
   if (denied) return denied;
@@ -27,7 +28,12 @@ export async function POST(request: Request) {
     if (!text) return jsonError("Hidayat ka text likhein");
     const last = await prisma.aiTestInstruction.findFirst({ orderBy: { sortOrder: "desc" } });
     const instruction = await prisma.aiTestInstruction.create({
-      data: { text, sortOrder: (last?.sortOrder ?? 0) + 1, isActive: body.isActive !== false },
+      data: {
+        text,
+        i18n: mergeI18n({}, body.i18n, ["text"]),
+        sortOrder: (last?.sortOrder ?? 0) + 1,
+        isActive: body.isActive !== false,
+      },
     });
     return NextResponse.json({ instruction });
   } catch (error) {

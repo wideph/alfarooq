@@ -26,7 +26,7 @@ export const ADMIN_PERMISSIONS = [
   "botChats:write",
   "admins:read",
   "admins:write",
-  // AI Test module (docs/ai-test-module/00_PLAN.md)
+  // Kabiliq Test module (docs/ai-test-module/00_PLAN.md, 02_KABILIQ_UPGRADE.md)
   "aiTest:read",
   "aiTest:write",
   // Office module (docs/office-module/02_ARCHITECTURE.md §2)

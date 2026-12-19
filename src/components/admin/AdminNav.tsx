@@ -91,8 +91,8 @@ const navItems: Array<{
     ],
   },
   {
-    href: "/admin/ai-test",
-    label: "AI Test",
+    href: "/admin/kabiliq",
+    label: "Kabiliq Test",
     icon: ClipboardCheck,
     permissions: ["aiTest:read", "aiTest:write"],
   },

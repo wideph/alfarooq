@@ -28,6 +28,7 @@ type AttemptRow = {
   technologyName: string;
   level: number | null;
   levelName: string;
+  language: string;
   mcqScore: number | null;
   mcqTotal: number;
   incomplete: boolean;
@@ -39,7 +40,14 @@ type AttemptRow = {
   recordingDeleted: boolean;
   student: { id: string; name: string; fatherName: string; email: string };
   _count: { chunks: number };
+  certificate: { code: string; status: string } | null;
 };
+
+const LANGUAGE_LABELS: Record<string, string> = { ur: "Urdu", en: "English", ar: "Arabic" };
+
+export function languageBadge(language: string) {
+  return LANGUAGE_LABELS[language] ? <Badge tone="blue">{LANGUAGE_LABELS[language]}</Badge> : null;
+}
 
 type Chunk = { id: string; segment: number; seq: number; size: number; mimeType: string };
 type AttemptEvent = { seg: number; t: number; type: string; index: number };
@@ -61,6 +69,7 @@ type AttemptDetail = AttemptRow & {
   };
   payment: { amountDue: number; discountCode: string; attemptsAllowed: number; attemptsUsed: number } | null;
   chunks: Chunk[];
+  certificate: { id: string; code: string; status: string } | null;
 };
 
 export function levelBadge(level: number | null) {
@@ -239,15 +248,19 @@ function AttemptReview({
     if (!attempt || !result) return;
     setSaving(true);
     try {
-      const data = await api<{ recording: { deleted: number; failed: number } }>(
+      const data = await api<{ recording: { deleted: number; failed: number }; certificate: string | null; certificateError: string }>(
         `/api/admin/ai-test/attempts/${attempt.id}/decide`,
         { method: "POST", body: { result, failReason: reason, blockRetake: result === "failed" ? blockRetake : false } }
       );
-      notify(
-        data.recording.failed > 0
-          ? `Natija save — recording ke ${data.recording.failed} hisse delete nahi ho sake (dobara declare karein)`
-          : "Natija declare ho gaya, recording delete ho gayi"
-      );
+      if (data.certificateError) notify(`Natija save — ${data.certificateError}`, "error");
+      else
+        notify(
+          data.recording.failed > 0
+            ? `Natija save — recording ke ${data.recording.failed} hisse delete nahi ho sake (dobara declare karein)`
+            : data.certificate
+              ? `Natija declare — certificate ${data.certificate} jari, recording delete ho gayi`
+              : "Natija declare ho gaya, recording delete ho gayi"
+        );
       onDecided();
     } catch (err) {
       notify(errorText(err), "error");
@@ -279,7 +292,13 @@ function AttemptReview({
               <div className="flex flex-wrap items-center gap-2">
                 {levelBadge(attempt.level)}
                 <b>{attempt.levelName || "Level nahi (purana test)"}</b>
+                {languageBadge(attempt.language)}
               </div>
+              {attempt.certificate && (
+                <div className="font-mono text-xs" dir="ltr">
+                  Certificate: {attempt.certificate.code} {attempt.certificate.status === "revoked" && <Badge tone="red">Revoked</Badge>}
+                </div>
+              )}
               <div>
                 Attempt #{attempt.attemptNo} · {statusBadge(attempt.status, attempt.incomplete)}
               </div>
@@ -613,10 +632,18 @@ export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; n
                   <td className="py-2 pr-2">
                     {row.technologyName}
                     <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-slate-500">
-                      {levelBadge(row.level)} {row.diplomaTypeName} · #{row.attemptNo}
+                      {levelBadge(row.level)} {languageBadge(row.language)} {row.diplomaTypeName} · #{row.attemptNo}
                     </div>
                   </td>
-                  <td className="py-2 pr-2">{statusBadge(row.status, row.incomplete)}</td>
+                  <td className="py-2 pr-2">
+                    {statusBadge(row.status, row.incomplete)}
+                    {row.certificate && (
+                      <div className="mt-0.5 font-mono text-[11px] text-slate-500" dir="ltr">
+                        {row.certificate.code}
+                        {row.certificate.status === "revoked" ? " (revoked)" : ""}
+                      </div>
+                    )}
+                  </td>
                   <td className="py-2 pr-2 font-semibold">
                     {row.mcqScore ?? "—"} / {row.mcqTotal}
                   </td>

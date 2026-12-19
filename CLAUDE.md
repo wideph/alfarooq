@@ -30,10 +30,12 @@ Before touching anything under `src/app/office`, `src/app/api/office`,
    its "Next step".
 3. When you stop, append your own entry to the log and tick `04_ROADMAP.md`.
 
-## AI Test module (student AI test portal)
+## Kabiliq Test module (student skills test portal; internal name "AI Test")
 
+Public name is **Kabiliq Test** (portal `/kabiliq`, admin `/admin/kabiliq`, ur / en / ar, certificates
+with `/verify`); code keeps `ai-test` / `AiTest*` names. Never show "AI test" to students.
 Before touching `src/app/ai-test`, `src/app/api/ai-test`, `src/app/api/admin/ai-test`,
 `src/lib/ai-test`, `src/components/ai-test` or the `AiTest*` models: read
-`docs/ai-test-module/00_PLAN.md`, then the **last entry** of `docs/ai-test-module/01_AGENT_LOG.md`
+`docs/ai-test-module/00_PLAN.md` (+ `02_KABILIQ_UPGRADE.md`), then the **last entry** of `docs/ai-test-module/01_AGENT_LOG.md`
 and continue from its "Next step". Append your own entry when you stop.
 Tests: `npm run test:ai-test` (logic) and `scripts/ai-test-e2e/README.md` (local end-to-end).

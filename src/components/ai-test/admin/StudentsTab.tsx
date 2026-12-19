@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, Pencil, PlusCircle, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Award, KeyRound, Pencil, PlusCircle, RefreshCw, Search, Trash2 } from "lucide-react";
 import {
   Badge,
   Btn,
@@ -11,8 +11,11 @@ import {
   Spinner,
   api,
   errorText,
+  ADMIN_LOCALES,
+  LOCALE_LABELS,
   fmtDate,
   input,
+  type AdminLocale,
   type Notify,
 } from "@/components/ai-test/admin/shared";
 
@@ -21,6 +24,9 @@ type StudentRow = {
   email: string;
   name: string;
   fatherName: string;
+  nameNative: string;
+  fatherNameNative: string;
+  testLanguage: string;
   diplomaTypeName: string;
   technologyName: string;
   level: number | null;
@@ -34,6 +40,7 @@ type StudentRow = {
   createdAt: string;
   payments: Array<{ status: string; amountDue: number; attemptsAllowed: number; attemptsUsed: number; discountCode: string }>;
   _count: { attempts: number };
+  certificates?: Array<{ code: string; status: string }>;
 };
 
 function resultBadge(status: string) {
@@ -62,6 +69,9 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
   const [editing, setEditing] = useState<StudentRow | null>(null);
   const [editName, setEditName] = useState("");
   const [editFather, setEditFather] = useState("");
+  const [editNameNative, setEditNameNative] = useState("");
+  const [editFatherNative, setEditFatherNative] = useState("");
+  const [editLanguage, setEditLanguage] = useState<AdminLocale>("ur");
   const [editLevel, setEditLevel] = useState<number | null>(null);
   const [levels, setLevels] = useState<Array<{ level: number; name: string }>>([]);
   const [deleting, setDeleting] = useState<StudentRow | null>(null);
@@ -150,10 +160,16 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
                   <div className="font-bold text-slate-900">
                     {student.name} <span className="text-sm font-normal text-slate-500">s/o {student.fatherName}</span>
                   </div>
+                  {(student.nameNative || student.fatherNameNative) && (
+                    <div className="urdu-text w-fit text-sm text-slate-600" dir="rtl">
+                      {student.nameNative || "—"} · {student.fatherNameNative || "—"}
+                    </div>
+                  )}
                   <div className="text-xs text-slate-500">{student.email}</div>
                   <div className="text-xs text-slate-600">
                     {student.diplomaTypeName} — <b>{student.technologyName}</b> ·{" "}
-                    <span className={student.level ? "font-semibold text-primary-700" : "text-amber-700"}>{levelName(student.level)}</span>
+                    <span className={student.level ? "font-semibold text-primary-700" : "text-amber-700"}>{levelName(student.level)}</span> ·
+                    Test: {LOCALE_LABELS[(ADMIN_LOCALES as readonly string[]).includes(student.testLanguage) ? (student.testLanguage as AdminLocale) : "ur"]}
                   </div>
                   <div className="mt-1 text-xs text-slate-500">
                     Register: {fmtDate(student.createdAt, false)} · Login: {fmtDate(student.lastLoginAt)} · Tests: {student._count.attempts}
@@ -161,6 +177,13 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
                 </div>
                 <div className="space-y-1 text-right text-xs">
                   <div>{resultBadge(student.resultStatus)}</div>
+                  {student.certificates?.[0] && (
+                    <div className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-700" dir="ltr">
+                      <Award className="h-3.5 w-3.5 text-amber-600" />
+                      {student.certificates[0].code}
+                      {student.certificates[0].status === "revoked" && <Badge tone="red">Revoked</Badge>}
+                    </div>
+                  )}
                   {student.resultStatus === "failed" && student.resultReason && (
                     <div className="max-w-xs text-red-600">{student.resultReason}</div>
                   )}
@@ -199,7 +222,7 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
                   onChange={(value) => patch(student, { isActive: value }, value ? "Account active" : "Account band")}
                 />
                 {canWrite && (
-                  <div className="ml-auto flex flex-wrap gap-1">
+                  <div className="ms-auto flex flex-wrap gap-1">
                     <Btn
                       kind="ghost"
                       title="Ek aur moqa (payment ke attempts +1, ya bina slip ijazat)"
@@ -213,11 +236,14 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
                     </Btn>
                     <Btn
                       kind="ghost"
-                      title="Naam / level theek karein"
+                      title="Naam / level / zaban theek karein"
                       onClick={() => {
                         setEditing(student);
                         setEditName(student.name);
                         setEditFather(student.fatherName);
+                        setEditNameNative(student.nameNative || "");
+                        setEditFatherNative(student.fatherNameNative || "");
+                        setEditLanguage((ADMIN_LOCALES as readonly string[]).includes(student.testLanguage) ? (student.testLanguage as AdminLocale) : "ur");
                         setEditLevel(student.level);
                       }}
                     >
@@ -259,10 +285,26 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
       )}
 
       {editing && (
-        <Modal title="Naam / level theek karein" onClose={() => setEditing(null)}>
+        <Modal title="Naam / level / zaban theek karein" onClose={() => setEditing(null)}>
           <div className="space-y-3">
-            <input className={input} dir="auto" value={editName} onChange={(event) => setEditName(event.target.value)} placeholder="Naam" />
-            <input className={input} dir="auto" value={editFather} onChange={(event) => setEditFather(event.target.value)} placeholder="Walid ka naam" />
+            <p className="text-xs text-slate-500">
+              Naam English huroof mein (certificate par yahi). Urdu / Arabic naam ikhtiyari — Urdu / Arabic certificate par saath dikhta hai.
+              Certificate jari ho chuka ho to naam badalne ke baad Certificates tab mein &quot;Details refresh&quot; karein.
+            </p>
+            <input className={input} dir="ltr" value={editName} onChange={(event) => setEditName(event.target.value)} placeholder="Naam (English letters)" />
+            <input className={input} dir="ltr" value={editFather} onChange={(event) => setEditFather(event.target.value)} placeholder="Walid ka naam (English letters)" />
+            <input className={`${input} urdu-text`} dir="rtl" value={editNameNative} onChange={(event) => setEditNameNative(event.target.value)} placeholder="نام (اردو / عربی) — اختیاری" />
+            <input className={`${input} urdu-text`} dir="rtl" value={editFatherNative} onChange={(event) => setEditFatherNative(event.target.value)} placeholder="والد کا نام (اردو / عربی) — اختیاری" />
+            <label className="block text-sm">
+              <span className="mb-1 block font-semibold text-slate-700">Test ki zaban (agle test se lagu)</span>
+              <select className={input} value={editLanguage} onChange={(event) => setEditLanguage(event.target.value as AdminLocale)}>
+                {ADMIN_LOCALES.map((locale) => (
+                  <option key={locale} value={locale}>
+                    {LOCALE_LABELS[locale]}
+                  </option>
+                ))}
+              </select>
+            </label>
             {levels.length > 0 && (
               <label className="block text-sm">
                 <span className="mb-1 block font-semibold text-slate-700">Level (agle test se lagu)</span>
@@ -287,7 +329,13 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
               kind="primary"
               loading={busyId === editing.id}
               onClick={async () => {
-                const body: Record<string, unknown> = { name: editName, fatherName: editFather };
+                const body: Record<string, unknown> = {
+                  name: editName,
+                  fatherName: editFather,
+                  nameNative: editNameNative,
+                  fatherNameNative: editFatherNative,
+                  testLanguage: editLanguage,
+                };
                 if (editLevel) body.level = editLevel;
                 if (await patch(editing, body, "Save ho gaya")) setEditing(null);
               }}
@@ -303,7 +351,8 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
           text={
             <>
               <b>{deleting.name}</b> ({deleting.email}) aur us ki tamam payments, slips, tests aur recordings hamesha ke liye delete ho
-              jayengi. Jari rakhein?
+              jayengi. Jari shuda certificate record mein rehta hai (verify ho sakta hai) — usay band karna ho to Certificates tab se
+              revoke karein. Jari rakhein?
             </>
           }
           confirmLabel="Delete"

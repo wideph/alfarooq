@@ -27,6 +27,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
             resultStatus: true,
           },
         },
+        certificate: { select: { id: true, code: true, status: true } },
         payment: { select: { id: true, amountDue: true, discountCode: true, attemptsAllowed: true, attemptsUsed: true } },
         chunks: {
           orderBy: [{ segment: "asc" }, { seq: "asc" }],

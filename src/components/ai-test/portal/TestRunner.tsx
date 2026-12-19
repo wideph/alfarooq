@@ -3,8 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, CheckCircle2, Loader2, Mic, ShieldAlert } from "lucide-react";
-import { usePortalHref } from "@/components/ai-test/portal/PortalProvider";
-import { Alert, BankDetails, Card, FraudWarning, PrimaryButton, Title, postJson } from "@/components/ai-test/portal/ui";
+import { usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
+import {
+  Alert,
+  BankDetails,
+  Card,
+  FraudWarning,
+  PageShell,
+  PrimaryButton,
+  SecondaryButton,
+  Spinner,
+  Title,
+  postJson,
+} from "@/components/ai-test/portal/ui";
+import type { Dict } from "@/lib/ai-test/i18n";
 import type { StudentAttemptView } from "@/lib/ai-test/attempts";
 import type { StudentDashboardData } from "@/lib/ai-test/dashboard";
 
@@ -31,22 +43,17 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function cameraErrorMessage(error: unknown) {
+function cameraErrorMessage(error: unknown, t: Dict) {
   const name = (error as { name?: string })?.name || "";
-  if (name === "NotAllowedError" || name === "SecurityError") {
-    return "کیمرہ / مائیک کی اجازت نہیں ملی۔ براؤزر کے ایڈریس بار میں تالے (🔒) کے نشان پر دبا کر Camera اور Microphone کو Allow کریں، پھر دوبارہ کوشش کریں۔";
-  }
-  if (name === "NotFoundError" || name === "OverconstrainedError") {
-    return "آپ کے فون / کمپیوٹر میں کیمرہ یا مائیک نہیں ملا۔ کیمرہ اور مائیک والا ڈیوائس استعمال کریں۔";
-  }
-  if (name === "NotReadableError") {
-    return "کیمرہ کسی اور ایپ میں استعمال ہو رہا ہے۔ دوسری ایپس بند کر کے دوبارہ کوشش کریں۔";
-  }
-  return "کیمرہ آن نہیں ہو سکا۔ Chrome براؤزر میں دوبارہ کوشش کریں۔";
+  if (name === "NotAllowedError" || name === "SecurityError") return t.test.cameraDenied;
+  if (name === "NotFoundError" || name === "OverconstrainedError") return t.test.cameraMissing;
+  if (name === "NotReadableError") return t.test.cameraBusy;
+  return t.test.cameraFailed;
 }
 
 export default function TestRunner() {
   const href = usePortalHref();
+  const t = useT();
   const [phase, setPhase] = useState<Phase>("loading");
   const [dashboard, setDashboard] = useState<StudentDashboardData | null>(null);
   const [blockedText, setBlockedText] = useState("");
@@ -61,6 +68,7 @@ export default function TestRunner() {
   const [level, setLevel] = useState(0);
   const [cameraLost, setCameraLost] = useState(false);
   const [upload, setUpload] = useState({ done: 0, pending: 0 });
+  const [declared, setDeclared] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -85,23 +93,21 @@ export default function TestRunner() {
       try {
         const response = await fetch("/api/ai-test/me", { cache: "no-store" });
         const data = (await response.json()) as StudentDashboardData & { error?: string };
-        if (!response.ok) throw new Error(data.error || "معلومات لوڈ نہیں ہو سکیں۔");
+        if (!response.ok) throw new Error(data.error || t.common.loadError);
         setDashboard(data);
         if (data.state.stage !== "ready" && data.state.stage !== "in_progress") {
-          setBlockedText(
-            data.state.stage === "under_review"
-              ? "آپ کا ٹیسٹ جمع ہو چکا ہے، نتیجہ جائزے کے بعد آپ کے اکاؤنٹ میں دکھایا جائے گا۔"
-              : "ابھی آپ کے لیے ٹیسٹ دستیاب نہیں۔ اپنے اکاؤنٹ کا صفحہ دیکھیں۔"
-          );
+          setBlockedText(data.state.stage === "under_review" ? t.test.alreadySubmitted : t.test.notAvailable);
           setPhase("blocked");
           return;
         }
         setPhase("intro");
       } catch (err) {
-        setBlockedText(err instanceof Error ? err.message : "معلومات لوڈ نہیں ہو سکیں۔");
+        setBlockedText(err instanceof Error ? err.message : t.common.loadError);
         setPhase("blocked");
       }
     })();
+    // Sirf pehli dafa (zaban test ke dauran nahi badalti).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Self view (video call jaisi chhoti tasveer) ───────────────────────
@@ -244,16 +250,20 @@ export default function TestRunner() {
     [pump, refreshUploadState]
   );
 
-  // ── Camera on → test shuru (AI sawal) ─────────────────────────────────
+  // ── Camera on → test shuru (sawal tayyar) ───────────────────────────────
   async function begin() {
     setError("");
+    if (!declared) {
+      setError(t.test.declarationRequired);
+      return;
+    }
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError("یہ صفحہ محفوظ (https) لنک پر کھولیں — کیمرہ صرف https پر چلتا ہے۔");
+      setError(t.test.needHttps);
       return;
     }
     const mime = pickMime();
     if (mime === null) {
-      setError("آپ کا براؤزر ویڈیو ریکارڈنگ سپورٹ نہیں کرتا۔ Chrome براؤزر استعمال کریں۔");
+      setError(t.test.noRecorder);
       return;
     }
     mimeRef.current = mime;
@@ -266,7 +276,7 @@ export default function TestRunner() {
       });
     } catch (err) {
       setBusy(false);
-      setError(cameraErrorMessage(err));
+      setError(cameraErrorMessage(err, t));
       return;
     }
     media.getTracks().forEach((track) => {
@@ -275,10 +285,14 @@ export default function TestRunner() {
     setStream(media);
     setPhase("warning");
 
-    // Camera mil gaya — ab attempt (AI sawal / resume).
+    // Camera mil gaya — ab attempt (naye sawal / resume).
     for (let tryNo = 0; tryNo < 2; tryNo += 1) {
       try {
-        const result = await postJson<{ attempt: StudentAttemptView; segment: number }>("/api/ai-test/attempt/start");
+        const result = await postJson<{ attempt: StudentAttemptView; segment: number }>(
+          "/api/ai-test/attempt/start",
+          undefined,
+          t.test.startFailed
+        );
         attemptIdRef.current = result.attempt.id;
         segmentRef.current = result.segment;
         seqRef.current = 0;
@@ -292,7 +306,7 @@ export default function TestRunner() {
         return;
       } catch (err) {
         if (tryNo === 1) {
-          setError(err instanceof Error ? err.message : "ٹیسٹ شروع نہیں ہو سکا۔");
+          setError(err instanceof Error ? err.message : t.test.startFailed);
           setBusy(false);
         } else {
           await sleep(1500);
@@ -351,18 +365,22 @@ export default function TestRunner() {
     let submitted = false;
     for (let tryNo = 0; tryNo < 4 && !submitted; tryNo += 1) {
       try {
-        await postJson("/api/ai-test/attempt/submit", {
-          attemptId: attemptIdRef.current,
-          mcqAnswers: answers,
-          events: eventsRef.current.splice(0),
-        });
+        await postJson(
+          "/api/ai-test/attempt/submit",
+          {
+            attemptId: attemptIdRef.current,
+            mcqAnswers: answers,
+            events: eventsRef.current.splice(0),
+          },
+          t.test.submitFailed
+        );
         submitted = true;
       } catch {
         await sleep(2500 * (tryNo + 1));
       }
     }
     if (!submitted) {
-      setError("ٹیسٹ جمع نہیں ہو سکا — انٹرنیٹ چیک کر کے دوبارہ دبائیں۔");
+      setError(t.test.submitFailed);
       setPhase("confirm");
       return;
     }
@@ -380,11 +398,14 @@ export default function TestRunner() {
   // ── UI ────────────────────────────────────────────────────────────────
   const recording = ["warning", "question", "confirm", "finishing"].includes(phase) && Boolean(stream);
   const selfView = recording ? (
-    <div className="fixed left-3 top-20 z-50 w-28 overflow-hidden rounded-2xl border-2 border-white bg-black shadow-xl sm:w-40">
+    <div className="fixed start-3 top-20 z-50 w-28 overflow-hidden rounded-2xl border-2 border-white bg-black shadow-xl sm:w-40">
       <video ref={videoRef} autoPlay muted playsInline className="aspect-[3/4] w-full -scale-x-100 object-cover" />
-      <div className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white" dir="ltr">
+      <div
+        className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white"
+        dir="ltr"
+      >
         <span className={`h-2 w-2 rounded-full ${attempt ? "animate-pulse bg-red-500" : "bg-slate-400"}`} />
-        REC
+        {t.test.rec}
       </div>
       <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1" dir="ltr">
         <Mic className="h-3 w-3 text-white" />
@@ -395,61 +416,74 @@ export default function TestRunner() {
     </div>
   ) : null;
 
-  if (phase === "loading") {
-    return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-primary-600" />
-      </div>
-    );
-  }
+  if (phase === "loading") return <Spinner />;
 
   if (phase === "blocked") {
     return (
-      <Card>
-        <Alert kind="info">{blockedText}</Alert>
-        <Link href={href("/dashboard")} className="mt-4 inline-block font-semibold text-primary-700">
-          اپنے اکاؤنٹ پر جائیں
-        </Link>
-      </Card>
+      <PageShell>
+        <Card>
+          <Alert kind="info">{blockedText}</Alert>
+          <Link href={href("/dashboard")} className="mt-4 inline-block font-semibold text-teal-700 hover:underline">
+            {t.test.goAccount}
+          </Link>
+        </Card>
+      </PageShell>
     );
   }
 
   if (phase === "intro") {
     return (
-      <Card>
-        <Title>ٹیسٹ شروع کرنے سے پہلے</Title>
-        <ul className="ait-nastaliq mb-6 list-disc space-y-1 pr-5 text-base text-slate-800">
-          <li>روشن اور پُرسکون جگہ پر بیٹھیں، چہرہ کیمرے کے سامنے رکھیں۔</li>
-          <li>اگلا بٹن دبانے پر براؤزر کیمرہ اور مائیک کی اجازت مانگے گا — Allow کریں۔</li>
-          <li>پورا ٹیسٹ ویڈیو میں ریکارڈ ہو گا۔ مختصر سوالوں کے جواب بول کر دیں۔</li>
-          <li>ٹیسٹ کے دوران یہ صفحہ بند یا ری فریش نہ کریں۔</li>
-        </ul>
-        {error && (
-          <div className="mb-4">
-            <Alert>{error}</Alert>
-          </div>
-        )}
-        <PrimaryButton onClick={begin} loading={busy} className="w-full sm:w-auto">
-          <Camera className="h-5 w-5" /> کیمرہ آن کریں اور ٹیسٹ شروع کریں
-        </PrimaryButton>
-      </Card>
+      <PageShell>
+        <Card>
+          <Title>{t.test.introTitle}</Title>
+          <ul className="mb-6 space-y-3">
+            {t.test.intro.map((line, index) => (
+              <li key={line} className="flex gap-3 rounded-2xl bg-slate-50 p-3.5">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-xs font-bold text-white">
+                  {index + 1}
+                </span>
+                <span className="text-[0.95rem] leading-7 text-slate-800">{line}</span>
+              </li>
+            ))}
+          </ul>
+          <label className="mb-5 flex items-start gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-sm font-semibold text-slate-800">
+            <input
+              type="checkbox"
+              className="mt-1 h-5 w-5 accent-teal-700"
+              checked={declared}
+              onChange={(event) => setDeclared(event.target.checked)}
+            />
+            {t.test.declaration}
+          </label>
+          {error && (
+            <div className="mb-4">
+              <Alert>{error}</Alert>
+            </div>
+          )}
+          <PrimaryButton onClick={begin} loading={busy} className="w-full sm:w-auto">
+            <Camera className="h-5 w-5" /> {t.test.start}
+          </PrimaryButton>
+        </Card>
+      </PageShell>
     );
   }
 
   if (phase === "warning") {
     const settings = dashboard?.settings;
     return (
-      <>
+      <PageShell>
         {selfView}
         <Card>
-          <div className="mb-4 flex items-center gap-2 text-red-700">
-            <ShieldAlert className="h-7 w-7" />
-            <h1 className="ait-nastaliq text-2xl">ضروری انتباہ</h1>
+          <div className="mb-5 flex items-center gap-3 text-red-700">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-red-50">
+              <ShieldAlert className="h-6 w-6" />
+            </span>
+            <h1 className="kq-display text-2xl">{t.test.noticeTitle}</h1>
           </div>
           {settings && (
             <div className="space-y-4">
               <FraudWarning text={settings.testWarning} />
-              <p className="text-sm font-semibold text-slate-700">ادائیگی صرف اس اکاؤنٹ میں:</p>
+              <p className="text-sm font-semibold text-slate-700">{t.test.payOnlyHere}</p>
               <BankDetails bank={settings} />
             </div>
           )}
@@ -463,7 +497,7 @@ export default function TestRunner() {
                   setPhase("intro");
                 }}
               >
-                دوبارہ کوشش کریں
+                {t.common.retry}
               </PrimaryButton>
             </div>
           )}
@@ -471,17 +505,17 @@ export default function TestRunner() {
             <div className="mt-6">
               {attempt ? (
                 <PrimaryButton onClick={acknowledgeWarning} className="w-full sm:w-auto">
-                  میں نے پڑھ لیا ہے — سوالات شروع کریں
+                  {t.test.acknowledge}
                 </PrimaryButton>
               ) : (
                 <div className="flex items-center gap-2 text-slate-600">
-                  <Loader2 className="h-5 w-5 animate-spin" /> آپ کی ٹیکنالوجی کے مطابق سوالات تیار ہو رہے ہیں…
+                  <Loader2 className="h-5 w-5 animate-spin text-teal-700" /> {t.test.preparing}
                 </div>
               )}
             </div>
           )}
         </Card>
-      </>
+      </PageShell>
     );
   }
 
@@ -489,45 +523,48 @@ export default function TestRunner() {
     const isShort = step < shortCount;
     const elapsed = Math.max(0, Math.floor((now - shownAt) / 1000));
     const progress = phase === "confirm" ? 100 : Math.round((step / totalSteps) * 100);
+    const levelName = dashboard?.student.levelName || attempt.levelName;
 
     return (
-      <>
+      <PageShell>
         {selfView}
-        <div className="mb-4">
-          <div className="mb-1 flex justify-between text-xs text-slate-500">
-            <span>
-              {phase === "confirm" ? "آخری مرحلہ" : `سوال ${step + 1} / ${totalSteps}`}
-              {attempt.levelName ? ` · ${attempt.levelName}` : ""}
+        <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-slate-800">
+              {phase === "confirm" ? t.test.finalStep : t.test.questionOf(step + 1, totalSteps)}
+              {levelName ? <span className="font-normal text-slate-500"> · {levelName}</span> : null}
             </span>
-            <span>{isShort && phase === "question" ? "مختصر سوال — بول کر جواب دیں" : "کثیر الانتخابی سوال"}</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-600">
+              {isShort && phase === "question" ? t.test.shortKind : t.test.mcqKind}
+            </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-            <div className="h-full bg-primary-600 transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${progress}%` }} />
           </div>
         </div>
         {cameraLost && (
           <div className="mb-4">
-            <Alert>کیمرہ یا مائیک بند ہو گیا ہے — ریکارڈنگ متاثر ہو سکتی ہے۔ صفحہ بند نہ کریں۔</Alert>
+            <Alert>{t.test.cameraLost}</Alert>
           </div>
         )}
 
         {phase === "question" && isShort && (
           <Card>
-            <p className="mb-2 text-sm font-semibold text-primary-700">سوال {step + 1}</p>
-            <p dir="auto" className="mb-6 text-xl font-semibold leading-9 text-slate-900 sm:text-2xl">
+            <p className="mb-3 text-sm font-bold text-teal-700">{t.test.shortLabel(step + 1)}</p>
+            <p dir="auto" className="mb-6 text-start text-xl font-semibold leading-9 text-slate-900 sm:text-2xl sm:leading-[2.75rem]">
               {attempt.shortQuestions[step]?.question}
             </p>
             <Alert kind="info">
               <span className="flex items-center gap-2">
-                <Mic className="h-4 w-4 shrink-0" /> اس سوال کا جواب کیمرے کی طرف دیکھ کر بول کر دیں، پھر &quot;اگلا سوال&quot; دبائیں۔
+                <Mic className="h-4 w-4 shrink-0" /> {t.test.speakHint}
               </span>
             </Alert>
             <div className="mt-6 flex items-center justify-between gap-3">
-              <span className="text-sm text-slate-500" dir="ltr">
+              <span className="font-mono text-sm text-slate-500" dir="ltr">
                 {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
               </span>
               <PrimaryButton onClick={next} disabled={elapsed < MIN_ANSWER_SECONDS}>
-                {elapsed < MIN_ANSWER_SECONDS ? `جواب دیں… (${MIN_ANSWER_SECONDS - elapsed})` : "اگلا سوال"}
+                {elapsed < MIN_ANSWER_SECONDS ? t.test.answerWait(MIN_ANSWER_SECONDS - elapsed) : t.test.nextQuestion}
               </PrimaryButton>
             </div>
           </Card>
@@ -540,30 +577,32 @@ export default function TestRunner() {
               const mcq = attempt.mcqs[mcqIndex];
               return (
                 <>
-                  <p className="mb-2 text-sm font-semibold text-primary-700">MCQ {mcqIndex + 1}</p>
-                  <p dir="auto" className="mb-5 text-xl font-semibold leading-9 text-slate-900">
+                  <p className="mb-3 text-sm font-bold text-teal-700">{t.test.mcqLabel(mcqIndex + 1)}</p>
+                  <p dir="auto" className="mb-5 text-start text-xl font-semibold leading-9 text-slate-900">
                     {mcq?.question}
                   </p>
-                  <div className="space-y-3">
+                  <div className="space-y-3" role="radiogroup">
                     {mcq?.options.map((option, optionIndex) => {
                       const selected = answers[mcqIndex] === optionIndex;
                       return (
                         <button
                           key={optionIndex}
                           type="button"
+                          role="radio"
+                          aria-checked={selected}
                           onClick={() => chooseAnswer(mcqIndex, optionIndex)}
-                          className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-right transition ${
-                            selected ? "border-primary-600 bg-primary-50" : "border-slate-200 bg-white hover:border-slate-300"
+                          className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-start transition ${
+                            selected ? "border-teal-600 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"
                           }`}
                         >
                           <span
-                            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${
-                              selected ? "bg-primary-600 text-white" : "bg-slate-100 text-slate-600"
+                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-sm font-bold ${
+                              selected ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"
                             }`}
                           >
                             {String.fromCharCode(65 + optionIndex)}
                           </span>
-                          <span dir="auto" className="flex-1 text-base text-slate-900">
+                          <span dir="auto" className="flex-1 text-start text-base text-slate-900">
                             {option}
                           </span>
                         </button>
@@ -572,7 +611,7 @@ export default function TestRunner() {
                   </div>
                   <div className="mt-6 flex justify-end">
                     <PrimaryButton onClick={next} disabled={answers[mcqIndex] === null || answers[mcqIndex] === undefined}>
-                      {step + 1 >= totalSteps ? "آگے" : "اگلا سوال"}
+                      {step + 1 >= totalSteps ? t.test.nextFinal : t.test.nextQuestion}
                     </PrimaryButton>
                   </div>
                 </>
@@ -583,67 +622,64 @@ export default function TestRunner() {
 
         {phase === "confirm" && (
           <Card>
-            <Title>ٹیسٹ جمع کریں</Title>
-            <p className="ait-nastaliq mb-5 text-base text-slate-700">
-              آپ نے تمام سوالات مکمل کر لیے ہیں۔ جمع کرنے کے بعد جوابات تبدیل نہیں ہو سکیں گے۔
-            </p>
+            <Title sub={t.test.confirmBody}>{t.test.confirmTitle}</Title>
             {error && (
               <div className="mb-4">
                 <Alert>{error}</Alert>
               </div>
             )}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <PrimaryButton onClick={finish}>ٹیسٹ جمع کریں</PrimaryButton>
-              <button
-                type="button"
+              <PrimaryButton onClick={finish}>{t.test.submit}</PrimaryButton>
+              <SecondaryButton
                 onClick={() => {
                   setStep(totalSteps - 1);
                   setPhase("question");
                 }}
-                className="rounded-2xl border border-slate-300 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50"
               >
-                آخری سوال پر واپس جائیں
-              </button>
+                {t.test.backToLast}
+              </SecondaryButton>
             </div>
           </Card>
         )}
-      </>
+      </PageShell>
     );
   }
 
   if (phase === "finishing") {
     const total = upload.done + upload.pending;
     return (
-      <>
+      <PageShell>
         {selfView}
         <Card className="text-center">
-          <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-primary-600" />
-          <p className="ait-nastaliq text-lg text-slate-800">ٹیسٹ جمع ہو رہا ہے اور ریکارڈنگ اپ لوڈ ہو رہی ہے…</p>
+          <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-teal-700" />
+          <p className="text-lg text-slate-800">{t.test.finishing}</p>
           {total > 0 && (
-            <p className="mt-2 text-sm text-slate-500" dir="ltr">
+            <p className="mt-2 font-mono text-sm text-slate-500" dir="ltr">
               {upload.done} / {total}
             </p>
           )}
-          <p className="mt-3 text-sm font-semibold text-red-600">براہ کرم یہ صفحہ بند نہ کریں۔</p>
+          <p className="mt-3 text-sm font-semibold text-red-600">{t.test.dontClose}</p>
         </Card>
-      </>
+      </PageShell>
     );
   }
 
   return (
-    <Card className="text-center">
-      <CheckCircle2 className="mx-auto mb-4 h-14 w-14 text-emerald-600" />
-      <h1 className="ait-nastaliq text-2xl text-slate-900">آپ کا ٹیسٹ جمع ہو گیا ہے</h1>
-      <p className="ait-nastaliq mt-2 text-base text-slate-700">نتیجہ جائزے کے بعد آپ کے اکاؤنٹ میں دکھایا جائے گا۔</p>
-      {upload.pending > 0 && (
-        <p className="mt-3 text-sm text-amber-700">ریکارڈنگ کے کچھ حصے اپ لوڈ نہیں ہو سکے۔</p>
-      )}
-      <Link
-        href={href("/dashboard")}
-        className="mt-6 inline-flex min-h-12 items-center justify-center rounded-2xl bg-primary-600 px-6 py-3 font-semibold text-white hover:bg-primary-700"
-      >
-        اپنے اکاؤنٹ پر جائیں
-      </Link>
-    </Card>
+    <PageShell>
+      <Card className="text-center">
+        <span className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-3xl bg-emerald-50">
+          <CheckCircle2 className="h-9 w-9 text-emerald-600" />
+        </span>
+        <h1 className="kq-display text-2xl text-slate-900">{t.test.doneTitle}</h1>
+        <p className="mt-2 text-base text-slate-700">{t.test.doneBody}</p>
+        {upload.pending > 0 && <p className="mt-3 text-sm text-amber-700">{t.test.uploadIncomplete}</p>}
+        <Link
+          href={href("/dashboard")}
+          className="mt-6 inline-flex min-h-12 items-center justify-center rounded-2xl bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800"
+        >
+          {t.test.goAccount}
+        </Link>
+      </Card>
+    </PageShell>
   );
 }

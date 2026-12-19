@@ -4,7 +4,8 @@ import { computeDiscount, discountCodeProblem, normalizeDiscountCode } from "@/l
 import { loadStudentDashboard } from "@/lib/ai-test/dashboard";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
 import { deleteAiTestObjects, putAiTestObject, safeFileBase } from "@/lib/ai-test/storage";
-import { guardStudent, jsonError, serverError } from "@/lib/ai-test/http";
+import { guardStudent, jsonError, studentServerError } from "@/lib/ai-test/http";
+import { getServerDict } from "@/lib/ai-test/i18n-server";
 
 export const preferredRegion = ["sin1"];
 export const maxDuration = 60;
@@ -24,15 +25,18 @@ function slipType(file: File): { ext: string; mime: string } | null {
   return null;
 }
 
+const CODE_USED_UP = "discount-code-used-up";
+
 export async function POST(request: Request) {
   let uploadedKey: string | null = null;
+  const { t } = await getServerDict();
   try {
     const { student, denied } = await guardStudent();
     if (denied) return denied;
 
     const dashboard = await loadStudentDashboard(student);
     if (dashboard.state.stage !== "payment") {
-      return jsonError("اس وقت فیس جمع کروانے کی ضرورت نہیں — صفحہ دوبارہ کھولیں۔", 409);
+      return jsonError(t.err.feeNotNeeded, 409);
     }
 
     const form = await request.formData();
@@ -48,7 +52,7 @@ export async function POST(request: Request) {
     if (code) {
       const row = await prisma.aiTestDiscountCode.findUnique({ where: { code } });
       const problem = discountCodeProblem(row, now);
-      if (problem || !row) return jsonError(problem || "یہ ڈسکاؤنٹ کوڈ درست نہیں ہے۔");
+      if (problem || !row) return jsonError(t.err[problem || "codeInvalid"]);
       ({ discountAmount, amountDue } = computeDiscount(settings.feeAmount, row.kind, row.value));
       discountCodeId = row.id;
       maxUses = row.maxUses;
@@ -57,10 +61,10 @@ export async function POST(request: Request) {
     let slipName: string | null = null;
     let slipMime: string | null = null;
     if (amountDue > 0) {
-      if (!(slip instanceof File) || slip.size === 0) return jsonError("ادائیگی کی سلپ اپ لوڈ کریں۔");
-      if (slip.size > SLIP_MAX_BYTES) return jsonError("سلپ کی فائل 4 MB سے بڑی نہیں ہونی چاہیے۔");
+      if (!(slip instanceof File) || slip.size === 0) return jsonError(t.err.slipMissing);
+      if (slip.size > SLIP_MAX_BYTES) return jsonError(t.err.slipTooBig);
       const type = slipType(slip);
-      if (!type) return jsonError("سلپ صرف تصویر یا PDF ہو سکتی ہے۔");
+      if (!type) return jsonError(t.err.slipType);
       const key = `ai-test/slips/${student.id}/${Date.now()}_${safeFileBase(slip.name)}${type.ext}`;
       uploadedKey = await putAiTestObject(key, Buffer.from(await slip.arrayBuffer()), type.mime);
       slipName = slip.name.slice(0, 120);
@@ -74,7 +78,7 @@ export async function POST(request: Request) {
           where: { id: discountCodeId, isActive: true, usedCount: { lt: maxUses } },
           data: { usedCount: { increment: 1 } },
         });
-        if (used.count !== 1) throw new Error("اس ڈسکاؤنٹ کوڈ کی تمام انٹریاں استعمال ہو چکی ہیں۔");
+        if (used.count !== 1) throw new Error(CODE_USED_UP);
       }
       await tx.aiTestPayment.create({
         data: {
@@ -101,7 +105,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, autoApproved });
   } catch (error) {
     if (uploadedKey) await deleteAiTestObjects([uploadedKey]).catch(() => undefined);
-    if (error instanceof Error && error.message.includes("ڈسکاؤنٹ")) return jsonError(error.message);
-    return serverError(error);
+    if (error instanceof Error && error.message === CODE_USED_UP) return jsonError(t.err.codeUsedUp);
+    return studentServerError(error);
   }
 }

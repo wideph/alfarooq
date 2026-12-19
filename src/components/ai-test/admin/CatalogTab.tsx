@@ -2,12 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
-import { Badge, Btn, ConfirmBox, Empty, Modal, Spinner, api, errorText, input, type Notify } from "@/components/ai-test/admin/shared";
+import {
+  ADMIN_LOCALES,
+  Badge,
+  Btn,
+  ConfirmBox,
+  Empty,
+  LOCALE_LABELS,
+  Modal,
+  Spinner,
+  TranslationEditor,
+  api,
+  errorText,
+  input,
+  toLangMap,
+  type AdminLocale,
+  type LangMap,
+  type Notify,
+} from "@/components/ai-test/admin/shared";
 
-type Technology = { id: string; name: string; aiTopics: string; isActive: boolean; sortOrder: number };
+type Technology = { id: string; name: string; i18n: unknown; aiTopics: string; isActive: boolean; sortOrder: number };
 type Diploma = {
   id: string;
   name: string;
+  i18n: unknown;
   isActive: boolean;
   technologies: Technology[];
   _count: { students: number };
@@ -19,8 +37,31 @@ type Preview = {
   model: string;
   level: number;
   levelName: string;
+  language: AdminLocale;
   ms: number;
 };
+
+const NAME_FIELD = [{ key: "name", label: "Naam" }];
+
+// Teeno zabanon ke naam (khali = asal naam) — save ke liye.
+function nameBody(map: LangMap) {
+  return Object.fromEntries(ADMIN_LOCALES.map((locale) => [locale, { name: map[locale]?.name || "" }]));
+}
+
+function NameTranslations({ value }: { value: unknown }) {
+  const map = toLangMap(value);
+  const missing = ADMIN_LOCALES.filter((locale) => !map[locale]?.name);
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
+      {ADMIN_LOCALES.filter((locale) => map[locale]?.name).map((locale) => (
+        <span key={locale} dir="auto">
+          {locale.toUpperCase()}: {map[locale]?.name}
+        </span>
+      ))}
+      {missing.length > 0 && <span className="font-semibold text-amber-700">Naam ka tarjuma baqi: {missing.map((locale) => locale.toUpperCase()).join(", ")}</span>}
+    </div>
+  );
+}
 
 function moved<T extends { id: string }>(list: T[], index: number, delta: number) {
   const target = index + delta;
@@ -38,8 +79,15 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
   const [editTech, setEditTech] = useState<Technology | null>(null);
   const [editName, setEditName] = useState("");
   const [editTopics, setEditTopics] = useState("");
+  const [editI18n, setEditI18n] = useState<LangMap>({});
   const [deleting, setDeleting] = useState<{ kind: "diploma" | "tech"; id: string; name: string } | null>(null);
-  const [preview, setPreview] = useState<{ tech: Technology; level: number; data: Preview | null; error: string } | null>(null);
+  const [preview, setPreview] = useState<{
+    tech: Technology;
+    level: number;
+    language: AdminLocale;
+    data: Preview | null;
+    error: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -70,14 +118,19 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
     }
   }
 
-  async function runPreview(tech: Technology, level = 1) {
-    setPreview({ tech, level, data: null, error: "" });
+  async function runPreview(tech: Technology, level = 1, language: AdminLocale = "ur") {
+    setPreview({ tech, level, language, data: null, error: "" });
+    const same = (current: typeof preview) =>
+      current && current.level === level && current.language === language && current.tech.id === tech.id;
     try {
-      const data = await api<Preview>("/api/admin/ai-test/ai-preview", { method: "POST", body: { technologyId: tech.id, level } });
-      setPreview((current) => (current && current.level === level && current.tech.id === tech.id ? { tech, level, data, error: "" } : current));
+      const data = await api<Preview>("/api/admin/ai-test/ai-preview", {
+        method: "POST",
+        body: { technologyId: tech.id, level, language },
+      });
+      setPreview((current) => (same(current) ? { tech, level, language, data, error: "" } : current));
     } catch (err) {
       const error = errorText(err);
-      setPreview((current) => (current && current.level === level && current.tech.id === tech.id ? { tech, level, data: null, error } : current));
+      setPreview((current) => (same(current) ? { tech, level, language, data: null, error } : current));
     }
   }
 
@@ -108,10 +161,13 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
       {diplomas.map((diploma, diplomaIndex) => (
         <div key={diploma.id} className={`rounded-2xl border p-4 ${diploma.isActive ? "border-slate-200" : "border-slate-200 bg-slate-50 opacity-80"}`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h4 className="text-base font-bold text-slate-900">{diploma.name}</h4>
-              {!diploma.isActive && <Badge>Band</Badge>}
-              <span className="text-xs text-slate-500">{diploma._count.students} students</span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h4 className="text-base font-bold text-slate-900">{diploma.name}</h4>
+                {!diploma.isActive && <Badge>Band</Badge>}
+                <span className="text-xs text-slate-500">{diploma._count.students} students</span>
+              </div>
+              <NameTranslations value={diploma.i18n} />
             </div>
             {canWrite && (
               <div className="flex gap-1">
@@ -130,7 +186,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                 <Btn kind="ghost" onClick={() => run(() => api(`/api/admin/ai-test/diplomas/${diploma.id}`, { method: "PATCH", body: { isActive: !diploma.isActive } }))}>
                   {diploma.isActive ? "Band" : "Chalu"}
                 </Btn>
-                <Btn kind="ghost" title="Naam" onClick={() => { setEditDiploma(diploma); setEditName(diploma.name); }}>
+                <Btn kind="ghost" title="Naam" onClick={() => { setEditDiploma(diploma); setEditName(diploma.name); setEditI18n(toLangMap(diploma.i18n)); }}>
                   <Pencil className="h-4 w-4" />
                 </Btn>
                 <Btn kind="ghost" title="Delete" onClick={() => setDeleting({ kind: "diploma", id: diploma.id, name: diploma.name })}>
@@ -145,6 +201,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
               <li key={tech.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
                 <div>
                   <span className="font-semibold text-slate-800">{tech.name}</span> {!tech.isActive && <Badge>Band</Badge>}
+                  <NameTranslations value={tech.i18n} />
                   {tech.aiTopics && <div className="max-w-xl truncate text-xs text-slate-500">AI topics: {tech.aiTopics}</div>}
                 </div>
                 <div className="flex gap-1">
@@ -165,7 +222,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                       <Btn kind="ghost" onClick={() => run(() => api(`/api/admin/ai-test/technologies/${tech.id}`, { method: "PATCH", body: { isActive: !tech.isActive } }))}>
                         {tech.isActive ? "Band" : "Chalu"}
                       </Btn>
-                      <Btn kind="ghost" title="Edit" onClick={() => { setEditTech(tech); setEditName(tech.name); setEditTopics(tech.aiTopics); }}>
+                      <Btn kind="ghost" title="Edit" onClick={() => { setEditTech(tech); setEditName(tech.name); setEditTopics(tech.aiTopics); setEditI18n(toLangMap(tech.i18n)); }}>
                         <Pencil className="h-4 w-4" />
                       </Btn>
                       <Btn kind="ghost" title="Delete" onClick={() => setDeleting({ kind: "tech", id: tech.id, name: tech.name })}>
@@ -209,12 +266,23 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
       ))}
 
       {editDiploma && (
-        <Modal title="Diploma ka naam" onClose={() => setEditDiploma(null)}>
+        <Modal title="Diploma ka naam" onClose={() => setEditDiploma(null)} wide>
           <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} />
+          <div className="mt-3">
+            <TranslationEditor
+              fields={NAME_FIELD}
+              source={{ name: editName }}
+              value={editI18n}
+              onChange={setEditI18n}
+              locales={[...ADMIN_LOCALES]}
+              notify={notify}
+              hint="Student ko us ki chuni zaban mein yahi naam (registration, dashboard aur certificate par). Khali = upar wala asal naam."
+            />
+          </div>
           <div className="mt-4 flex justify-end gap-2">
             <Btn onClick={() => setEditDiploma(null)}>Wapas</Btn>
             <Btn kind="primary" loading={busy} onClick={() =>
-              run(() => api(`/api/admin/ai-test/diplomas/${editDiploma.id}`, { method: "PATCH", body: { name: editName } }), "Save").then((ok) => ok && setEditDiploma(null))
+              run(() => api(`/api/admin/ai-test/diplomas/${editDiploma.id}`, { method: "PATCH", body: { name: editName, i18n: nameBody(editI18n) } }), "Save").then((ok) => ok && setEditDiploma(null))
             }>
               Save
             </Btn>
@@ -223,12 +291,21 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
       )}
 
       {editTech && (
-        <Modal title="Technology edit" onClose={() => setEditTech(null)}>
+        <Modal title="Technology edit" onClose={() => setEditTech(null)} wide>
           <div className="space-y-3 text-sm">
             <label className="block">
               <span className="mb-1 block font-semibold text-slate-700">Naam</span>
               <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} />
             </label>
+            <TranslationEditor
+              fields={NAME_FIELD}
+              source={{ name: editName }}
+              value={editI18n}
+              onChange={setEditI18n}
+              locales={[...ADMIN_LOCALES]}
+              notify={notify}
+              hint="Student ko us ki chuni zaban mein yahi naam (registration, dashboard aur certificate par). Khali = upar wala asal naam."
+            />
             <label className="block">
               <span className="mb-1 block font-semibold text-slate-700">AI ke liye topics / syllabus (optional)</span>
               <textarea
@@ -243,7 +320,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
           <div className="mt-4 flex justify-end gap-2">
             <Btn onClick={() => setEditTech(null)}>Wapas</Btn>
             <Btn kind="primary" loading={busy} onClick={() =>
-              run(() => api(`/api/admin/ai-test/technologies/${editTech.id}`, { method: "PATCH", body: { name: editName, aiTopics: editTopics } }), "Save").then((ok) => ok && setEditTech(null))
+              run(() => api(`/api/admin/ai-test/technologies/${editTech.id}`, { method: "PATCH", body: { name: editName, aiTopics: editTopics, i18n: nameBody(editI18n) } }), "Save").then((ok) => ok && setEditTech(null))
             }>
               Save
             </Btn>
@@ -274,14 +351,14 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
       )}
 
       {preview && (
-        <Modal title={`AI check — ${preview.tech.name} — Level ${preview.level}`} onClose={() => setPreview(null)} wide>
+        <Modal title={`AI check — ${preview.tech.name} — Level ${preview.level} — ${preview.language.toUpperCase()}`} onClose={() => setPreview(null)} wide>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-slate-700">Level:</span>
             {[1, 2, 3, 4, 5].map((level) => (
               <button
                 key={level}
                 type="button"
-                onClick={() => runPreview(preview.tech, level)}
+                onClick={() => runPreview(preview.tech, level, preview.language)}
                 className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
                   preview.level === level ? "bg-primary-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                 }`}
@@ -290,6 +367,21 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
               </button>
             ))}
             <span className="text-xs text-slate-500">1 = sab se aasaan · 5 = sab se mushkil</span>
+          </div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-slate-700">Test ki zaban:</span>
+            {ADMIN_LOCALES.map((language) => (
+              <button
+                key={language}
+                type="button"
+                onClick={() => runPreview(preview.tech, preview.level, language)}
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+                  preview.language === language ? "bg-primary-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {LOCALE_LABELS[language]}
+              </button>
+            ))}
           </div>
           {!preview.data && !preview.error && (
             <div className="py-6 text-center text-sm text-slate-600">
@@ -306,18 +398,18 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
               </p>
               <div>
                 <h5 className="mb-1 font-bold">Short sawal</h5>
-                <ol className="list-decimal space-y-2 pl-5">
+                <ol className="list-decimal space-y-2 ps-5">
                   {preview.data.shortQuestions.map((item, index) => (
                     <li key={index} dir="auto">
                       {item.question}
-                      <div className="text-xs text-emerald-700">{item.expectedAnswer}</div>
+                      <div className="text-xs text-emerald-700" dir="ltr">Examiner: {item.expectedAnswer}</div>
                     </li>
                   ))}
                 </ol>
               </div>
               <div>
                 <h5 className="mb-1 font-bold">MCQs</h5>
-                <ol className="list-decimal space-y-2 pl-5">
+                <ol className="list-decimal space-y-2 ps-5">
                   {preview.data.mcqs.map((mcq, index) => (
                     <li key={index} dir="auto">
                       {mcq.question}
@@ -332,7 +424,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                   ))}
                 </ol>
               </div>
-              <Btn onClick={() => runPreview(preview.tech, preview.level)}>
+              <Btn onClick={() => runPreview(preview.tech, preview.level, preview.language)}>
                 <Sparkles className="h-4 w-4" /> Dobara banayein
               </Btn>
             </div>

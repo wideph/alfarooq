@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Loader2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Languages, Loader2 } from "lucide-react";
 
 export type Notify = (message: string, kind?: "success" | "error" | "info") => void;
 
@@ -181,5 +181,122 @@ export function ConfirmBox({
         </Btn>
       </div>
     </Modal>
+  );
+}
+
+// ---- Kabiliq: teen zabanon ke tarjume (admin forms) ----
+
+export const ADMIN_LOCALES = ["ur", "en", "ar"] as const;
+export type AdminLocale = (typeof ADMIN_LOCALES)[number];
+export type LangMap = Partial<Record<AdminLocale, Record<string, string>>>;
+
+export const LOCALE_LABELS: Record<AdminLocale, string> = { ur: "اردو (Urdu)", en: "English", ar: "العربية (Arabic)" };
+
+// API se aaya i18n → form state (sirf string fields).
+export function toLangMap(value: unknown): LangMap {
+  const result: LangMap = {};
+  if (!value || typeof value !== "object") return result;
+  for (const locale of ADMIN_LOCALES) {
+    const entry = (value as Record<string, unknown>)[locale];
+    if (!entry || typeof entry !== "object") continue;
+    const clean: Record<string, string> = {};
+    for (const [key, raw] of Object.entries(entry as Record<string, unknown>)) if (typeof raw === "string") clean[key] = raw;
+    result[locale] = clean;
+  }
+  return result;
+}
+
+export function setLangField(map: LangMap, locale: AdminLocale, field: string, text: string): LangMap {
+  return { ...map, [locale]: { ...(map[locale] || {}), [field]: text } };
+}
+
+// Asal (aam tor par Urdu) text ke neeche English / Arabic (ya teeno) ke khane +
+// "AI se tarjuma" — AI sirf mashwara deta hai, save admin karta hai.
+export function TranslationEditor({
+  fields,
+  source,
+  value,
+  onChange,
+  locales = ["en", "ar"],
+  disabled,
+  notify,
+  hint,
+}: {
+  fields: Array<{ key: string; label: string; multiline?: boolean; placeholder?: string | Partial<Record<AdminLocale, string>> }>;
+  source: Record<string, string>;
+  value: LangMap;
+  onChange: (next: LangMap) => void;
+  locales?: AdminLocale[];
+  disabled?: boolean;
+  notify: Notify;
+  hint?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const hasSource = fields.some((field) => (source[field.key] || "").trim());
+
+  async function translate() {
+    setBusy(true);
+    try {
+      const texts: Record<string, string> = {};
+      for (const field of fields) if ((source[field.key] || "").trim()) texts[field.key] = source[field.key];
+      const data = await api<{ translations: LangMap }>("/api/admin/ai-test/translate", {
+        method: "POST",
+        body: { texts, targets: locales },
+      });
+      let next = value;
+      for (const locale of locales) {
+        for (const [key, text] of Object.entries(data.translations[locale] || {})) next = setLangField(next, locale, key, text);
+      }
+      onChange(next);
+      notify("Tarjuma aa gaya — dekh kar Save karein", "info");
+    } catch (error) {
+      notify(errorText(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-sky-100 bg-sky-50/50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-bold text-slate-800">Doosri zabanein</p>
+          <p className="text-xs text-slate-500">
+            {hint || "Student jo zaban chune, wahi text dekhe. Khali chhorein to asal text (ya built-in tarjuma) dikhega."}
+          </p>
+        </div>
+        <Btn kind="ghost" onClick={translate} loading={busy} disabled={disabled || !hasSource} className="ring-1 ring-sky-200">
+          <Languages className="h-4 w-4" /> AI se tarjuma
+        </Btn>
+      </div>
+      {locales.map((locale) => (
+        <div key={locale} className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wide text-sky-800">{LOCALE_LABELS[locale]}</p>
+          {fields.map((field) => {
+            const common = {
+              value: value[locale]?.[field.key] || "",
+              disabled,
+              dir: locale === "en" ? ("ltr" as const) : ("rtl" as const),
+              placeholder: (typeof field.placeholder === "string" ? field.placeholder : field.placeholder?.[locale]) || field.label,
+              className: `${input} ${locale === "en" ? "" : "text-right"}`,
+            };
+            return (
+              <label key={field.key} className="block">
+                {fields.length > 1 && <span className="mb-1 block text-xs text-slate-500">{field.label}</span>}
+                {field.multiline ? (
+                  <textarea
+                    {...common}
+                    rows={3}
+                    onChange={(event) => onChange(setLangField(value, locale, field.key, event.target.value))}
+                  />
+                ) : (
+                  <input {...common} onChange={(event) => onChange(setLangField(value, locale, field.key, event.target.value))} />
+                )}
+              </label>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   );
 }

@@ -20,14 +20,16 @@ export function computeDiscount(fee: number, kind: string, value: number) {
   return { discountAmount: discount, amountDue: safeFee - discount };
 }
 
-// Code istemal ho sakta hai? Na ho to Urdu wajah.
+export type DiscountProblem = "codeInvalid" | "codeExpired" | "codeUsedUp";
+
+// Code istemal ho sakta hai? Na ho to wajah ki key (dictionary "err" mein teeno zabanon ka text).
 export function discountCodeProblem(
   code: Pick<AiTestDiscountCode, "isActive" | "expiresAt" | "usedCount" | "maxUses"> | null,
   now: Date
-): string | null {
-  if (!code || !code.isActive) return "یہ ڈسکاؤنٹ کوڈ درست نہیں ہے۔";
-  if (code.expiresAt && code.expiresAt.getTime() < now.getTime()) return "اس ڈسکاؤنٹ کوڈ کی مدت ختم ہو چکی ہے۔";
-  if (code.usedCount >= code.maxUses) return "اس ڈسکاؤنٹ کوڈ کی تمام انٹریاں استعمال ہو چکی ہیں۔";
+): DiscountProblem | null {
+  if (!code || !code.isActive) return "codeInvalid";
+  if (code.expiresAt && code.expiresAt.getTime() < now.getTime()) return "codeExpired";
+  if (code.usedCount >= code.maxUses) return "codeUsedUp";
   return null;
 }
 

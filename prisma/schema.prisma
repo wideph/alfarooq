@@ -1086,12 +1086,17 @@ model AiTestSettings {
   // english | urdu | roman_urdu
   questionLanguage   String   @default("english")
   aiExtraNote        String   @default("")
+  // Tarjume: { en: { portalTitle, paymentWarning, testWarning, dataDisclaimer, bankNote }, ar: {...} }.
+  // Asal text columns Urdu hain (docs/ai-test-module/02_KABILIQ_UPGRADE.md).
+  i18n               Json     @default("{}")
   updatedAt          DateTime @updatedAt
 }
 
 model AiTestInstruction {
   id        String   @id @default(cuid())
+  // Urdu (asal); tarjume i18n = { en: { text }, ar: { text } }.
   text      String
+  i18n      Json     @default("{}")
   sortOrder Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -1103,6 +1108,8 @@ model AiTestInstruction {
 model AiTestDiplomaType {
   id           String             @id @default(cuid())
   name         String
+  // Zaban ke hisab se naam (ikhtiyari): { ur: { name }, en: { name }, ar: { name } }.
+  i18n         Json               @default("{}")
   sortOrder    Int                @default(0)
   isActive     Boolean            @default(true)
   createdAt    DateTime           @default(now())
@@ -1118,6 +1125,8 @@ model AiTestTechnology {
   diplomaTypeId String
   diplomaType   AiTestDiplomaType @relation(fields: [diplomaTypeId], references: [id], onDelete: Cascade)
   name          String
+  // Zaban ke hisab se naam (ikhtiyari): { ur: { name }, en: { name }, ar: { name } }.
+  i18n          Json              @default("{}")
   // AI ke liye topics / syllabus ka ishara (optional).
   aiTopics      String            @default("")
   sortOrder     Int               @default(0)
@@ -1134,8 +1143,14 @@ model AiTestStudent {
   // Username = email (lowercase).
   email           String             @unique
   passwordHash    String
+  // English huroof mein (CNIC / passport jaisa) — English certificate par yahi.
   name            String
   fatherName      String
+  // Urdu / Arabic rasm-ul-khat mein naam (ikhtiyari) — Urdu / Arabic certificate par.
+  nameNative       String             @default("")
+  fatherNameNative String             @default("")
+  // Test (sawalon) ki zaban: ur | en | ar — registration par student chunta hai.
+  testLanguage    String             @default("ur")
   diplomaTypeId   String?
   diplomaType     AiTestDiplomaType? @relation(fields: [diplomaTypeId], references: [id], onDelete: SetNull)
   technologyId    String?
@@ -1159,6 +1174,7 @@ model AiTestStudent {
   updatedAt       DateTime           @updatedAt
   payments        AiTestPayment[]
   attempts        AiTestAttempt[]
+  certificates    AiTestCertificate[]
 
   @@index([createdAt])
 }
@@ -1223,6 +1239,8 @@ model AiTestAttempt {
   level            Int?
   levelName        String                 @default("")
   levelDifficulty  String                 @default("")
+  // Sawalon ki zaban (snapshot): ur | en | ar.
+  language         String                 @default("")
   // in_progress | submitted | passed | failed
   status           String                 @default("in_progress")
   // [{ question, expectedAnswer }]
@@ -1252,6 +1270,7 @@ model AiTestAttempt {
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt
   chunks           AiTestRecordingChunk[]
+  certificate      AiTestCertificate?
 
   @@index([status, createdAt])
   @@index([studentId, createdAt])
@@ -1286,5 +1305,39 @@ model AiTestLevel {
   shortCount  Int      @default(5)
   mcqCount    Int      @default(5)
   isActive    Boolean  @default(true)
+  // Tarjume: { en: { name, studentNote }, ar: { name, studentNote } }.
+  i18n        Json     @default("{}")
   updatedAt   DateTime @updatedAt
+}
+
+// Kamyab student ka certificate (admin ke Pass par khud jari). Number ek hi rehta
+// hai, PDF teeno zabanon mein; /verify par tasdeeq. Attempt / student delete ho
+// jaye tab bhi snapshot baqi (docs/ai-test-module/02_KABILIQ_UPGRADE.md).
+model AiTestCertificate {
+  id               String         @id @default(cuid())
+  // "KQ-XXXX-XXXX-XXXX" (Crockford base32, 60 bit random).
+  code             String         @unique
+  studentId        String?
+  student          AiTestStudent? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  attemptId        String?        @unique
+  attempt          AiTestAttempt? @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  holderName       String
+  fatherName       String
+  holderNameNative String         @default("")
+  fatherNameNative String         @default("")
+  diplomaTypeName  String
+  technologyName   String
+  level            Int?
+  // { ur: { diploma, technology, level }, en: {...}, ar: {...} } — jari karte waqt ke naam.
+  i18n             Json           @default("{}")
+  issuedAt         DateTime       @default(now())
+  // valid | revoked
+  status           String         @default("valid")
+  revokedAt        DateTime?
+  revokeReason     String         @default("")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([issuedAt])
 }

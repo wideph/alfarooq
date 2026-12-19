@@ -1,18 +1,51 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldAlert } from "lucide-react";
+import { useT } from "@/components/ai-test/portal/PortalProvider";
+import { inputClass, primaryLinkClass, secondaryLinkClass } from "@/components/ai-test/portal/styles";
+
+// Client components purane import ke saath chalte rahein.
+export { inputClass, primaryLinkClass, secondaryLinkClass };
+
+// Kabiliq portal ka UI kit (naya design). RTL / LTR dono: sirf logical classes
+// (ms / me / ps / pe / start / end / text-start).
+
+export function PageShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 py-8 sm:py-12`}>{children}</div>;
+}
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 ${className}`}>
+    <section
+      className={`rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] sm:p-8 ${className}`}
+    >
       {children}
     </section>
   );
 }
 
-export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="ait-nastaliq mb-4 text-2xl font-normal text-slate-900 sm:text-3xl">{children}</h1>;
+export function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="mb-6">
+      <h1 className="kq-display text-2xl text-slate-900 sm:text-3xl">{children}</h1>
+      {sub && <p className="mt-2 text-sm leading-7 text-slate-600 sm:text-base">{sub}</p>}
+    </div>
+  );
+}
+
+export function SectionLabel({ index, children }: { index?: number; children: ReactNode }) {
+  return (
+    <div className="mb-4 flex items-center gap-3">
+      {index !== undefined && (
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-700 text-xs font-bold text-white">
+          {index}
+        </span>
+      )}
+      <h2 className="text-base font-bold text-slate-900">{children}</h2>
+      <span className="h-px flex-1 bg-slate-200" />
+    </div>
+  );
 }
 
 export function PrimaryButton({
@@ -35,7 +68,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary-600 px-6 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-semibold text-white shadow-sm shadow-teal-900/20 transition hover:bg-teal-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
       {loading && <Loader2 className="h-5 w-5 animate-spin" />}
       {children}
@@ -43,18 +76,40 @@ export function PrimaryButton({
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function SecondaryButton({
+  children,
+  onClick,
+  disabled,
+  className = "",
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold text-slate-800">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-xs leading-6 text-slate-500">{hint}</span>}
     </label>
   );
 }
 
-export const inputClass =
-  "block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100";
 
 export function Alert({
   kind = "error",
@@ -65,18 +120,26 @@ export function Alert({
 }) {
   const styles = {
     error: "border-red-200 bg-red-50 text-red-800",
-    warning: "border-amber-300 bg-amber-50 text-amber-900",
+    warning: "border-amber-200 bg-amber-50 text-amber-900",
     success: "border-emerald-200 bg-emerald-50 text-emerald-800",
     info: "border-sky-200 bg-sky-50 text-sky-900",
   }[kind];
-  return <div className={`rounded-2xl border px-4 py-3 text-sm leading-7 ${styles}`}>{children}</div>;
+  const Icon = { error: AlertTriangle, warning: AlertTriangle, success: CheckCircle2, info: Info }[kind];
+  return (
+    <div role={kind === "error" ? "alert" : undefined} className={`flex gap-3 rounded-2xl border px-4 py-3 text-sm leading-7 ${styles}`}>
+      <Icon className="mt-1 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
 }
 
 export function FraudWarning({ text }: { text: string }) {
   return (
-    <div className="flex gap-3 rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-900">
-      <AlertTriangle className="mt-1 h-6 w-6 shrink-0 text-red-600" />
-      <p className="ait-nastaliq text-base">{text}</p>
+    <div className="flex gap-3 rounded-2xl border border-red-200 bg-gradient-to-b from-red-50 to-white p-4 text-red-900">
+      <ShieldAlert className="mt-1 h-6 w-6 shrink-0 text-red-600" />
+      <p dir="auto" className="kq-prose text-[0.95rem]">
+        {text}
+      </p>
     </div>
   );
 }
@@ -90,40 +153,53 @@ export type BankInfo = {
 };
 
 export function BankDetails({ bank }: { bank: BankInfo }) {
+  const t = useT();
   const rows: Array<[string, string]> = [
-    ["بینک", bank.bankName],
-    ["اکاؤنٹ ٹائٹل", bank.accountTitle],
-    ["اکاؤنٹ نمبر", bank.accountNumber],
-    ["IBAN", bank.iban],
+    [t.dashboard.bank, bank.bankName],
+    [t.dashboard.accountTitle, bank.accountTitle],
+    [t.dashboard.accountNumber, bank.accountNumber],
+    [t.dashboard.iban, bank.iban],
   ];
   const filled = rows.filter(([, value]) => value);
   if (filled.length === 0 && !bank.bankNote) {
-    return <Alert kind="warning">اکاؤنٹ کی تفصیل ابھی درج نہیں کی گئی — ادارے سے رابطہ کریں۔</Alert>;
+    return <Alert kind="warning">{t.dashboard.bankMissing}</Alert>;
   }
   return (
-    <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4">
-      <dl className="space-y-2">
+    <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-white">
+      <dl className="divide-y divide-emerald-100">
         {filled.map(([label, value]) => (
-          <div key={label} className="flex flex-wrap items-baseline justify-between gap-2">
-            <dt className="text-sm text-emerald-900">{label}</dt>
-            <dd dir="ltr" className="select-all font-mono text-base font-bold text-slate-900">
+          <div key={label} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
+            <dt className="text-sm text-slate-600">{label}</dt>
+            <dd dir="ltr" className="select-all font-mono text-base font-bold tracking-wide text-slate-900">
               {value}
             </dd>
           </div>
         ))}
       </dl>
-      {bank.bankNote && <p className="mt-3 whitespace-pre-line text-sm leading-7 text-emerald-900">{bank.bankNote}</p>}
+      {bank.bankNote && (
+        <p dir="auto" className="whitespace-pre-line border-t border-emerald-100 bg-emerald-50 px-4 py-3 text-sm leading-7 text-emerald-900">
+          {bank.bankNote}
+        </p>
+      )}
     </div>
   );
 }
 
-export async function postJson<T = Record<string, unknown>>(url: string, body?: unknown): Promise<T> {
+export function Spinner() {
+  return (
+    <div className="flex justify-center py-24">
+      <Loader2 className="h-8 w-8 animate-spin text-teal-700" />
+    </div>
+  );
+}
+
+export async function postJson<T = Record<string, unknown>>(url: string, body?: unknown, fallback = "Error"): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error || "کچھ مسئلہ ہو گیا، دوبارہ کوشش کریں۔");
+  if (!response.ok) throw new Error(data.error || fallback);
   return data;
 }

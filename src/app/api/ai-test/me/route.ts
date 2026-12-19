@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadStudentDashboard } from "@/lib/ai-test/dashboard";
-import { guardStudent, serverError } from "@/lib/ai-test/http";
+import { guardStudent, studentServerError } from "@/lib/ai-test/http";
 
 export const preferredRegion = ["sin1"];
 export const dynamic = "force-dynamic";
@@ -11,6 +11,6 @@ export async function GET() {
     if (denied) return denied;
     return NextResponse.json(await loadStudentDashboard(student));
   } catch (error) {
-    return serverError(error);
+    return studentServerError(error);
   }
 }

@@ -15,12 +15,15 @@ function parseCanonical(value: string) {
   }
 }
 
-// ── AI Test portal ka alag domain (docs/ai-test-module/00_PLAN.md §2) ──────
+// ── Kabiliq Test portal ka alag domain (docs/ai-test-module/00_PLAN.md §2) ─
 // Admin panel se set domain /api/ai-test/host se aata hai (CDN cache 15s).
 // Isolate ki memory: 15s tak seedha; 15–60s purana ho to purana + peeche
 // refresh; 60s se purana ho to pehle taaza lo. (Pehle sirf peeche refresh tha:
 // kam traffic par naya domain kai minute / kai reload tak main site dikhata.)
+// Andar ka raasta (src/app/ai-test) — visitor ko nazar nahi aata. Main domain
+// par dikhne wala raasta /kabiliq (purana /ai-test → 308). Test domain par "/".
 const AI_TEST_PREFIX = "/ai-test";
+const PUBLIC_PREFIX = "/kabiliq";
 const AI_TEST_HOST_PATH = "/api/ai-test/host";
 const HOST_CACHE_MS = 15_000;
 const HOST_MAX_STALE_MS = 60_000;
@@ -78,8 +81,28 @@ function hasFileExtension(path: string) {
   return /\/[^/]+\.[a-zA-Z0-9]{1,8}$/.test(path);
 }
 
+function hasPrefix(path: string, prefix: string) {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
 function isAiTestPath(path: string) {
-  return path === AI_TEST_PREFIX || path.startsWith(`${AI_TEST_PREFIX}/`);
+  return hasPrefix(path, AI_TEST_PREFIX);
+}
+
+function isPortalPath(path: string) {
+  return hasPrefix(path, AI_TEST_PREFIX) || hasPrefix(path, PUBLIC_PREFIX);
+}
+
+// "/kabiliq/register" → "/register"
+function stripPortalPrefix(path: string) {
+  const prefix = hasPrefix(path, AI_TEST_PREFIX) ? AI_TEST_PREFIX : PUBLIC_PREFIX;
+  return path.slice(prefix.length) || "/";
+}
+
+// Test domain par sirf home aur verify form index ho sakte hain; dashboard,
+// test, register, login aur verify ke natije (zaati data) noindex.
+function isIndexablePortalPath(path: string) {
+  return path === "/" || path === "/verify";
 }
 
 // "kabiliq.com" aur "www.kabiliq.com" ek hi test domain: Vercel aksar ek ko
@@ -96,7 +119,7 @@ const PORTAL_HEADER = "x-ai-test-portal";
 function withNoIndex(response: NextResponse, path: string) {
   // Data and admin surfaces must never be indexed or cached off-site, so the
   // course / Q&A payloads cannot be picked up by search or Meta crawlers.
-  if (path.startsWith("/api") || path.startsWith("/admin") || isAiTestPath(path)) {
+  if (path.startsWith("/api") || path.startsWith("/admin") || isPortalPath(path)) {
     response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
   }
   return response;
@@ -113,28 +136,48 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const testHost = skipTestLookup ? "" : await getTestHost(request, event);
 
   if (isTestHost(host, testHost)) {
-    // Test portal ka domain: "/x" → "/ai-test/x" (URL wahi rehta hai).
-    if (isAiTestPath(path)) {
-      const response = withNoIndex(NextResponse.next(), path);
-      response.headers.set(PORTAL_HEADER, "1");
-      return response;
+    // Test domain par /kabiliq/x ya /ai-test/x → saaf raasta /x.
+    if (isPortalPath(path)) {
+      const url = request.nextUrl.clone();
+      url.pathname = stripPortalPrefix(path);
+      return NextResponse.redirect(url, 308);
     }
+    // Test portal ka domain: "/x" → "/ai-test/x" (URL wahi rehta hai).
     const url = request.nextUrl.clone();
     url.pathname = path === "/" ? AI_TEST_PREFIX : `${AI_TEST_PREFIX}${path}`;
     const headers = new Headers(request.headers);
     headers.set("x-ai-test-base", "root");
     const response = NextResponse.rewrite(url, { request: { headers } });
-    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
+    if (!isIndexablePortalPath(path)) response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
     response.headers.set(PORTAL_HEADER, "1");
     return response;
   }
 
-  if (testHost && isAiTestPath(path) && !isLocalOrPreviewHost(host)) {
-    // Main domain par /ai-test → alag test domain.
+  if (testHost && isPortalPath(path) && !isLocalOrPreviewHost(host)) {
+    // Main domain par /kabiliq (ya purana /ai-test) → alag test domain.
     const target = new URL(`https://${testHost}`);
-    target.pathname = path.slice(AI_TEST_PREFIX.length) || "/";
+    target.pathname = stripPortalPrefix(path);
     target.search = request.nextUrl.search;
     return NextResponse.redirect(target, 307);
+  }
+
+  if (isAiTestPath(path)) {
+    // Purana raasta → /kabiliq/... (naam har jagah Kabiliq).
+    const url = request.nextUrl.clone();
+    url.pathname = `${PUBLIC_PREFIX}${path.slice(AI_TEST_PREFIX.length)}`;
+    return NextResponse.redirect(url, 308);
+  }
+
+  if (hasPrefix(path, PUBLIC_PREFIX)) {
+    // Main domain: /kabiliq/x → andar /ai-test/x (links /kabiliq ke saath).
+    const url = request.nextUrl.clone();
+    url.pathname = `${AI_TEST_PREFIX}${path.slice(PUBLIC_PREFIX.length)}`;
+    const headers = new Headers(request.headers);
+    headers.set("x-ai-test-base", PUBLIC_PREFIX);
+    const response = NextResponse.rewrite(url, { request: { headers } });
+    response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
+    response.headers.set(PORTAL_HEADER, "1");
+    return response;
   }
 
   if (

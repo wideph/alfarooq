@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { MIN_PASSWORD_LENGTH } from "@/lib/ai-test/session";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
 import { parseLevel } from "@/lib/ai-test/levels";
+import { isLocale } from "@/lib/ai-test/i18n";
+import { cleanName, isLatinName, isNativeName } from "@/lib/ai-test/names";
 import { deleteAiTestObjects } from "@/lib/ai-test/storage";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 
@@ -70,20 +72,38 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       isActive?: boolean;
       name?: string;
       fatherName?: string;
+      nameNative?: string;
+      fatherNameNative?: string;
+      testLanguage?: string;
       level?: number;
     } = {};
     if (body.testAllowed !== undefined) data.testAllowed = Boolean(body.testAllowed);
     if (body.retakeBlocked !== undefined) data.retakeBlocked = Boolean(body.retakeBlocked);
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+    // Certificate ke naam: English huroof zaroori, Urdu / Arabic ikhtiyari.
     if (body.name !== undefined) {
-      const name = str(body.name, 80);
-      if (name.length < 2) return jsonError("Naam sahi likhein");
+      const name = cleanName(body.name);
+      if (name.length < 2 || !isLatinName(name)) return jsonError("Naam English huroof (A–Z) mein sahi likhein");
       data.name = name;
     }
     if (body.fatherName !== undefined) {
-      const fatherName = str(body.fatherName, 80);
-      if (fatherName.length < 2) return jsonError("Walid ka naam sahi likhein");
+      const fatherName = cleanName(body.fatherName);
+      if (fatherName.length < 2 || !isLatinName(fatherName)) return jsonError("Walid ka naam English huroof (A–Z) mein sahi likhein");
       data.fatherName = fatherName;
+    }
+    if (body.nameNative !== undefined) {
+      const nameNative = cleanName(body.nameNative);
+      if (!isNativeName(nameNative)) return jsonError("Urdu / Arabic naam sirf Urdu / Arabic huroof mein");
+      data.nameNative = nameNative;
+    }
+    if (body.fatherNameNative !== undefined) {
+      const fatherNameNative = cleanName(body.fatherNameNative);
+      if (!isNativeName(fatherNameNative)) return jsonError("Urdu / Arabic walid ka naam sirf Urdu / Arabic huroof mein");
+      data.fatherNameNative = fatherNameNative;
+    }
+    if (body.testLanguage !== undefined) {
+      if (!isLocale(body.testLanguage)) return jsonError("Test ki zaban: ur / en / ar");
+      data.testLanguage = body.testLanguage;
     }
     if (body.level !== undefined) {
       const level = parseLevel(body.level);

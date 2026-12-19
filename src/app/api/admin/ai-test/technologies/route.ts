@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { mergeI18n } from "@/lib/ai-test/content";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 
 export const preferredRegion = ["sin1"];
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
         diplomaTypeId,
         name,
         aiTopics: str(body.aiTopics, 2000),
+        i18n: mergeI18n({}, body.i18n, ["name"]),
         sortOrder: (last?.sortOrder ?? 0) + 1,
       },
     });

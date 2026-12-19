@@ -1,5 +1,5 @@
 /**
- * AI Test module — logic tests (DB / network ke baghair).
+ * Kabiliq Test module (andar ka naam ai-test) — logic tests (DB / network ke baghair).
  * Chalayein: npm run test:ai-test
  */
 import { NextRequest } from "next/server";
@@ -13,8 +13,42 @@ import {
   shuffleMcq,
   splitBatches,
 } from "../src/lib/ai-test/questions";
-import { DEFAULT_LEVELS, LEVEL_MCQ_MAX, parseLevel, publicLevels, resolveLevel } from "../src/lib/ai-test/levels";
-import { normalizeTestDomain } from "../src/lib/ai-test/settings";
+import { DEFAULT_LEVELS, LEVEL_MCQ_MAX, levelText, parseLevel, publicLevels, resolveLevel } from "../src/lib/ai-test/levels";
+import { localizedSettingsTexts, normalizeTestDomain, resolveAiTestSettings } from "../src/lib/ai-test/settings";
+import { DICTS, LOCALES, formatDate, parseLocale } from "../src/lib/ai-test/i18n";
+import { mergeI18n, pickName, pickText, readI18n } from "../src/lib/ai-test/content";
+import { cleanName, isLatinName, isNativeName } from "../src/lib/ai-test/names";
+import {
+  CERT_ALPHABET,
+  generateCertificateCode,
+  normalizeCertificateCode,
+} from "../src/lib/ai-test/certificate-code";
+import { certificateView } from "../src/lib/ai-test/certificates";
+import { buildImagePdf, pdfString } from "../src/lib/ai-test/pdf";
+import { DEFAULT_TEXTS, TEST_LANGUAGE_TO_QUESTION } from "../src/lib/ai-test/texts";
+import type { AiTestCertificate, AiTestSettings } from "@prisma/client";
+
+// Dictionary ka dhancha: har key ki qisam (string / function / array lambai).
+function shape(value: unknown, path = ""): string[] {
+  if (typeof value === "function") return [`${path}:fn${value.length}`];
+  if (typeof value === "string") return [`${path}:str`];
+  if (Array.isArray(value)) return [`${path}:arr${value.length}`, ...value.flatMap((item, index) => shape(item, `${path}[${index}]`))];
+  if (value && typeof value === "object") {
+    return Object.keys(value as Record<string, unknown>)
+      .sort()
+      .flatMap((key) => shape((value as Record<string, unknown>)[key], path ? `${path}.${key}` : key));
+  }
+  return [`${path}:${typeof value}`];
+}
+
+function emptyStrings(value: unknown, path = ""): string[] {
+  if (typeof value === "string") return value.trim() ? [] : [path];
+  if (Array.isArray(value)) return value.flatMap((item, index) => emptyStrings(item, `${path}[${index}]`));
+  if (value && typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).flatMap(([key, item]) => emptyStrings(item, path ? `${path}.${key}` : key));
+  }
+  return [];
+}
 
 let passed = 0;
 let failed = 0;
@@ -119,9 +153,10 @@ async function main() {
   check("code normalize", normalizeDiscountCode(" free 20 ") === "FREE20");
   const code = { isActive: true, expiresAt: null, usedCount: 0, maxUses: 2 };
   check("chalu code theek", discountCodeProblem(code, now) === null);
-  check("entries khatam → masla", discountCodeProblem({ ...code, usedCount: 2 }, now) !== null);
-  check("expire → masla", discountCodeProblem({ ...code, expiresAt: new Date("2026-01-01") }, now) !== null);
-  check("band → masla", discountCodeProblem({ ...code, isActive: false }, now) !== null);
+  check("entries khatam → codeUsedUp", discountCodeProblem({ ...code, usedCount: 2 }, now) === "codeUsedUp");
+  check("expire → codeExpired", discountCodeProblem({ ...code, expiresAt: new Date("2026-01-01") }, now) === "codeExpired");
+  check("band → codeInvalid", discountCodeProblem({ ...code, isActive: false }, now) === "codeInvalid");
+  check("nahi mila → codeInvalid", discountCodeProblem(null, now) === "codeInvalid");
 
   console.log("\n▶ AI jawab parse / MCQ");
   const raw = JSON.stringify({
@@ -180,7 +215,7 @@ async function main() {
   check("5 level, 1 se 5", DEFAULT_LEVELS.map((item) => item.level).join() === "1,2,3,4,5");
   check("parseLevel", parseLevel("3") === 3 && parseLevel(0) === null && parseLevel(6) === null && parseLevel("x") === null && parseLevel(2.5) === null);
   const custom = resolveLevel(
-    { level: 4, name: " ", studentNote: "Note", difficulty: "", shortCount: 0, mcqCount: 99, isActive: false },
+    { level: 4, name: " ", studentNote: "Note", difficulty: "", shortCount: 0, mcqCount: 99, isActive: false, i18n: {} },
     4
   );
   check(
@@ -192,7 +227,7 @@ async function main() {
       custom.studentNote === "Note"
   );
   check("row na ho → default", resolveLevel(null, 2).mcqCount === DEFAULT_LEVELS[1].mcqCount);
-  const shown = publicLevels([custom, resolveLevel(null, 1)]);
+  const shown = publicLevels([custom, resolveLevel(null, 1)], "ur");
   check("student ko sirf chalu level, AI hidayat ke baghair", shown.length === 1 && shown[0].level === 1 && !("difficulty" in shown[0]));
   const request = {
     diplomaName: "DAE",
@@ -218,6 +253,13 @@ async function main() {
       mcqPrompt.user.includes("exactly 15 multiple-choice") &&
       !mcqPrompt.user.includes("shortQuestions")
   );
+
+  const arabicShort = buildQuestionPrompt({ ...request, language: "arabic" }, "short").user;
+  check(
+    "Arabic test: sawal Arabic mein, examiner ka jawab English mein",
+    arabicShort.includes("Modern Standard Arabic") && arabicShort.includes('ALWAYS write "expectedAnswer" in simple English')
+  );
+  check("English test: exception line nahi", !shortPrompt.user.includes("Exception:") && !buildQuestionPrompt({ ...request, language: "arabic" }, "mcq").user.includes("Exception:"));
 
   console.log("\n▶ Sawal groups mein (dheema AI bhi 60s ke andar)");
   check(
@@ -245,6 +287,103 @@ async function main() {
   );
   check("groups milao: dohraya (huroof / nishan farq) hata", merged.length === 4 && merged.map((m) => m.question).includes("Define voltage."), merged);
   check("groups milao: limit", mergeUniqueQuestions([[{ question: "a" }, { question: "b" }, { question: "c" }]], 2).length === 2);
+
+  console.log("\n▶ Zabanen (ur / en / ar)");
+  const enShape = shape(DICTS.en);
+  for (const locale of LOCALES) {
+    const other = shape(DICTS[locale]);
+    const missing = enShape.filter((key) => !other.includes(key));
+    const extra = other.filter((key) => !enShape.includes(key));
+    check(`${locale}: dictionary ka dhancha English jaisa`, missing.length === 0 && extra.length === 0, { missing, extra });
+    check(`${locale}: koi khali text nahi`, emptyStrings(DICTS[locale]).length === 0, emptyStrings(DICTS[locale]));
+  }
+  const brand = (locale: (typeof LOCALES)[number]) => JSON.stringify(DICTS[locale]);
+  check(
+    "student ke texts mein 'AI Test' / 'AI ٹیسٹ' nahi",
+    LOCALES.every((locale) => !/\bAI\s*(test|ٹیسٹ|اختبار)/i.test(brand(locale))),
+  );
+  check("parseLocale: ghalat → ur", parseLocale("fr") === "ur" && parseLocale("ar") === "ar" && parseLocale(undefined) === "ur");
+  check("test zaban → AI ki zaban", TEST_LANGUAGE_TO_QUESTION.ur === "urdu" && TEST_LANGUAGE_TO_QUESTION.en === "english" && TEST_LANGUAGE_TO_QUESTION.ar === "arabic");
+  const dateEn = formatDate("2026-12-20T20:00:00Z", "en");
+  check("tareekh Pakistan ke waqt mein (en)", dateEn === "21 December 2026", dateEn);
+  check("tareekh ar / ur mein latin hindse", /2026/.test(formatDate("2026-12-20T05:00:00Z", "ar")) && /2026/.test(formatDate("2026-12-20T05:00:00Z", "ur")));
+
+  console.log("\n▶ Admin ka mawaad teen zabanon mein");
+  const stored = { en: { text: " Hello ", junk: 5 }, ar: { text: "" }, fr: { text: "x" }, ur: "bad" };
+  check("readI18n: sirf ur/en/ar, sirf string, khali hata", JSON.stringify(readI18n(stored)) === JSON.stringify({ en: { text: "Hello" } }));
+  const mergedI18n = mergeI18n({ en: { text: "Old" }, ar: { text: "قديم" } }, { en: { text: "" }, ar: { text: "جديد" } }, ["text"]);
+  check("mergeI18n: khali = hatao, naya = badlo", JSON.stringify(mergedI18n) === JSON.stringify({ ar: { text: "جديد" } }), mergedI18n);
+  check("mergeI18n: undefined field wesa hi", mergeI18n({ en: { text: "Keep" } }, { en: {} }, ["text"]).en?.text === "Keep");
+  const defaults = { ur: "اردو ڈیفالٹ", en: "English default", ar: "افتراضي" };
+  check("pickText: tarjuma pehle", pickText("اصل", { en: { text: "Translated" } }, "en", "text", defaults) === "Translated");
+  check("pickText: Urdu par asal", pickText("اصل", { en: { text: "T" } }, "ur", "text", defaults) === "اصل");
+  check("pickText: asal = default → us zaban ka default", pickText("اردو ڈیفالٹ", {}, "ar", "text", defaults) === "افتراضي");
+  check("pickText: asal khali → default", pickText("", {}, "en", "text", defaults) === "English default" && pickText("", {}, "ur", "text", defaults) === "اردو ڈیفالٹ");
+  check("pickText: admin ka apna text (tarjuma nahi) → wahi", pickText("Admin ka text", {}, "en", "text", defaults) === "Admin ka text");
+  check("pickName", pickName("Civil Technology", { ur: { name: "سول ٹیکنالوجی" } }, "ur") === "سول ٹیکنالوجی" && pickName("Civil", {}, "ar") === "Civil");
+  const settingsRow = {
+    id: "default", testDomain: "", portalTitle: "", feeAmount: 1000, bankName: "", accountTitle: "", accountNumber: "", iban: "",
+    bankNote: "", paymentWarning: "", testWarning: "", dataDisclaimer: "", resetEmail: "", waitHours: 48, attemptsPerFee: 2,
+    questionLanguage: "urdu", aiExtraNote: "", i18n: { en: { portalTitle: "Prove Your Skills." } }, updatedAt: new Date(),
+  } as unknown as AiTestSettings;
+  const resolvedSettings = resolveAiTestSettings(settingsRow);
+  check("settings: en headline = tarjuma", localizedSettingsTexts(resolvedSettings, "en").portalTitle === "Prove Your Skills.");
+  check("settings: ar headline khali → Arabic default", localizedSettingsTexts(resolvedSettings, "ar").portalTitle === DEFAULT_TEXTS.portalTitle.ar);
+  check("settings: ur warning khali → Urdu default", localizedSettingsTexts(resolvedSettings, "ur").paymentWarning === DEFAULT_TEXTS.paymentWarning.ur);
+  const level3 = resolveLevel(null, 3);
+  check("level ka naam en / ar (default)", levelText(level3, "en").name.includes("Level 3") && /المستوى 3/.test(levelText(level3, "ar").name));
+  const renamed = resolveLevel({ ...DEFAULT_LEVELS[2], name: "میرا لیول", i18n: {} }, 3);
+  check("admin ne Urdu naam badla → en mein wahi (purana tarjuma nahi)", levelText(renamed, "en").name === "میرا لیول");
+  check("publicLevels en mein", publicLevels([level3], "en")[0].name.includes("Level 3"));
+
+  console.log("\n▶ Naam (certificate)");
+  check("cleanName: spaces / control", cleanName("  Muhammad \n  Ali  ") === "Muhammad Ali");
+  check("Latin naam theek", ["Muhammad Ali", "M. Ali Khan", "O'Neil", "Abdul-Rehman"].every(isLatinName));
+  check("Latin naam ghalat", !isLatinName("محمد علی") && !isLatinName("A") && !isLatinName("Ali123") && !isLatinName("") && !isLatinName("-Ali"));
+  check("Urdu / Arabic naam theek (khali bhi)", isNativeName("محمد علی") && isNativeName("عبد الله") && isNativeName(""));
+  check("Urdu naam mein English ghalat", !isNativeName("Ali علی") && !isNativeName("..."));
+
+  console.log("\n▶ Certificate number");
+  const codes = new Set(Array.from({ length: 2000 }, () => generateCertificateCode()));
+  const sample = [...codes][0];
+  check("shakl KQ-XXXX-XXXX-XXXX", /^KQ-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(sample), sample);
+  check("sirf Crockford huroof (I L O U nahi)", [...codes].every((code) => code.slice(3).replace(/-/g, "").split("").every((c) => CERT_ALPHABET.includes(c))));
+  check("2000 number, sab alag", codes.size === 2000);
+  check("normalize: chhote huroof / spaces / KQ ke baghair", normalizeCertificateCode(" kq 7f3k-9m2p 4xqa ") === "KQ-7F3K-9M2P-4XQA" && normalizeCertificateCode("7F3K9M2P4XQA") === "KQ-7F3K-9M2P-4XQA");
+  check("normalize: O→0, I/L→1", normalizeCertificateCode("KQ-OOOO-IIII-LLLL") === "KQ-0000-1111-1111");
+  check("normalize: ghalat → null", normalizeCertificateCode("KQ-123") === null && normalizeCertificateCode("KQ-UUUU-UUUU-UUUU") === null && normalizeCertificateCode("") === null);
+  const certRow = {
+    id: "c1", code: "KQ-7F3K-9M2P-4XQA", studentId: "s1", attemptId: "a1", holderName: "Ali Khan", fatherName: "Ahmed Khan",
+    holderNameNative: "علی خان", fatherNameNative: "", diplomaTypeName: "DAE", technologyName: "Civil", level: 3,
+    i18n: { ar: { diploma: "دبلوم", technology: "مدني", level: "المستوى 3" } },
+    issuedAt: new Date("2026-12-20T10:00:00Z"), status: "valid", revokedAt: null, revokeReason: "private reason",
+    createdAt: new Date(), updatedAt: new Date(),
+  } as unknown as AiTestCertificate;
+  const certView = certificateView(certRow, "https://kabiliq.com");
+  check("verify link", certView.verifyUrl === "https://kabiliq.com/verify/KQ-7F3K-9M2P-4XQA");
+  check("texts: ar tarjuma, en asal (snapshot)", certView.texts.ar.technology === "مدني" && certView.texts.en.technology === "Civil" && certView.texts.en.level === "Level 3");
+  check("public view mein revoke wajah / ids nahi", !JSON.stringify(certView).includes("private reason") && !("studentId" in certView));
+  check("revoked status", certificateView({ ...certRow, status: "revoked" }, "x").status === "revoked");
+
+  console.log("\n▶ PDF");
+  check("pdfString: ASCII → (..) escape", pdfString("A (b) \\") === "(A \\(b\\) \\\\)");
+  check("pdfString: Urdu → UTF-16BE hex", pdfString("علی").startsWith("<FEFF"));
+  const fakeJpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
+  const pdf = buildImagePdf(
+    [
+      { jpeg: fakeJpeg, pixelWidth: 10, pixelHeight: 7, links: [{ rect: [1, 2, 3, 4], url: "https://kabiliq.com/verify/KQ-1" }] },
+      { jpeg: fakeJpeg, pixelWidth: 10, pixelHeight: 7 },
+    ],
+    { info: { Title: "Kabiliq Certificate", Author: "علی" }, date: new Date("2026-12-20T00:00:00Z") }
+  );
+  const pdfText = Buffer.from(pdf).toString("latin1");
+  const xrefAt = Number(/startxref\n(\d+)/.exec(pdfText)?.[1]);
+  check("PDF shuru / aakhir", pdfText.startsWith("%PDF-1.4") && pdfText.trimEnd().endsWith("%%EOF"));
+  check("startxref sahi jagah", pdfText.slice(xrefAt, xrefAt + 4) === "xref");
+  const xrefRows = pdfText.slice(xrefAt).split("\n").slice(3).filter((line) => / 00000 n $/.test(line));
+  const offsetsOk = xrefRows.every((line, index) => pdfText.slice(Number(line.slice(0, 10)), Number(line.slice(0, 10)) + String(index + 1).length + 6) === `${index + 1} 0 obj`);
+  check("xref: har object (10) ka offset sahi", xrefRows.length === 10 && offsetsOk, { rows: xrefRows.length, offsetsOk });
+  check("2 page + QR link", /\/Count 2/.test(pdfText) && pdfText.includes("/URI (https://kabiliq.com/verify/KQ-1)"));
 
   console.log("\n▶ Domain");
   check("https://Test.Example.com/x → test.example.com", normalizeTestDomain("https://Test.Example.com/x") === "test.example.com");
@@ -287,8 +426,32 @@ async function main() {
     "main domain /ai-test/login → test domain redirect",
     mainPortal.status === 307 && mainPortal.headers.get("location") === "https://test.example.com/login"
   );
-  const local = await call("http://localhost:3000/ai-test");
-  check("localhost /ai-test → redirect nahi", local.status !== 307 && !local.headers.get("location"));
+  const mainKabiliq = await call("https://www.alfarooq.example/kabiliq/verify/KQ-7F3K-9M2P-4XQA");
+  check(
+    "main domain /kabiliq/verify/.. → test domain /verify/..",
+    mainKabiliq.status === 307 && mainKabiliq.headers.get("location") === "https://test.example.com/verify/KQ-7F3K-9M2P-4XQA"
+  );
+  const prefixed = await call("https://test.example.com/kabiliq/register");
+  check("test domain /kabiliq/register → /register (308)", prefixed.status === 308 && new URL(prefixed.headers.get("location") || "x:/").pathname === "/register");
+  const oldPrefixed = await call("https://test.example.com/ai-test/login");
+  check("test domain /ai-test/login → /login (308)", oldPrefixed.status === 308 && new URL(oldPrefixed.headers.get("location") || "x:/").pathname === "/login");
+  check("test domain home index ho sakta hai", !root.headers.get("x-robots-tag"));
+  check("test domain /register noindex", (register.headers.get("x-robots-tag") || "").includes("noindex"));
+  const verifyForm = await call("https://test.example.com/verify");
+  const verifyResult = await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA");
+  check("verify form index, verify natija noindex", !verifyForm.headers.get("x-robots-tag") && (verifyResult.headers.get("x-robots-tag") || "").includes("noindex"));
+  check("test domain par andar ka base 'root'", root.headers.get("x-middleware-request-x-ai-test-base") === "root");
+  const local = await call("http://localhost:3000/ai-test/login");
+  check(
+    "localhost /ai-test/login → /kabiliq/login (308, test domain nahi)",
+    local.status === 308 && new URL(local.headers.get("location") || "x:/").pathname === "/kabiliq/login" && new URL(local.headers.get("location") || "x:/").host === "localhost:3000"
+  );
+  const localKabiliq = await call("http://localhost:3000/kabiliq/register");
+  check(
+    "localhost /kabiliq/register → andar /ai-test/register, base /kabiliq",
+    (localKabiliq.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register") &&
+      localKabiliq.headers.get("x-middleware-request-x-ai-test-base") === "/kabiliq"
+  );
   const home = await call("https://www.alfarooq.example/");
   check("main domain home → koi tabdeeli nahi", !home.headers.get("x-middleware-rewrite") && !home.headers.get("location"));
 

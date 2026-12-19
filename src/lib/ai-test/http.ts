@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { AiTestStudent } from "@prisma/client";
 import { requirePermission, type AdminPermission, type AdminSession } from "@/lib/auth";
 import { getCurrentStudent } from "@/lib/ai-test/session";
+import { getServerDict } from "@/lib/ai-test/i18n-server";
 
 export function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
@@ -19,10 +20,18 @@ export function isMissingTableError(error: unknown) {
 
 export function serverError(error: unknown, fallback = "Request fail ho gayi") {
   if (isMissingTableError(error)) {
-    return jsonError("AI Test ki database tables abhi nahi bani (migration apply karein)", 503);
+    return jsonError("Kabiliq Test ki database tables abhi nahi bani (migration apply karein)", 503);
   }
-  console.error("[ai-test]", error);
+  console.error("[kabiliq-test]", error);
   return jsonError(errorMessage(error, fallback), 500);
+}
+
+// Student ke APIs: andar ka error (Prisma / server) kabhi student ko nahi — us ki zaban mein saaf paigham.
+export async function studentServerError(error: unknown) {
+  const { t } = await getServerDict();
+  if (isMissingTableError(error)) return jsonError(t.err.setup, 503);
+  console.error("[kabiliq-test]", error);
+  return jsonError(t.err.generic, 500);
 }
 
 export async function guardAiTestAdmin(
@@ -40,7 +49,7 @@ export async function guardStudent(): Promise<
   { student: AiTestStudent; denied: null } | { student: null; denied: NextResponse }
 > {
   const student = await getCurrentStudent();
-  if (!student) return { student: null, denied: jsonError("براہ کرم دوبارہ لاگ اِن کریں۔", 401) };
+  if (!student) return { student: null, denied: jsonError((await getServerDict()).t.err.relogin, 401) };
   return { student, denied: null };
 }
 

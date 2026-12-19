@@ -7,31 +7,40 @@ import {
   normalizeEmail,
   setStudentCookie,
 } from "@/lib/ai-test/session";
-import { jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
+import { jsonError, readJson, studentServerError, str } from "@/lib/ai-test/http";
+import { getServerDict } from "@/lib/ai-test/i18n-server";
+import { isLocale } from "@/lib/ai-test/i18n";
 import { getLevel, parseLevel } from "@/lib/ai-test/levels";
+import { cleanName, isLatinName, isNativeName } from "@/lib/ai-test/names";
 
 export const preferredRegion = ["sin1"];
 
 export async function POST(request: Request) {
+  const { t } = await getServerDict();
   try {
     const body = await readJson(request);
-    const name = str(body.name, 80);
-    const fatherName = str(body.fatherName, 80);
+    const name = cleanName(body.name);
+    const fatherName = cleanName(body.fatherName);
+    const nameNative = cleanName(body.nameNative);
+    const fatherNameNative = cleanName(body.fatherNameNative);
     const diplomaTypeId = str(body.diplomaTypeId, 60);
     const technologyId = str(body.technologyId, 60);
     const level = parseLevel(body.level);
+    const testLanguage = body.testLanguage;
     const email = normalizeEmail(body.email);
     const password = String(body.password ?? "");
 
-    if (name.length < 2) return jsonError("اپنا پورا نام لکھیں۔");
-    if (fatherName.length < 2) return jsonError("والد کا پورا نام لکھیں۔");
-    if (!level) return jsonError("اپنی قابلیت کا لیول منتخب کریں۔");
-    if (!body.disclaimerAccepted) return jsonError("نام اور والد کا نام چیک کر کے تصدیق والا خانہ منتخب کریں۔");
-    if (!isValidEmail(email)) return jsonError("درست ای میل ایڈریس لکھیں۔");
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      return jsonError(`پاس ورڈ کم از کم ${MIN_PASSWORD_LENGTH} حروف کا ہونا چاہیے۔`);
-    }
-    if (password.length > 100) return jsonError("پاس ورڈ بہت لمبا ہے۔");
+    if (name.length < 2) return jsonError(t.err.name);
+    if (!isLatinName(name)) return jsonError(t.err.nameLatin);
+    if (fatherName.length < 2) return jsonError(t.err.father);
+    if (!isLatinName(fatherName)) return jsonError(t.err.fatherLatin);
+    if (!isNativeName(nameNative) || !isNativeName(fatherNameNative)) return jsonError(t.err.nativeScript);
+    if (!level) return jsonError(t.err.level);
+    if (!isLocale(testLanguage)) return jsonError(t.err.language);
+    if (!body.disclaimerAccepted) return jsonError(t.err.confirmDetails);
+    if (!isValidEmail(email)) return jsonError(t.err.email);
+    if (password.length < MIN_PASSWORD_LENGTH) return jsonError(t.err.passwordShort(MIN_PASSWORD_LENGTH));
+    if (password.length > 100) return jsonError(t.err.passwordLong);
 
     const technology = await prisma.aiTestTechnology.findUnique({
       where: { id: technologyId },
@@ -43,13 +52,13 @@ export async function POST(request: Request) {
       technology.diplomaTypeId !== diplomaTypeId ||
       !technology.diplomaType.isActive
     ) {
-      return jsonError("ڈپلومہ کی قسم اور ٹیکنالوجی دوبارہ منتخب کریں۔");
+      return jsonError(t.err.diplomaTech);
     }
 
-    if (!(await getLevel(level)).isActive) return jsonError("یہ لیول دستیاب نہیں، دوسرا لیول منتخب کریں۔");
+    if (!(await getLevel(level)).isActive) return jsonError(t.err.levelUnavailable);
 
     const existing = await prisma.aiTestStudent.findUnique({ where: { email }, select: { id: true } });
-    if (existing) return jsonError("یہ ای میل پہلے سے رجسٹرڈ ہے۔ اسی ای میل سے لاگ اِن کریں۔", 409);
+    if (existing) return jsonError(t.err.emailTaken, 409);
 
     const student = await prisma.aiTestStudent.create({
       data: {
@@ -57,6 +66,9 @@ export async function POST(request: Request) {
         passwordHash: await bcrypt.hash(password, 10),
         name,
         fatherName,
+        nameNative,
+        fatherNameNative,
+        testLanguage,
         diplomaTypeId: technology.diplomaTypeId,
         technologyId: technology.id,
         diplomaTypeName: technology.diplomaType.name,
@@ -71,7 +83,7 @@ export async function POST(request: Request) {
     return response;
   } catch (error) {
     const err = error as { code?: string };
-    if (err?.code === "P2002") return jsonError("یہ ای میل پہلے سے رجسٹرڈ ہے۔ اسی ای میل سے لاگ اِن کریں۔", 409);
-    return serverError(error);
+    if (err?.code === "P2002") return jsonError(t.err.emailTaken, 409);
+    return studentServerError(error);
   }
 }

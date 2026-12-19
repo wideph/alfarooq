@@ -1,14 +1,12 @@
 import { unstable_cache } from "next/cache";
 import type { AiTestSettings } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import {
-  DEFAULT_DATA_DISCLAIMER,
-  DEFAULT_PAYMENT_WARNING,
-  DEFAULT_PORTAL_TITLE,
-  DEFAULT_TEST_WARNING,
-  isQuestionLanguage,
-  type QuestionLanguage,
-} from "@/lib/ai-test/texts";
+import { pickText, readI18n, type I18nMap } from "@/lib/ai-test/content";
+import type { Locale } from "@/lib/ai-test/i18n";
+import { DEFAULT_TEXTS, isQuestionLanguage, type QuestionLanguage } from "@/lib/ai-test/texts";
+
+// Settings ke wo texts jin ka tarjuma (en / ar) admin de sakta hai.
+export const SETTINGS_I18N_FIELDS = ["portalTitle", "paymentWarning", "testWarning", "dataDisclaimer", "bankNote"] as const;
 
 export const AI_TEST_SETTINGS_ID = "default";
 export const AI_TEST_HOST_TAG = "ai-test-host";
@@ -70,42 +68,56 @@ export type ResolvedAiTestSettings = {
   attemptsPerFee: number;
   questionLanguage: QuestionLanguage;
   aiExtraNote: string;
+  i18n: I18nMap;
 };
 
 export function resolveAiTestSettings(row: AiTestSettings): ResolvedAiTestSettings {
   return {
     testDomain: normalizeTestDomain(row.testDomain),
-    portalTitle: row.portalTitle.trim() || DEFAULT_PORTAL_TITLE,
+    portalTitle: row.portalTitle.trim(),
     feeAmount: Math.max(0, row.feeAmount),
     bankName: row.bankName.trim(),
     accountTitle: row.accountTitle.trim(),
     accountNumber: row.accountNumber.trim(),
     iban: row.iban.trim(),
     bankNote: row.bankNote.trim(),
-    paymentWarning: row.paymentWarning.trim() || DEFAULT_PAYMENT_WARNING,
-    testWarning: row.testWarning.trim() || DEFAULT_TEST_WARNING,
-    dataDisclaimer: row.dataDisclaimer.trim() || DEFAULT_DATA_DISCLAIMER,
+    paymentWarning: row.paymentWarning.trim(),
+    testWarning: row.testWarning.trim(),
+    dataDisclaimer: row.dataDisclaimer.trim(),
     resetEmail: row.resetEmail.trim() || "wideph6@mail.com",
     waitHours: Math.max(0, row.waitHours),
     attemptsPerFee: Math.min(10, Math.max(1, row.attemptsPerFee)),
     questionLanguage: isQuestionLanguage(row.questionLanguage) ? row.questionLanguage : "english",
     aiExtraNote: row.aiExtraNote.trim(),
+    i18n: readI18n(row.i18n, SETTINGS_I18N_FIELDS),
   };
 }
 
-// Student ko dikhne wali maloomat (AI note / domain ke baghair).
-export function publicAiTestSettings(settings: ResolvedAiTestSettings) {
+// Student ki zaban mein settings ke texts (tarjuma → asal Urdu → default).
+export function localizedSettingsTexts(settings: ResolvedAiTestSettings, locale: Locale) {
   return {
-    portalTitle: settings.portalTitle,
+    portalTitle: pickText(settings.portalTitle, settings.i18n, locale, "portalTitle", DEFAULT_TEXTS.portalTitle),
+    paymentWarning: pickText(settings.paymentWarning, settings.i18n, locale, "paymentWarning", DEFAULT_TEXTS.paymentWarning),
+    testWarning: pickText(settings.testWarning, settings.i18n, locale, "testWarning", DEFAULT_TEXTS.testWarning),
+    dataDisclaimer: pickText(settings.dataDisclaimer, settings.i18n, locale, "dataDisclaimer", DEFAULT_TEXTS.dataDisclaimer),
+    bankNote: pickText(settings.bankNote, settings.i18n, locale, "bankNote"),
+  };
+}
+
+// Student ko dikhne wali maloomat (AI note / domain ke baghair), us ki zaban mein.
+export function publicAiTestSettings(settings: ResolvedAiTestSettings, locale: Locale) {
+  const texts = localizedSettingsTexts(settings, locale);
+  return {
+    portalTitle: texts.portalTitle,
     feeAmount: settings.feeAmount,
     bankName: settings.bankName,
     accountTitle: settings.accountTitle,
     accountNumber: settings.accountNumber,
     iban: settings.iban,
-    bankNote: settings.bankNote,
-    paymentWarning: settings.paymentWarning,
-    testWarning: settings.testWarning,
-    dataDisclaimer: settings.dataDisclaimer,
+    bankNote: texts.bankNote,
+    paymentWarning: texts.paymentWarning,
+    testWarning: texts.testWarning,
+    dataDisclaimer: texts.dataDisclaimer,
     resetEmail: settings.resetEmail,
     waitHours: settings.waitHours,
   };

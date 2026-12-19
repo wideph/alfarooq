@@ -153,3 +153,43 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   subdomain par nahi, header). tsc / lint saaf, `next build` 0.
 - **Live**: owner ne kaha "migration chalao aur push karo" → levels migration
   `20261217120000_ai_test_levels` live par, phir commits push (tafseel neeche commit / verify).
+
+## Entry 10 — 2026-12-20 — Kabiliq Test: naam, teen zabanen, certificates, naya design
+
+- **Owner**: design "local / beginner" lagta hai → international standard; naam AI Test → **Kabiliq
+  Test** (admin bhi); certificate (design + PDF + website par verify); student ko "sirf AI test"
+  mehsoos na ho. Zabanen: portal Urdu mein khule, English / Arabic option; registration par test ki
+  zaban; certificate teeno zabanon mein (alag ya ikattha), number ek; verify page par zaban.
+  "Test ke baad migration + push kar dena." Plan / faisle / checklist / mukammal "badla kya" list:
+  `02_KABILIQ_UPGRADE.md`.
+- **Bana** (khulasa; tafseel 02 file §1, §3 aur 00_PLAN file map):
+  - Schema + migration `20261220120000_kabiliq_upgrade` (i18n JSONB columns, student nameNative /
+    fatherNameNative / testLanguage, attempt language, `AiTestCertificate`; data sirf jab default
+    text ho). Local: deploy + dobara chalana mehfooz + `migrate diff` AiTest farq 0.
+  - i18n: `src/lib/ai-test/i18n/{en,ur,ar,index}.ts`, `i18n-server.ts`, `content.ts`; sab portal
+    pages / components / student API errors teeno zabanon mein; `studentServerError` (andar ka error
+    student ko kabhi nahi).
+  - Raaste: middleware `/kabiliq` ↔ andar `/ai-test`, purana → 308; admin `/admin/kabiliq`.
+  - Certificates: issue on Pass / revoke on Fail (decide), dashboard card + PDF (canvas 300 dpi +
+    apna PDF writer + `qrcode`), verify pages, admin Certificates tab + APIs (list / issue missing /
+    revoke / restore / refresh).
+  - Admin: tarjuma khaane (hidayat, settings texts, levels, catalog) + `translate` API ("AI se
+    tarjuma"); AI check mein zaban; Students mein native naam + test zaban + certificate; Tests
+    review mein zaban + certificate number.
+  - Prompt: Arabic rules; non-English test mein `expectedAnswer` hamesha English (e2e mein Arabic aa
+    raha tha → fix).
+- **Masle + hal**: (1) `ui.tsx` ("use client") se class string server page (home) mein import →
+  function ban gayi, hero button be-style → `portal/styles.ts` (server-safe). (2) Certificate footer
+  note ribbons / frame par → ribbons chhote, note upar, URL LRE/PDF se seedha; microtext frame ke
+  andar. (3) Student start API AI ka andar ka error dikha sakta tha → ek saaf paigham.
+- **Test**: tsc saaf, lint saaf, `npm run test:ai-test` 118/118, `next build` 0, e2e 120/120 (24s;
+  Arabic level 2 sawal Arabic mein, level 5 English 8 + 15, verify / revoke / restore / refresh,
+  auto-translate). Browser (localhost:3917): home ur, dashboard + certificate ur / en, verify ar,
+  register en, admin Certificates (preview + 3-page PDF 300 dpi, QR link), Hidayat tarjume.
+- **Live**: owner ki ijazat se `prisma migrate deploy` (sirf `20261220120000_kabiliq_upgrade`) —
+  read-only jaanch: hidayat 2–9 + nayi 10 tarjumon ke saath, headline Urdu + en / ar, catalog
+  naam ur / ar, certificate table (0). Phir commit + push (neeche).
+- **Next step (owner)**: kabiliq.com kholein → zaban badal kar dekhein; Admin → Kabiliq Test →
+  Settings mein "AI ke liye mazeed hidayat" check karein (abhi likha hai "beginner level student" —
+  ye sab levels ko aasaan kar deta hai; khali ya aam hidayat behtar); Hidayat / Levels mein tarjume
+  dekh lein; pehle Pass par certificate + `/verify` check.

@@ -45,6 +45,8 @@ export function aiKeyProblem(settings: Pick<SiteSettings, "botApiKey" | "botMode
 const LANGUAGE_RULES: Record<QuestionLanguage, string> = {
   english: "Write every question and option in clear, simple English.",
   urdu: "Write every question and option in Urdu script (اردو). Keep technical terms (for example HTML, CPU, AutoCAD) in English letters.",
+  arabic:
+    "Write every question and option in clear Modern Standard Arabic (العربية الفصحى) in Arabic script. Keep standard technical terms, abbreviations, units and symbols (for example PLC, AutoCAD, kW, mm) in English letters where that is customary.",
   roman_urdu:
     "Write every question and option in Roman Urdu (Urdu written in English letters). Keep technical terms in English.",
 };
@@ -110,6 +112,10 @@ export function buildQuestionPrompt(request: QuestionRequest, part: QuestionPart
     ...task,
     "Every question must be clearly about this technology and fit the Pakistani syllabus and workplace.",
     LANGUAGE_RULES[request.language],
+    // Examiner (admin) English / Urdu parhta hai — Arabic / Urdu test mein bhi key points English mein.
+    part === "short" && request.language !== "english"
+      ? 'Exception: "expectedAnswer" is only for the examiner, so ALWAYS write "expectedAnswer" in simple English (Latin letters), even though the question itself is in another language.'
+      : "",
     request.extraNote?.trim() ? `Extra instruction from the institute: ${request.extraNote.trim()}` : "",
     `Variation code: ${randomInt(100000, 999999)} - use it to choose a different mix of sub-topics each time.`,
     avoid.length > 0

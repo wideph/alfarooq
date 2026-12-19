@@ -1,4 +1,4 @@
-# AI Test — end-to-end test (local)
+# Kabiliq Test (andar ka naam AI Test) — end-to-end test (local)
 
 Production DB / storage ko haath nahi lagta (sirf `setup.cjs` live `SiteSettings` se bot AI
 provider / model / key **read-only** parh kar local DB mein likhta hai — key print nahi hoti).
@@ -13,7 +13,9 @@ npx prisma migrate deploy
 node scripts/ai-test-e2e/setup.cjs "$(pwd)"          # bot AI settings + local admin
 npx next build
 AI_TEST_LOCAL_STORAGE_DIR=<scratch>/storage npx next start -p 3917   # port 3000 par doosra project chalta hai
-node scripts/ai-test-e2e/e2e.mjs                    # 78 checks, ~20s (asal AI: level 2, level 5 = 8 + 15, AI check level 4)
+node scripts/ai-test-e2e/e2e.mjs                    # 120 checks, ~25s (asal AI: level 2 Arabic, level 5 = 8 + 15 English,
+                                                    # AI check level 4 + Arabic, auto-translate; certificate → verify → revoke)
 ```
 
-Dobara chalane se pehle AiTest tables `TRUNCATE ... CASCADE` + migration.sql dobara (seed).
+Dobara chalane se pehle AiTest tables `TRUNCATE ... CASCADE` + teeno AiTest migrations ki migration.sql
+dobara (module → levels → kabiliq_upgrade; seed + tarjume).

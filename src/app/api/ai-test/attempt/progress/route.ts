@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readEvents, readMcqs, sanitizeEvents, sanitizeMcqAnswers } from "@/lib/ai-test/attempts";
-import { guardStudent, int, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
+import { guardStudent, int, jsonError, readJson, studentServerError, str } from "@/lib/ai-test/http";
+import { getServerDict } from "@/lib/ai-test/i18n-server";
 
 export const preferredRegion = ["sin1"];
 
@@ -12,8 +13,8 @@ export async function POST(request: Request) {
     if (denied) return denied;
     const body = await readJson(request);
     const attempt = await prisma.aiTestAttempt.findUnique({ where: { id: str(body.attemptId, 60) } });
-    if (!attempt || attempt.studentId !== student.id) return jsonError("ٹیسٹ نہیں ملا۔", 404);
-    if (attempt.status !== "in_progress") return jsonError("یہ ٹیسٹ جمع ہو چکا ہے۔", 409);
+    if (!attempt || attempt.studentId !== student.id) return jsonError((await getServerDict()).t.err.attemptNotFound, 404);
+    if (attempt.status !== "in_progress") return jsonError((await getServerDict()).t.err.alreadySubmitted, 409);
 
     const mcqs = readMcqs(attempt.mcqs);
     const step = int(body.step, attempt.step, 0, 100);
@@ -28,6 +29,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ success: true });
   } catch (error) {
-    return serverError(error);
+    return studentServerError(error);
   }
 }

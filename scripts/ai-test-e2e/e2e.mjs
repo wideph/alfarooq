@@ -1,4 +1,4 @@
-// AI Test module — end-to-end API test (local DB + asal AI key).
+// Kabiliq Test module (andar ka naam ai-test) — end-to-end API test (local DB + asal AI key).
 const PORT = process.env.E2E_PORT || "3917";
 const BASE = `http://localhost:${PORT}`;
 const DOMAIN_BASE = `http://127.0.0.1:${PORT}`;
@@ -9,6 +9,7 @@ function jar() {
   const cookies = {};
   return {
     header: () => Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; "),
+    set(key, value) { cookies[key] = value; },
     take(res) { for (const c of res.headers.getSetCookie?.() || []) { const [pair] = c.split(";"); const i = pair.indexOf("="); cookies[pair.slice(0, i)] = pair.slice(i + 1); } },
   };
 }
@@ -24,6 +25,8 @@ async function call(j, method, url, body, opts = {}) {
 }
 
 const admin = jar(), student = jar();
+const ARABIC_SCRIPT = /[\u0600-\u06FF]/;
+const withLang = (lang) => { const j = jar(); j.set("kq_lang", lang); return j; };
 const t0 = Date.now();
 
 console.log("\n▶ Admin setup");
@@ -31,19 +34,24 @@ let r = await call(admin, "POST", "/api/auth/login", { email: "e2e-admin@local.t
 ok("admin login", r.status === 200, r.data);
 r = await call(admin, "PUT", "/api/admin/ai-test/settings", {
   testDomain: "127.0.0.1", feeAmount: 1000, bankName: "Meezan Bank", accountTitle: "Alfarooq Services", accountNumber: "0123-4567890",
-  iban: "PK00MEZN0001234567890", resetEmail: "wideph6@mail.com", waitHours: 48, attemptsPerFee: 2, questionLanguage: "english",
+  iban: "PK00MEZN0001234567890", resetEmail: "wideph6@mail.com", waitHours: 48, attemptsPerFee: 2,
+  portalTitle: "اپنی مہارت ثابت کریں (e2e)", i18n: { en: { portalTitle: "Prove Your Skills (e2e)" }, ar: { portalTitle: "" } },
 });
-ok("settings save (domain 127.0.0.1)", r.status === 200 && r.data.settings.testDomain === "127.0.0.1", r.data);
-r = await call(admin, "POST", "/api/admin/ai-test/diplomas", { name: "DAE" });
+ok("settings save (domain 127.0.0.1 + headline teen zabanen)", r.status === 200 && r.data.settings.testDomain === "127.0.0.1" && r.data.settings.i18n?.en?.portalTitle === "Prove Your Skills (e2e)", r.data);
+r = await call(admin, "GET", "/api/admin/ai-test/settings");
+ok("settings GET: teeno zabanon ke defaults", Boolean(r.data.defaults?.paymentWarning?.ar && r.data.defaults?.portalTitle?.en), r.data.defaults);
+r = await call(admin, "POST", "/api/admin/ai-test/diplomas", { name: "DAE", i18n: { ur: { name: "ڈی اے ای" }, ar: { name: "دبلوم DAE" } } });
 const diplomaId = r.data.diploma?.id; ok("diploma add", Boolean(diplomaId), r.data);
 r = await call(admin, "POST", "/api/admin/ai-test/technologies", { diplomaTypeId: diplomaId, name: "Computer Information Technology", aiTopics: "MS Office, computer basics, internet, HTML" });
 const techId = r.data.technology?.id; ok("technology add", Boolean(techId), r.data);
+r = await call(admin, "PATCH", `/api/admin/ai-test/technologies/${techId}`, { i18n: { ur: { name: "کمپیوٹر انفارمیشن ٹیکنالوجی" }, ar: { name: "تقنية معلومات الحاسوب" } } });
+ok("technology ke naam ur / ar", r.status === 200, r.data);
 r = await call(admin, "POST", "/api/admin/ai-test/codes", { code: "FULL100", kind: "percent", value: 100, maxUses: 1 });
 ok("code FULL100 (1 entry)", r.status === 200, r.data);
 r = await call(admin, "POST", "/api/admin/ai-test/codes", { code: "HALF", kind: "percent", value: 50, maxUses: 5 });
 ok("code HALF 50%", r.status === 200, r.data);
-r = await call(admin, "POST", "/api/admin/ai-test/instructions", { text: "نئی ہدایت (ٹیسٹ)" });
-ok("hidayat add", r.status === 200, r.data);
+r = await call(admin, "POST", "/api/admin/ai-test/instructions", { text: "نئی ہدایت (ٹیسٹ)", i18n: { en: { text: "New guideline (e2e)" }, ar: { text: "إرشاد جديد (e2e)" } } });
+ok("hidayat add (ur + en + ar)", r.status === 200 && r.data.instruction?.i18n?.en?.text === "New guideline (e2e)", r.data);
 r = await call(admin, "GET", "/api/admin/ai-test/instructions");
 const ids = r.data.instructions.map((i) => i.id);
 r = await call(admin, "PUT", "/api/admin/ai-test/instructions", { ids: [ids[ids.length - 1], ...ids.slice(0, -1)] });
@@ -62,26 +70,41 @@ ok("level 3 band (sirf toggle — wazahat wahi)", r.status === 200 && r.data.lev
 r = await call(admin, "PATCH", "/api/admin/ai-test/levels/9", { isActive: false });
 ok("level 9 → 404", r.status === 404);
 
-console.log("\n▶ Portal pages + domain");
-r = await call(jar(), "GET", "/ai-test");
-ok("main /ai-test (localhost) 200 + hidayat", r.status === 200 && r.data.includes("نئی ہدایت"), r.status);
+console.log("\n▶ Portal pages + domain + zabanen");
+r = await call(jar(), "GET", "/ai-test/register?x=1");
+ok("purana /ai-test/register → /kabiliq/register (308)", r.status === 308 && (r.res.headers.get("location") || "").endsWith("/kabiliq/register?x=1"), r.res.headers.get("location"));
+r = await call(jar(), "GET", "/kabiliq");
+ok("main /kabiliq (localhost) 200 + Urdu (rtl) + hidayat + headline", r.status === 200 && r.data.includes("نئی ہدایت") && r.data.includes('dir="rtl"') && r.data.includes("اپنی مہارت ثابت کریں (e2e)") && r.data.includes('href="/kabiliq/register"'), r.status);
+ok("portal par 'AI Test' / 'AI ٹیسٹ' nahi", !/\bAI[\s-]*(Test|ٹیسٹ)/.test(r.data));
+r = await call(withLang("en"), "GET", "/kabiliq");
+ok("English: ltr + tarjuma hidayat + headline", r.data.includes('dir="ltr"') && r.data.includes("New guideline (e2e)") && r.data.includes("Prove Your Skills (e2e)"), r.status);
+r = await call(withLang("ar"), "GET", "/kabiliq");
+ok("Arabic: rtl + lang=ar + tarjuma hidayat + default headline", r.data.includes('lang="ar"') && r.data.includes("إرشاد جديد (e2e)") && !r.data.includes("Prove Your Skills (e2e)"), r.status);
 r = await call(jar(), "GET", "/", undefined, { base: DOMAIN_BASE });
-ok("test domain / → portal (rewrite)", r.status === 200 && r.data.includes("نئی ہدایت") && r.data.includes('href="/register"'), r.status);
+ok("test domain / → portal (rewrite), links bina /kabiliq", r.status === 200 && r.data.includes("نئی ہدایت") && r.data.includes('href="/register"') && !r.res.headers.get("x-robots-tag"), r.status);
+r = await call(jar(), "GET", "/kabiliq/login", undefined, { base: DOMAIN_BASE });
+ok("test domain /kabiliq/login → /login (308)", r.status === 308 && new URL(r.res.headers.get("location"), DOMAIN_BASE).pathname === "/login", r.status);
 r = await call(jar(), "GET", "/register", undefined, { base: DOMAIN_BASE });
-ok("test domain /register → register form", r.status === 200 && r.data.includes("Computer Information Technology"), r.status);
+ok("test domain /register → register form (Urdu naam technology) + noindex", r.status === 200 && r.data.includes("کمپیوٹر انفارمیشن ٹیکنالوجی") && (r.res.headers.get("x-robots-tag") || "").includes("noindex"), r.status);
 ok("register par chalu level (2) hai, band level (3) nahi", r.data.includes("لیول 2 — آسان") && r.data.includes("لیول 5") && !r.data.includes("لیول 3 — درمیانہ"));
 r = await call(jar(), "GET", "/admin", undefined, { base: DOMAIN_BASE });
 ok("test domain /admin → 404 (admin wahan nahi)", r.status === 404, r.status);
 
 console.log("\n▶ Student register / login");
-const reg = { name: "Ali Raza", fatherName: "Muhammad Raza", diplomaTypeId: diplomaId, technologyId: techId, email: "Ali.E2E@Example.com", password: "secret12", disclaimerAccepted: true };
+const reg = { name: "Ali Raza", fatherName: "Muhammad Raza", nameNative: "علی رضا", fatherNameNative: "محمد رضا", diplomaTypeId: diplomaId, technologyId: techId, testLanguage: "ar", email: "Ali.E2E@Example.com", password: "secret12", disclaimerAccepted: true };
 r = await call(jar(), "POST", "/api/ai-test/auth/register", reg);
 ok("level ke baghair register → 400", r.status === 400, r.data);
+r = await call(jar(), "POST", "/api/ai-test/auth/register", { ...reg, level: 2, name: "علی رضا" });
+ok("Urdu huroof mein (English nahi) naam → 400 (Urdu paigham)", r.status === 400 && ARABIC_SCRIPT.test(r.data.error), r.data);
+r = await call(withLang("en"), "POST", "/api/ai-test/auth/register", { ...reg, level: 2, nameNative: "Ali" });
+ok("ikhtiyari naam English mein → 400 (English paigham)", r.status === 400 && /Urdu \/ Arabic script/.test(r.data.error), r.data);
+r = await call(jar(), "POST", "/api/ai-test/auth/register", { ...reg, level: 2, testLanguage: "fr" });
+ok("ghalat test zaban → 400", r.status === 400, r.data);
 r = await call(jar(), "POST", "/api/ai-test/auth/register", { ...reg, level: 3 });
 ok("band level (3) → 400", r.status === 400, r.data);
 r = await call(student, "POST", "/api/ai-test/auth/register", { ...reg, level: 2 });
 ok("register (level 2)", r.status === 200, r.data);
-r = await call(jar(), "POST", "/api/ai-test/auth/register", { name: "X Y", fatherName: "Z W", diplomaTypeId: diplomaId, technologyId: techId, level: 1, email: "ali.e2e@example.com", password: "secret12", disclaimerAccepted: true });
+r = await call(jar(), "POST", "/api/ai-test/auth/register", { name: "X Y", fatherName: "Z W", diplomaTypeId: diplomaId, technologyId: techId, level: 1, testLanguage: "en", email: "ali.e2e@example.com", password: "secret12", disclaimerAccepted: true });
 ok("same email dobara → 409", r.status === 409);
 const other = jar();
 r = await call(other, "POST", "/api/ai-test/auth/login", { email: "ali.e2e@example.com", password: "wrong" });
@@ -91,11 +114,19 @@ ok("login (email case-insensitive)", r.status === 200);
 r = await call(student, "GET", "/api/ai-test/me");
 ok("me → stage payment + bank detail", r.data.state?.stage === "payment" && r.data.settings.accountNumber === "0123-4567890", r.data);
 ok("me → level 2 + naam, 4 chalu level (AI hidayat nahi)", r.data.student.level === 2 && r.data.student.levelName === "لیول 2 — آسان" && r.data.levels.length === 4 && !JSON.stringify(r.data.levels).includes("difficulty"), r.data.student);
+ok("me → native naam + test zaban ar + technology Urdu mein", r.data.student.nameNative === "علی رضا" && r.data.student.testLanguage === "ar" && r.data.student.technologyName === "کمپیوٹر انفارمیشن ٹیکنالوجی", r.data.student);
+student.set("kq_lang", "en");
+r = await call(student, "GET", "/api/ai-test/me");
+ok("me (English) → level / technology English mein", r.data.student.levelName === "Level 2 — Elementary" && r.data.student.technologyName === "Computer Information Technology" && r.data.settings.portalTitle === "Prove Your Skills (e2e)", r.data.student);
+student.set("kq_lang", "ur");
 r = await call(student, "POST", "/api/ai-test/me/level", { level: 1 });
 ok("student level badle (1)", r.status === 200 && r.data.level === 1, r.data);
 r = await call(student, "POST", "/api/ai-test/me/level", { level: 3 });
 ok("band level par badalna → 400", r.status === 400);
+r = await call(student, "POST", "/api/ai-test/me/level", { level: 2, testLanguage: "xx" });
+ok("ghalat test zaban badalna → 400", r.status === 400);
 r = await call(student, "POST", "/api/ai-test/me/level", { level: 2 });
+ok("level wapas 2 (zaban wahi ar)", r.status === 200 && r.data.testLanguage === "ar", r.data);
 r = await call(student, "POST", "/api/ai-test/attempt/start");
 ok("payment se pehle test start → 409", r.status === 409, r.status);
 
@@ -127,13 +158,14 @@ ok("me → ready (Click to Test)", r.data.state.stage === "ready" && r.data.stat
 r = await call(admin, "GET", "/api/admin/ai-test/codes");
 ok("FULL100 entries 1/1", r.data.codes.find((c) => c.code === "FULL100").usedCount === 1);
 
-console.log("\n▶ Test attempt 1 (asal AI)");
+console.log("\n▶ Test attempt 1 (asal AI, Arabic)");
 let s = Date.now();
 r = await call(student, "POST", "/api/ai-test/attempt/start");
 const aiMs = Date.now() - s;
 const att = r.data.attempt;
 ok(`AI sawal bane — level 2 ki tadaad 2 + 4 (${(aiMs / 1000).toFixed(1)}s)`, r.status === 200 && att?.shortQuestions.length === 2 && att?.mcqs.length === 4 && att?.levelName === "لیول 2 — آسان", r.data);
 ok("student ko sahih jawab / expected answer NAHI gaya", !JSON.stringify(r.data).includes("correctIndex") && !JSON.stringify(r.data).includes("expectedAnswer"));
+ok("sawal Arabic (Arabic huroof) mein", att && ARABIC_SCRIPT.test(att.shortQuestions[0].question) && ARABIC_SCRIPT.test(att.mcqs[0].question), att?.mcqs?.[0]);
 if (att) { console.log("     Q1:", att.shortQuestions[0].question); console.log("     MCQ1:", att.mcqs[0].question, "|", att.mcqs[0].options.join(" / ")); }
 r = await call(student, "POST", "/api/ai-test/me/level", { level: 5 });
 ok("jari test mein level badalna → 409", r.status === 409, r.data);
@@ -158,11 +190,12 @@ ok("review ke dauran level badalna → 409", r.status === 409, r.data);
 console.log("\n▶ Admin review + natija");
 r = await call(admin, "GET", "/api/admin/ai-test/attempts?status=submitted");
 const row = r.data.attempts?.find((a) => a.id === att.id);
-ok("review list mein + level 2", row && row.level === 2 && row.levelName === "لیول 2 — آسان" && r.data.pendingReview >= 1, r.data);
+ok("review list mein + level 2 + zaban ar", row && row.level === 2 && row.levelName === "لیول 2 — آسان" && row.language === "ar" && r.data.pendingReview >= 1, r.data);
 r = await call(admin, "GET", `/api/admin/ai-test/attempts/${att.id}`);
 const detail = r.data.attempt;
 ok("detail: level + AI ko di gayi hidayat", detail.level === 2 && detail.levelDifficulty === L2_DIFF, { level: detail.level, diff: detail.levelDifficulty });
 ok("detail: expected answers + correctIndex + 2 chunks + events", detail.shortQuestions[0].expectedAnswer && typeof detail.mcqs[0].correctIndex === "number" && detail.chunks.length === 2 && detail.events.length >= 2, detail?.chunks);
+ok("detail: examiner ka expected answer English mein", !ARABIC_SCRIPT.test(detail.shortQuestions[0].expectedAnswer), detail.shortQuestions[0].expectedAnswer);
 const expected = detail.mcqs.reduce((n, m, i) => n + ([0, 1, 2, 3][i] === m.correctIndex ? 1 : 0), 0);
 ok(`score khud bana (${detail.mcqScore}/${detail.mcqTotal})`, detail.mcqScore === expected && detail.mcqTotal === 4);
 r = await call(admin, "GET", `/api/admin/ai-test/attempts/${att.id}/chunk?chunkId=${detail.chunks[0].id}`, undefined, { raw: true });
@@ -176,23 +209,70 @@ ok("natija ke baad chunk → 409", r.status === 409);
 r = await call(student, "GET", "/api/ai-test/me");
 ok("me → ready (usi fees mein dobara) + fail wajah", r.data.state.stage === "ready" && r.data.state.isRetake && r.data.student.resultReason === "Jawab adhoore the", r.data);
 
-console.log("\n▶ Attempt 2 (retake, level 5 — sab se zyada sawal) → fail → nayi fees");
-r = await call(student, "POST", "/api/ai-test/me/level", { level: 5 });
-ok("fail ke baad level badla (5)", r.status === 200, r.data);
+console.log("\n▶ Attempt 2 (retake, level 5 English) → Pass → certificate → verify → revoke");
+r = await call(student, "POST", "/api/ai-test/me/level", { level: 5, testLanguage: "en" });
+ok("fail ke baad level (5) aur zaban (en) badle", r.status === 200 && r.data.testLanguage === "en", r.data);
 s = Date.now();
 r = await call(student, "POST", "/api/ai-test/attempt/start");
 const att2 = r.data.attempt;
 const l5ms = Date.now() - s;
 ok(`level 5 AI sawal 8 + 15, 55s ke andar (${(l5ms / 1000).toFixed(1)}s)`, r.status === 200 && att2 && att2.id !== att.id && att2.shortQuestions.length === 8 && att2.mcqs.length === 15 && l5ms < 55_000, r.data);
+ok("sawal English mein", att2 && !ARABIC_SCRIPT.test(att2.shortQuestions[0].question + att2.mcqs[0].question), att2?.mcqs?.[0]);
 if (att2) { console.log("     L5 Q1:", att2.shortQuestions[0].question); console.log("     L5 MCQ1:", att2.mcqs[0].question, "|", att2.mcqs[0].options.join(" / ")); }
 if (att2) {
   const overlap = att2.shortQuestions.filter((q) => att.shortQuestions.some((p) => p.question === q.question)).length;
   ok(`pichle sawal repeat nahi (${overlap} same)`, overlap <= 1);
   r = await call(student, "POST", "/api/ai-test/attempt/submit", { attemptId: att2.id, mcqAnswers: att2.mcqs.map(() => 1) });
   r = await call(admin, "GET", `/api/admin/ai-test/attempts/${att2.id}`);
-  ok("attempt 2 admin ko level 5 + 15 MCQ", r.data.attempt.level === 5 && r.data.attempt.mcqTotal === 15 && r.data.attempt.levelName.includes("5"), r.data.attempt?.level);
+  ok("attempt 2 admin ko level 5 + 15 MCQ + zaban en", r.data.attempt.level === 5 && r.data.attempt.mcqTotal === 15 && r.data.attempt.levelName.includes("5") && r.data.attempt.language === "en", r.data.attempt?.level);
+  r = await call(admin, "POST", `/api/admin/ai-test/attempts/${att2.id}/decide`, { result: "passed" });
+  const code = r.data.certificate;
+  ok(`PASS → certificate jari (${code})`, r.status === 200 && /^KQ-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code || "") && !r.data.certificateError, r.data);
+  r = await call(student, "GET", "/api/ai-test/me");
+  const cert = r.data.certificate;
+  ok("me → passed + certificate (valid, link, teeno zabanon ke naam)", r.data.state.stage === "passed" && cert?.code === code && cert.status === "valid" && cert.verifyUrl === `https://127.0.0.1/verify/${code}` && cert.holderName === "Ali Raza" && cert.holderNameNative === "علی رضا" && cert.texts.ar.technology === "تقنية معلومات الحاسوب" && cert.texts.en.level === "Level 5 — Expert", cert);
+  r = await call(student, "POST", "/api/ai-test/me/level", { level: 1 });
+  ok("pass ke baad level badalna → 409", r.status === 409);
+  r = await call(student, "GET", "/kabiliq/dashboard");
+  ok("dashboard page (pass) 200", r.status === 200, r.status);
+  r = await call(withLang("en"), "GET", `/verify/${code.toLowerCase().replace(/-/g, " ")}`, undefined, { base: DOMAIN_BASE });
+  ok("verify (test domain, chhote huroof / spaces) → Valid + naam", r.status === 200 && r.data.includes("Valid certificate") && r.data.includes("Ali Raza") && r.data.includes(code) && (r.res.headers.get("x-robots-tag") || "").includes("noindex"), r.status);
+  r = await call(withLang("ar"), "GET", `/kabiliq/verify/${code}`);
+  ok("verify (main /kabiliq, Arabic) → native naam bhi", r.status === 200 && r.data.includes("علی رضا") && r.data.includes('lang="ar"'), r.status);
+  r = await call(withLang("en"), "GET", "/kabiliq/verify/KQ-0000-0000-0000");
+  ok("ghalat number → not found", r.status === 200 && r.data.includes("Certificate not found"), r.status);
+  r = await call(withLang("en"), "GET", "/kabiliq/verify/hello");
+  ok("adhoora number → format paigham", r.data.includes("complete certificate number"), r.status);
+  r = await call(jar(), "GET", "/verify", undefined, { base: DOMAIN_BASE });
+  ok("verify form (test domain) 200 + index ho sakta", r.status === 200 && !r.res.headers.get("x-robots-tag"), r.status);
+  r = await call(admin, "GET", `/api/admin/ai-test/certificates?q=${code.slice(3, 7).toLowerCase()}`);
+  const certRow = r.data.certificates?.find((item) => item.view.code === code);
+  ok("admin certificates list (adhoore number se talash)", Boolean(certRow) && r.data.total >= 1 && r.data.missing.length === 0, r.data);
+  r = await call(admin, "GET", "/api/admin/ai-test/attempts?status=passed");
+  ok("attempts list mein certificate number", r.data.attempts?.find((a) => a.id === att2.id)?.certificate?.code === code);
+  r = await call(admin, "POST", "/api/admin/ai-test/certificates", { attemptId: att.id });
+  ok("Fail test ka certificate → 400", r.status === 400, r.data);
+  r = await call(admin, "POST", `/api/admin/ai-test/attempts/${att2.id}/decide`, { result: "failed", failReason: "Dobara jaanch" });
+  r = await call(withLang("en"), "GET", `/kabiliq/verify/${code}`);
+  ok("natija Fail → certificate Revoked (number wahi)", r.data.includes("Certificate revoked") && r.data.includes(code));
+  r = await call(admin, "POST", `/api/admin/ai-test/attempts/${att2.id}/decide`, { result: "passed" });
+  ok("dobara Pass → wahi number, phir valid", r.data.certificate === code, r.data);
+  r = await call(admin, "PATCH", `/api/admin/ai-test/certificates/${certRow.id}`, { action: "revoke" });
+  ok("revoke bina wajah → 400", r.status === 400);
+  r = await call(admin, "PATCH", `/api/admin/ai-test/certificates/${certRow.id}`, { action: "revoke", reason: "e2e: ghalat maloomat" });
+  r = await call(withLang("en"), "GET", `/kabiliq/verify/${code}`);
+  ok("admin revoke → verify par Revoked, wajah public nahi", r.data.includes("Certificate revoked") && !r.data.includes("ghalat maloomat"));
+  r = await call(admin, "PATCH", `/api/admin/ai-test/certificates/${certRow.id}`, { action: "restore" });
+  ok("restore → valid", r.status === 200);
+  r = await call(admin, "PATCH", `/api/admin/ai-test/students/${detail.student.id}`, { name: "Ali Raza Khan" });
+  r = await call(admin, "PATCH", `/api/admin/ai-test/certificates/${certRow.id}`, { action: "refresh" });
+  r = await call(withLang("en"), "GET", `/kabiliq/verify/${code}`);
+  ok("naam badla + Details refresh → certificate par naya naam, number wahi", r.data.includes("Ali Raza Khan") && r.data.includes("Valid certificate"));
+  r = await call(admin, "PATCH", `/api/admin/ai-test/students/${detail.student.id}`, { name: "علی" });
+  ok("admin: Urdu huroof mein naam → 400", r.status === 400, r.data);
+  globalThis.__kqCode = code;
   r = await call(admin, "POST", `/api/admin/ai-test/attempts/${att2.id}/decide`, { result: "failed", failReason: "" });
-  ok("attempt 2 fail", r.status === 200);
+  ok("attempt 2 aakhir mein fail (aage ka flow)", r.status === 200);
 }
 r = await call(student, "GET", "/api/ai-test/me");
 ok("dono moqe khatam → payment (nayi fees)", r.data.state.stage === "payment" && r.data.state.isRetake, r.data.state);
@@ -213,6 +293,14 @@ ok("admin ne student ka level badla (4)", r.status === 200);
 s = Date.now();
 r = await call(admin, "POST", "/api/admin/ai-test/ai-preview", { technologyId: techId, level: 4 });
 ok(`AI check level 4 → 6 + 13 (${((Date.now() - s) / 1000).toFixed(1)}s)`, r.status === 200 && r.data.level === 4 && r.data.shortQuestions.length === 6 && r.data.mcqs.length === 13, r.data);
+s = Date.now();
+r = await call(admin, "POST", "/api/admin/ai-test/ai-preview", { technologyId: techId, level: 1, language: "ar" });
+ok(`AI check Arabic level 1 (${((Date.now() - s) / 1000).toFixed(1)}s)`, r.status === 200 && r.data.language === "ar" && ARABIC_SCRIPT.test(r.data.mcqs?.[0]?.question || ""), r.data);
+s = Date.now();
+r = await call(admin, "POST", "/api/admin/ai-test/translate", { texts: { text: "ٹیسٹ فیس صرف اسی اکاؤنٹ میں جمع کروائیں۔" }, targets: ["en", "ar"] });
+ok(`Auto-translate ur → en + ar (${((Date.now() - s) / 1000).toFixed(1)}s)`, r.status === 200 && /fee/i.test(r.data.translations?.en?.text || "") && ARABIC_SCRIPT.test(r.data.translations?.ar?.text || ""), r.data);
+r = await call(admin, "PATCH", "/api/admin/ai-test/levels/2", { i18n: { en: { name: "Level 2 — Easy (e2e)" } } });
+ok("level ka English naam save", r.status === 200 && r.data.level.i18n?.en?.name === "Level 2 — Easy (e2e)", r.data);
 r = await call(admin, "PATCH", "/api/admin/ai-test/levels/2", { reset: true });
 ok("level 2 default par (4 + 7)", r.data.level?.shortCount === 4 && r.data.level?.mcqCount === 7 && r.data.level?.difficulty !== L2_DIFF, r.data);
 r = await call(admin, "PATCH", "/api/admin/ai-test/levels/3", { isActive: true });
@@ -225,14 +313,24 @@ r = await call(admin, "POST", "/api/admin/ai-test/attempts/purge", { before: tom
 ok("purge: 2 delete, 0 baqi", r.data.deleted === 2 && r.data.remaining === 0, r.data);
 r = await call(student, "GET", "/api/ai-test/me");
 ok("purge ke baad bhi student ka haal wahi (blocked, wajah ke saath)", r.data.state.stage === "blocked", r.data.state);
+if (globalThis.__kqCode) {
+  r = await call(withLang("en"), "GET", `/kabiliq/verify/${globalThis.__kqCode}`);
+  ok("test record purge ke baad bhi certificate verify hota (Revoked)", r.data.includes(globalThis.__kqCode) && r.data.includes("Certificate revoked"));
+}
 
 console.log("\n▶ Admin pages + cleanup");
-r = await call(admin, "GET", "/admin/ai-test");
-ok("/admin/ai-test page 200", r.status === 200, r.status);
+r = await call(admin, "GET", "/admin/kabiliq");
+ok("/admin/kabiliq page 200", r.status === 200, r.status);
+r = await call(admin, "GET", "/admin/ai-test?tab=certificates");
+ok("purana /admin/ai-test → /admin/kabiliq", [307, 308].includes(r.status) && (r.res.headers.get("location") || "").includes("/admin/kabiliq"), r.status);
 r = await call(admin, "DELETE", `/api/admin/ai-test/students/${detail.student.id}`);
 ok("student delete (slip file bhi)", r.status === 200, r.data);
 r = await call(student, "GET", "/api/ai-test/me");
 ok("delete ke baad session → 401", r.status === 401);
+if (globalThis.__kqCode) {
+  r = await call(admin, "GET", `/api/admin/ai-test/certificates?q=${globalThis.__kqCode}`);
+  ok("student delete ke baad certificate record baqi (verify ke liye)", r.data.certificates?.[0]?.studentId === null, r.data.certificates?.[0]);
+}
 
 console.log(`\n${passed} passed, ${failed} failed — ${((Date.now() - t0) / 1000).toFixed(0)}s\n`);
 process.exit(failed ? 1 : 0);

@@ -2,7 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
-import { Badge, Btn, ConfirmBox, Spinner, api, errorText, input, type Notify } from "@/components/ai-test/admin/shared";
+import {
+  Badge,
+  Btn,
+  ConfirmBox,
+  Spinner,
+  TranslationEditor,
+  api,
+  errorText,
+  input,
+  toLangMap,
+  type LangMap,
+  type Notify,
+} from "@/components/ai-test/admin/shared";
 
 type Level = {
   level: number;
@@ -12,10 +24,22 @@ type Level = {
   shortCount: number;
   mcqCount: number;
   isActive: boolean;
+  i18n: unknown;
   students: number;
   attempts: number;
 };
-type Draft = Pick<Level, "name" | "studentNote" | "difficulty" | "shortCount" | "mcqCount">;
+type Draft = Pick<Level, "name" | "studentNote" | "difficulty" | "shortCount" | "mcqCount"> & { i18n: LangMap };
+
+const LEVEL_TEXT_FIELDS = [
+  { key: "name", label: "Naam" },
+  { key: "studentNote", label: "Student ke liye wazahat", multiline: true },
+];
+
+// Sirf en / ar ke name + studentNote (save aur muqabla dono isi se).
+function i18nBody(map: LangMap) {
+  const pick = (locale: "en" | "ar") => ({ name: map[locale]?.name || "", studentNote: map[locale]?.studentNote || "" });
+  return { en: pick("en"), ar: pick("ar") };
+}
 type LevelsResponse = { levels: Level[]; limits: { shortMax: number; mcqMax: number } };
 
 const TONES = ["green", "green", "blue", "amber", "red"] as const;
@@ -27,11 +51,16 @@ function toDraft(level: Level): Draft {
     difficulty: level.difficulty,
     shortCount: level.shortCount,
     mcqCount: level.mcqCount,
+    i18n: toLangMap(level.i18n),
   };
 }
 
 function sameDraft(a: Draft, b: Draft) {
-  return (Object.keys(a) as Array<keyof Draft>).every((key) => String(a[key]).trim() === String(b[key]).trim());
+  const keys = ["name", "studentNote", "difficulty", "shortCount", "mcqCount"] as const;
+  return (
+    keys.every((key) => String(a[key]).trim() === String(b[key]).trim()) &&
+    JSON.stringify(i18nBody(a.i18n)) === JSON.stringify(i18nBody(b.i18n))
+  );
 }
 
 export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; notify: Notify }) {
@@ -191,6 +220,16 @@ export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; not
                 />
               </label>
             </div>
+            <div className="mt-3">
+              <TranslationEditor
+                fields={LEVEL_TEXT_FIELDS}
+                source={{ name: draft.name, studentNote: draft.studentNote }}
+                value={draft.i18n}
+                onChange={(next) => setDraft(level.level, { i18n: next })}
+                disabled={!canWrite}
+                notify={notify}
+              />
+            </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
               {canWrite && (
@@ -198,7 +237,7 @@ export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; not
                   kind="primary"
                   loading={isBusy}
                   disabled={!dirty}
-                  onClick={() => patch(level, { ...draft }, `Level ${level.level} save ho gaya`)}
+                  onClick={() => patch(level, { ...draft, i18n: i18nBody(draft.i18n) }, `Level ${level.level} save ho gaya`)}
                 >
                   <Save className="h-4 w-4" /> Save
                 </Btn>
@@ -218,7 +257,7 @@ export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; not
         <ConfirmBox
           text={
             <>
-              <b>Level {resetting.level}</b> ka naam, wazahat, AI hidayat aur sawalon ki tadaad default par wapas? (Band / chalu wesa hi
+              <b>Level {resetting.level}</b> ka naam, wazahat (teeno zabanon mein), AI hidayat aur sawalon ki tadaad default par wapas? (Band / chalu wesa hi
               rahega.)
             </>
           }

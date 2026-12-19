@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { mergeI18n } from "@/lib/ai-test/content";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 
 export const preferredRegion = ["sin1"];
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     if (!name) return jsonError("Diploma type ka naam likhein");
     const last = await prisma.aiTestDiplomaType.findFirst({ orderBy: { sortOrder: "desc" } });
     const diploma = await prisma.aiTestDiplomaType.create({
-      data: { name, sortOrder: (last?.sortOrder ?? 0) + 1 },
+      data: { name, i18n: mergeI18n({}, body.i18n, ["name"]), sortOrder: (last?.sortOrder ?? 0) + 1 },
     });
     return NextResponse.json({ diploma });
   } catch (error) {

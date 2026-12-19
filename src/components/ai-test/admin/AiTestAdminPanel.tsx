@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ClipboardCheck, GraduationCap, Layers, ListOrdered, Receipt, Settings, Tag, Users } from "lucide-react";
+import { Award, ClipboardCheck, ExternalLink, GraduationCap, Layers, ListOrdered, Receipt, Settings, Tag, Users } from "lucide-react";
 import AttemptsTab from "@/components/ai-test/admin/AttemptsTab";
 import CatalogTab from "@/components/ai-test/admin/CatalogTab";
+import CertificatesTab from "@/components/ai-test/admin/CertificatesTab";
 import CodesTab from "@/components/ai-test/admin/CodesTab";
 import InstructionsTab from "@/components/ai-test/admin/InstructionsTab";
 import LevelsTab from "@/components/ai-test/admin/LevelsTab";
@@ -15,6 +16,7 @@ import type { Notify } from "@/components/ai-test/admin/shared";
 
 const TABS = [
   { key: "tests", label: "Tests review", icon: ClipboardCheck },
+  { key: "certificates", label: "Certificates", icon: Award },
   { key: "payments", label: "Payments", icon: Receipt },
   { key: "students", label: "Students", icon: Users },
   { key: "codes", label: "Discount codes", icon: Tag },
@@ -45,9 +47,20 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-slate-900">AI Test</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-xl font-bold text-slate-900">Kabiliq Test</h2>
+          <a
+            href="/kabiliq"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"
+          >
+            <ExternalLink className="h-4 w-4" /> Portal
+          </a>
+        </div>
         <p className="text-sm text-slate-500">
-          Students ka AI test: payments, review (recording + sawal + level), natija, codes, diploma / technology, 5 levels, hidayat, domain.
+          Kabiliq skills test: payments, review (recording + sawal + level + zaban), natija, certificates, codes, diploma / technology, 5
+          levels, hidayat, texts (Urdu / English / Arabic), domain.
         </p>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -70,6 +83,7 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         {tab === "tests" && <AttemptsTab canWrite={canWrite} notify={notify} />}
+        {tab === "certificates" && <CertificatesTab canWrite={canWrite} notify={notify} />}
         {tab === "payments" && <PaymentsTab canWrite={canWrite} notify={notify} />}
         {tab === "students" && <StudentsTab canWrite={canWrite} notify={notify} />}
         {tab === "codes" && <CodesTab canWrite={canWrite} notify={notify} />}
