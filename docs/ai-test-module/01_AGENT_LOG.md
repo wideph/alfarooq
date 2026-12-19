@@ -188,7 +188,13 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   register en, admin Certificates (preview + 3-page PDF 300 dpi, QR link), Hidayat tarjume.
 - **Live**: owner ki ijazat se `prisma migrate deploy` (sirf `20261220120000_kabiliq_upgrade`) —
   read-only jaanch: hidayat 2–9 + nayi 10 tarjumon ke saath, headline Urdu + en / ar, catalog
-  naam ur / ar, certificate table (0). Phir commit + push (neeche).
+  naam ur / ar, certificate table (0). Phir commit `2d6e302` push (wideph).
+- **Live check** (www.kabiliq.com, deploy ~3 min): title "Kabiliq ٹیسٹ — …", Urdu headline; cookie en →
+  "Kabiliq Test — Skills Assessment & Certification" + "Prove Your Skills. Earn Your Worth." + nayi hidayat
+  (en); ar → lang=ar + Arabic headline; /register par Urdu diploma / technology naam; /verify 200 (index),
+  /verify/KQ-0000-0000-0000 "Certificate not found" (noindex); /kabiliq/login → 308 /login; "AI Test"
+  kahin nahi. (Live par hidayat 1 pehle se delete thi — is liye "Kabiliq Test is a standardised…" wali
+  line nahi.)
 - **Next step (owner)**: kabiliq.com kholein → zaban badal kar dekhein; Admin → Kabiliq Test →
   Settings mein "AI ke liye mazeed hidayat" check karein (abhi likha hai "beginner level student" —
   ye sab levels ko aasaan kar deta hai; khali ya aam hidayat behtar); Hidayat / Levels mein tarjume

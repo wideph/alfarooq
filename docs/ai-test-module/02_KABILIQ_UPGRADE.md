@@ -47,7 +47,7 @@ Ye file is upgrade ka plan + checklist hai. Module ke purane faisle `00_PLAN.md`
 - [x] H. Tests: `npm run test:ai-test` (i18n keys barabar, code format / normalize, PDF writer,
       middleware alias), e2e (naye raaste, register, Arabic test, pass → certificate → verify →
       revoke), tsc, lint, build, browser screenshots (ur / en / ar).
-- [ ] I. Live: `prisma migrate deploy` (sirf naya migration) → push → live check.
+- [x] I. Live: `prisma migrate deploy` (sirf naya migration) → push (2d6e302) → live check — 2026-12-20.
 
 ## 3. Badli hui cheezen (owner ke liye list)
 
