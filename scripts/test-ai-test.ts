@@ -43,6 +43,7 @@ import {
   splitLocalePath,
 } from "../src/lib/ai-test/locale-path";
 import { absoluteUrl, breadcrumbLd, jsonLd, languageAlternates } from "../src/lib/ai-test/seo";
+import { createTestHostResolver } from "../src/lib/ai-test/test-host";
 import type { AiTestCertificate, AiTestSettings } from "@prisma/client";
 
 // Dictionary ka dhancha: har key ki qisam (string / function / array lambai).
@@ -739,6 +740,44 @@ async function main() {
     "host API band → purana domain hi chalta rahe",
     (down.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register")
   );
+  // ── Thanda (cold) isolate: har resolver ki apni yaad-dasht (src/lib/ai-test/test-host.ts) ──
+  const ORIGIN = "https://www.test.example.com";
+  const noWait = () => undefined;
+  let lookups = 0;
+  let lookupFails = true;
+  let answer = "test.example.com";
+  globalThis.fetch = (async () => {
+    lookups += 1;
+    if (lookupFails) throw new Error("cold function, timeout");
+    return new Response(JSON.stringify({ testDomain: answer }), { headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const cold = createTestHostResolver();
+  check("thanda isolate + lookup nakaam → domain maloom nahi (\"\")", (await cold(ORIGIN, noWait)) === "" && lookups === 1);
+  check("nakaami ke foran baad (2s ke andar) dobara intezar nahi", (await cold(ORIGIN, noWait)) === "" && lookups === 1);
+  lookupFails = false;
+  Date.now = () => realNow() + 2_100;
+  check("nakaami yaad nahi rakhi jati: 2s baad agli request par sahi domain", (await cold(ORIGIN, noWait)) === "test.example.com" && lookups === 2);
+  lookupFails = true;
+  Date.now = () => realNow() + 300_000;
+  check("sahi jawab milne ke baad lookup band → wahi domain chalta rahe", (await cold(ORIGIN, noWait)) === "test.example.com");
+  Date.now = realNow;
+
+  // Build ke waqt ka domain (next.config.ts → KABILIQ_BAKED_HOST): lookup band ho tab bhi pehli hi request par sahi.
+  lookups = 0;
+  const background: Array<Promise<unknown>> = [];
+  const baked = createTestHostResolver(" Test.Example.com ");
+  check("build ka domain: thande isolate ki pehli request par foran (lookup nakaam ho tab bhi)", (await baked(ORIGIN, (work) => background.push(work))) === "test.example.com");
+  await Promise.all(background);
+  check("build ka domain: peeche se taaza jawab bhi mangwaya (request ko roke baghair)", lookups === 1 && background.length === 1, { lookups, background: background.length });
+  check("build ka domain: lookup nakaam raha → build wala domain hi", (await baked(ORIGIN, noWait)) === "test.example.com");
+  lookupFails = false;
+  answer = "";
+  Date.now = () => realNow() + 61_000;
+  check("admin ne domain hata diya → taaza jawab build wale domain par ghalib", (await baked(ORIGIN, noWait)) === "");
+  answer = "new.example.com";
+  Date.now = () => realNow() + 130_000;
+  check("admin ne domain badla → naya domain", (await baked(ORIGIN, noWait)) === "new.example.com");
+  Date.now = realNow;
   globalThis.fetch = realFetch;
 
   console.log(`\n${passed} passed, ${failed} failed\n`);

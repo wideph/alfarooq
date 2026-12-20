@@ -47,8 +47,12 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
   baqi site ki queries nahi tootein. Migration: `prisma/migrations/20261216120000_ai_test_module`.
 - **Student portal** routes `src/app/ai-test/*` (Urdu, RTL). Admin `src/app/admin/ai-test`
   (Roman Urdu, baqi admin jaisa).
-- **Domain**: `AiTestSettings.testDomain`. `src/middleware.ts` → `/api/ai-test/host` (CDN 15s+30s +
-  isolate memory: 15s seedha, 15–60s peeche refresh, 60s+ pehle taaza) se domain parhta hai.
+- **Domain**: `AiTestSettings.testDomain`. `src/middleware.ts` → `src/lib/ai-test/test-host.ts` →
+  `/api/ai-test/host` (CDN 30s + 10 min purana; isolate memory: 15s seedha, 15–60s peeche refresh, 60s+
+  pehle taaza) se domain parhta hai. Thanda isolate (naya deploy / kam traffic wala ilaqa): domain build ke
+  waqt bhi yaad rakha jata hai (`next.config.ts` → `KABILIQ_BAKED_HOST`, sirf Vercel build par), warna 8s
+  tak intezar; nakaami yaad nahi rakhi jati — pehle is haal mein test domain par main website dikh jati thi
+  (`03_SEO_DESIGN.md` §6.6). **Domain badlein to ek dafa redeploy behtar** (build wala domain taaza ho).
   - Request ka host == testDomain → path `/x` ko `/ai-test/x` par **rewrite** (`/api`, `/_next`,
     files waise hi). Request header `x-ai-test-base: ""` → links `/register` (prefix ke baghair).
   - Doosre host par `/ai-test/*` aur testDomain set ho → us domain par redirect (localhost /
@@ -104,7 +108,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 | SEO | `src/lib/ai-test/{seo,locale-path}.ts` (index hone wale pages, mulk → zaban); routes `src/app/ai-test/{robots.txt,sitemap.xml,manifest.webmanifest,og-image.png,icon/[size]}/route.ts(x)`; `privacy/page.tsx`; fonts `portal/fonts.ts`; home ka namoona `portal/SampleCertificate.tsx` |
 | Design | `portal/{css,styles}.ts` (design system), `portal/marketing.tsx` (mushtarka hisse), `portal/HeroVisual.tsx`, `portal/SiteNav.tsx` (menu, mobile menu, zaban ka mashwara), `portal/AuthAside.tsx`, `portal/SampleShowcase.tsx`; pages `src/app/ai-test/{guidelines,programs,certificate,faq}/page.tsx` |
 | Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
-| Middleware | `src/middleware.ts` (domain rewrite / redirect) |
+| Middleware | `src/middleware.ts` (domain rewrite / redirect, zaban), `src/lib/ai-test/test-host.ts` (domain ki pehchan), `next.config.ts` (build ke waqt ka domain) |
 | Student API | `src/app/api/ai-test/**` |
 | Admin API | `src/app/api/admin/ai-test/**` |
 | Student pages | `src/app/ai-test/**`, components `src/components/ai-test/portal/*` |
@@ -154,7 +158,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 - `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
   groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF,
   zaban ke URL, mulk → zaban, hreflang / canonical, SEO ke matn ki lambai, shoba (medical / technical),
-  sakht qaide + AI jaiza) — 191 checks.
+  thande isolate par domain ki pehchan, sakht qaide + AI jaiza) — 200 checks.
 - E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 180 checks (levels, level 5
   ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh,
   medical diploma ki line, mulk ke hisaab se zaban (QR link bhi), naye pages, SEO: robots / sitemap /

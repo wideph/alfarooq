@@ -9,6 +9,7 @@ import {
   pickAutoLocale,
   splitLocalePath,
 } from "@/lib/ai-test/locale-path";
+import { createTestHostResolver } from "@/lib/ai-test/test-host";
 
 // Canonical-host redirect is OPT-IN per deployment: it only runs when the
 // Vercel project sets NEXT_PUBLIC_SITE_URL (or SITE_PUBLIC_URL). A hardcoded
@@ -26,56 +27,17 @@ function parseCanonical(value: string) {
 }
 
 // ── Kabiliq Test portal ka alag domain (docs/ai-test-module/00_PLAN.md §2) ─
-// Admin panel se set domain /api/ai-test/host se aata hai (CDN cache 15s).
-// Isolate ki memory: 15s tak seedha; 15–60s purana ho to purana + peeche
-// refresh; 60s se purana ho to pehle taaza lo. (Pehle sirf peeche refresh tha:
-// kam traffic par naya domain kai minute / kai reload tak main site dikhata.)
+// Domain kaun sa hai: src/lib/ai-test/test-host.ts (admin ka set domain + build ke waqt ka
+// domain KABILIQ_BAKED_HOST, taa ke thande isolate ki pehli request par bhi sahi website).
 // Andar ka raasta (src/app/ai-test) — visitor ko nazar nahi aata. Main domain
 // par dikhne wala raasta /kabiliq (purana /ai-test → 308). Test domain par "/".
 const AI_TEST_PREFIX = "/ai-test";
 const PUBLIC_PREFIX = "/kabiliq";
-const AI_TEST_HOST_PATH = "/api/ai-test/host";
-const HOST_CACHE_MS = 15_000;
-const HOST_MAX_STALE_MS = 60_000;
-let testHostCache: { value: string; at: number } | null = null;
-let testHostInflight: Promise<string> | null = null;
+const BAKED_TEST_HOST = (process.env.KABILIQ_BAKED_HOST || "").trim();
+const resolveTestHost = createTestHostResolver(BAKED_TEST_HOST);
 
-async function fetchTestHost(origin: string): Promise<string> {
-  try {
-    const response = await fetch(`${origin}${AI_TEST_HOST_PATH}`, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(2500),
-    });
-    if (!response.ok) throw new Error(`host ${response.status}`);
-    const data = (await response.json()) as { testDomain?: string };
-    const value = String(data.testDomain || "").toLowerCase();
-    testHostCache = { value, at: Date.now() };
-    return value;
-  } catch {
-    // Nakaami par bhi waqt likh lo: har request 2.5s intezar na kare.
-    testHostCache = { value: testHostCache?.value ?? "", at: Date.now() };
-    return testHostCache.value;
-  }
-}
-
-async function getTestHost(request: NextRequest, event: NextFetchEvent): Promise<string> {
-  const origin = request.nextUrl.origin;
-  const refresh = () => {
-    if (!testHostInflight) {
-      testHostInflight = fetchTestHost(origin).finally(() => {
-        testHostInflight = null;
-      });
-    }
-    return testHostInflight;
-  };
-  if (testHostCache) {
-    const age = Date.now() - testHostCache.at;
-    if (age <= HOST_MAX_STALE_MS) {
-      if (age > HOST_CACHE_MS) event.waitUntil(refresh());
-      return testHostCache.value;
-    }
-  }
-  return refresh();
+function getTestHost(request: NextRequest, event: NextFetchEvent): Promise<string> {
+  return resolveTestHost(request.nextUrl.origin, (work) => event.waitUntil(work));
 }
 
 function isLocalOrPreviewHost(host: string) {
@@ -140,6 +102,13 @@ function isTestHost(host: string, testHost: string) {
 // Admin "Domain check" isi header se pehchanta hai ke jawab portal ka hai.
 const PORTAL_HEADER = "x-ai-test-portal";
 
+// Portal ke har jawab par nishan; "x-kq-baked: 1" = is deploy mein build ke waqt ka domain maujood hai (jaanch ke liye).
+function markPortal(response: NextResponse) {
+  response.headers.set(PORTAL_HEADER, "1");
+  if (BAKED_TEST_HOST) response.headers.set("x-kq-baked", "1");
+  return response;
+}
+
 function withNoIndex(response: NextResponse, path: string) {
   // Data and admin surfaces must never be indexed or cached off-site, so the
   // course / Q&A payloads cannot be picked up by search or Meta crawlers.
@@ -173,8 +142,7 @@ function portalPage(request: NextRequest, publicPrefix: "" | typeof PUBLIC_PREFI
     // Har visitor ka jawab alag (mulk / cookie) — kahin cache na ho.
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Vary", "Cookie, Accept-Language");
-    response.headers.set(PORTAL_HEADER, "1");
-    return response;
+    return markPortal(response);
   }
 
   const url = request.nextUrl.clone();
@@ -191,8 +159,7 @@ function portalPage(request: NextRequest, publicPrefix: "" | typeof PUBLIC_PREFI
   if (!asset && (publicPrefix || !isPortalIndexablePath(rest))) {
     response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
   }
-  response.headers.set(PORTAL_HEADER, "1");
-  return response;
+  return markPortal(response);
 }
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -214,8 +181,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
       const headers = new Headers(request.headers);
       headers.set("x-ai-test-base", "root");
       const response = NextResponse.rewrite(url, { request: { headers } });
-      response.headers.set(PORTAL_HEADER, "1");
-      return response;
+      return markPortal(response);
     }
     // Test domain par /kabiliq/x ya /ai-test/x → saaf raasta /x.
     if (isPortalPath(path)) {

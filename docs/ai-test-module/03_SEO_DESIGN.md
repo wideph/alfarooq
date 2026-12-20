@@ -184,3 +184,22 @@ footer chhup jate hain (`HideDuringTest`).
   hote hain; test ka khulasa (student, level, tareekh, score, natija, wajah), students, payments aur certificates
   mehfooz. Jari test nahi chhere jate. Saaf ho chuka test = `shortQuestions` aur `mcqs` dono `[]` (alag column nahi);
   admin ke review mein us ki jagah ek note.
+
+### 6.6 Test domain par main website dikhne ka masla (Google ke test se pakra gaya)
+
+- **Kya hua**: deploy ke foran baad Google ke Rich Results Test ne `https://www.kabiliq.com/` par Kabiliq ki jagah
+  main website ("Alfarooq Services") ka page dekha. Wajah: middleware portal ka domain `/api/ai-test/host` se poochta
+  hai; thande (cold) isolate par — naya deploy, ya jis ilaqe (misal America) se der tak koi na aaya ho — sirf 2.5s
+  intezar tha, jawab der se aata to domain "khali" maan kar 15–60s tak main website dikhti rehti. Kam traffic wali site
+  par Google ka crawler aksar isi haal mein aata hai — yani kabiliq.com ke naam par ghalat matn index ho sakta tha.
+- **Ilaaj** (`src/lib/ai-test/test-host.ts`, `next.config.ts`, `api/ai-test/host`):
+  1. Domain **build ke waqt** database se parh kar deploy ke andar rakh diya jata hai (`KABILIQ_BAKED_HOST`, sirf
+     Vercel ke production build par; database na mile to khali — build nahi rukta). Thande isolate ki pehli hi request
+     par sahi website; taaza jawab peeche se.
+  2. Koi jawab maloom na ho to 8s tak intezar (pehle 2.5s).
+  3. Nakaami yaad nahi rakhi jati: 2s baad phir poori koshish (pehle 15–60s tak "khali" chalta tha).
+  4. `/api/ai-test/host` ka CDN: 30s taaza + 10 minute purana-magar-foran (pehle 15s + 30s).
+- Portal ke jawab par header `x-kq-baked: 1` = is deploy mein build wala domain maujood hai (jaanch ke liye:
+  `curl -sI https://www.kabiliq.com/ur`).
+- Admin domain badle to naya domain ~1 minute mein lag jata hai; magar thande isolate ki pehli request purane (build
+  wale) domain par ja sakti hai — **domain badalne ke baad ek dafa redeploy** kar dein.
