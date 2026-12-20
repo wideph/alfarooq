@@ -292,6 +292,27 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   2026-12-20 04:55 PKT par save kiya tha) — kuch hatane ko nahi tha. Meri pichli 2 reports mein ye baat purani (ghalat)
   thi. Live database mein is entry ke liye koi tabdeeli nahi hui.
 - **Koi migration nahi** (shoba JSON ke andar; `studentNote` column reh gaya, istemal nahi hota).
-- **Test**: tsc / lint saaf; logic 191/191; `next build` 0; e2e 180/180 (local Postgres + asal AI key). Browser
+- **Test**: tsc / lint saaf; logic 200/200; `next build` 0; e2e 180/180 (local Postgres + asal AI key). Browser
   (local): home ur / en / ar (1440 + 390), programs, certificate, guidelines, verify, login, register, dashboard
-  (fees / tayyar / pass + certificate), test ka pehla safha.
+  (fees / tayyar / pass + certificate), test ka pehla safha, mobile menu, zaban ke mashware ki patti, 320 / 360px.
+- **Google ke test se pakra gaya masla** (`03_SEO_DESIGN.md` §6.6): deploy ke foran baad Google ke Rich Results Test
+  ko `https://www.kabiliq.com/` par main website ("Alfarooq Services") mili — thande isolate par domain ki pehchan
+  2.5s mein na ho to main website dikhti thi (purani kamzori). Theek: domain build ke waqt deploy mein
+  (`KABILIQ_BAKED_HOST`), 8s mohlat, nakaami yaad nahi, `src/lib/ai-test/test-host.ts`. Saath hi maloom hua ke
+  Google "Organization" (logo) ko rabte ki maloomat ke baghair nahi ginta → email + ContactPoint shamil.
+- **Live** (koi migration nahi; live database mein koi tabdeeli nahi): commits `558c778` (design + sab kuch),
+  `9b81558` (Organization + favicon ki tarteeb), `d124d78` (domain ki pehchan) — sab wideph, push, deploy.
+  www.kabiliq.com par: `/` → 307 `/ur` (Pakistan se; Vercel mulk ka header khud lagata hai — client ka bheja hua
+  nahi chalta), cookie en / ar → wahi zaban, QR jaisa link `/verify/KQ-…` bhi; tamam naye pages 200 aur index ke
+  qabil, login / register noindex; sitemap 21; `/icon/*` par noindex nahi; `/favicon.ico` Kabiliq ka; `x-kq-baked: 1`;
+  level ki wazahati line kahin nahi; live (technical) certificate ke verify page par "license nahi" wali line nahi.
+  **Google Rich Results Test (America se, deploy ke foran baad)**: `https://www.kabiliq.com/` → English page
+  ("Kabiliq — Prove Your Skills Online…", canonical `/en`) + "Organization — 1 valid item"; `/en/faq` →
+  "Breadcrumbs — 1 valid item".
+- **Jo test nahi ho saka**: Arab mumalik se asal request (sirf header ke saath local / logic tests; "baqi dunya →
+  English" Google ke America wale fetch se tasdeeq shuda); asli phone ka camera.
+- **Next step (owner)**: (1) Google Analytics chahiye to ijazat dein — property bana kar Vercel mein `KABILIQ_GA_ID`
+  lagana hai (abhi koi Analytics nahi; Search Console → Performance mein Google ke clicks / impressions dikhte
+  hain). (2) Medical programs add karte waqt Diploma / Technology tab mein shoba "Medical" chunein. (3) Search
+  Console → URL Inspection se home page ki "Request indexing" (naya title / nishan jaldi aaye) — chahein to main kar
+  doon. (4) Asli phone se ek test.
