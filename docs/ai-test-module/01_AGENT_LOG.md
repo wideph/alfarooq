@@ -247,6 +247,7 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   sitemap jama; Bing (Google sign-in se account) site verified (CNAME), sitemap jama.
 - **Test**: tsc / lint saaf, `npm run test:ai-test` 153/153, `next build` 0, e2e 139/139 (AI jaiza: level 4 par
   32 check / 2 radd / 2 badle). Browser: certificate en / ur / ar.
-- **Live**: koi migration nahi. Commit + push (neeche).
+- **Live**: koi migration nahi. Commit `11d18d1` push (wideph), deploy ~2.5 min; www.kabiliq.com par ID card ka
+  zikr home (ur / en / ar), register, privacy mein maujood. GSC: sitemap "Success", 9 pages discovered.
 - **Next step (owner)**: ek asli test de kar ID wala marhala + naya certificate dekh lein; Settings →
   "AI ke liye mazeed hidayat" se "beginner" hata dein; GSC mein 1–3 din baad Pages / Sitemaps dekhein.
