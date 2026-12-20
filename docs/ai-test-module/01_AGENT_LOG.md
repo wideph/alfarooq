@@ -263,6 +263,7 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   prompts, TestRunner mobile patti + wake lock.
 - **Test**: tsc / lint saaf, logic 153/153, `next build` 0, e2e 139/139. Browser: hero (en), certificate (en),
   390px par home ur / en, dashboard, verify, register ar.
-- **Live**: koi migration nahi. Commit + push (neeche).
+- **Live**: koi migration nahi. Commit `38fb53a` push (wideph), deploy ~3 min; www.kabiliq.com par naya favicon,
+  "technical + medical" matn aur disclaimer (ur / en / ar) maujood, sitaron wala naqsh khatam.
 - **Next step (owner)**: asli phone se ek test de kar dekh lein (camera / ID / sawal); medical programs
   Diploma / Technology tab mein add karein aur "AI check" se sawal dekh lein.
