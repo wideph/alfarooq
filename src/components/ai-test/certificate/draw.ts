@@ -25,6 +25,7 @@ type Fonts = {
   serif: string; // Cormorant Garamond
   arabic: string; // Amiri
   urdu: string; // Noto Nastaliq Urdu
+  urduBold: string; // wahi, variable (700) — naam / unwan ke liye; na mile to urdu
   sans: string; // Inter
 };
 
@@ -42,6 +43,7 @@ export async function loadCertificateFonts(scope: Element): Promise<Fonts> {
     serif: cssFamily(scope, "--font-cert-serif", "Georgia, serif"),
     arabic: cssFamily(scope, "--font-cert-arabic", "'Times New Roman', serif"),
     urdu: cssFamily(scope, "--font-urdu-nastaliq", "'Noto Nastaliq Urdu', serif"),
+    urduBold: cssFamily(scope, "--font-kq-nastaliq", ""),
     sans: cssFamily(scope, "--font-inter", "Arial, sans-serif"),
   };
   if (typeof document !== "undefined" && document.fonts) {
@@ -53,6 +55,7 @@ export async function loadCertificateFonts(scope: Element): Promise<Fonts> {
       document.fonts.load(`400 40px ${fonts.arabic}`, "شهادة"),
       document.fonts.load(`700 40px ${fonts.arabic}`, "شهادة"),
       document.fonts.load(`400 40px ${fonts.urdu}`, "سرٹیفکیٹ"),
+      ...(fonts.urduBold ? [document.fonts.load(`700 40px ${fonts.urduBold}`, "سرٹیفکیٹ")] : []),
       document.fonts.load(`600 40px ${fonts.sans}`, "KQ-0123"),
     ]).catch(() => undefined);
     await document.fonts.ready;
@@ -64,6 +67,7 @@ export async function loadCertificateFonts(scope: Element): Promise<Fonts> {
 function fontFor(text: string, locale: Locale, fonts: Fonts, size: number, weight: "normal" | "bold" = "normal", italic = false) {
   if (hasArabicScript(text)) {
     if (locale === "ar") return `${weight === "bold" ? 700 : 400} ${size}px ${fonts.arabic}`;
+    if (weight === "bold" && fonts.urduBold) return `700 ${Math.round(size * 0.86)}px ${fonts.urduBold}`;
     return `400 ${Math.round(size * 0.9)}px ${fonts.urdu}`;
   }
   return `${italic ? "italic " : ""}${weight === "bold" ? 700 : 600} ${size}px ${fonts.serif}`;
@@ -143,27 +147,47 @@ function drawLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: n
   ctx.restore();
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = "#FFFDF6";
-  ctx.fillRect(0, 0, CERT_W, CERT_H);
-  const glow = ctx.createRadialGradient(CERT_W / 2, CERT_H / 2, 100, CERT_W / 2, CERT_H / 2, CERT_W * 0.65);
-  glow.addColorStop(0, "rgba(255,255,255,0.9)");
-  glow.addColorStop(1, "rgba(233,196,106,0.10)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, CERT_W, CERT_H);
+// ── Naya design (2026-12-21): pehlu mein gehri patti (nishan + mohr + QR), baqi
+// hathi-dant kaghaz par matn. Urdu / Arabic mein patti daayen taraf (aaina). ──
 
-  // Security guilloche (beech mein halki rosette).
+const BAND_W = 430;
+const TEAL_DARK = "#0F5F59";
+
+type Layout = { rtl: boolean; bandX: number; bandCx: number; paperX: number; paperW: number; pcx: number };
+
+function layoutFor(rtl: boolean): Layout {
+  const paperW = CERT_W - BAND_W;
+  const bandX = rtl ? paperW : 0;
+  const paperX = rtl ? 0 : BAND_W;
+  return { rtl, bandX, bandCx: bandX + BAND_W / 2, paperX, paperW, pcx: paperX + paperW / 2 };
+}
+
+function drawPaper(ctx: CanvasRenderingContext2D, layout: Layout) {
+  ctx.fillStyle = "#FFFDF7";
+  ctx.fillRect(0, 0, CERT_W, CERT_H);
+  const glow = ctx.createRadialGradient(layout.pcx, 600, 80, layout.pcx, 600, CERT_W * 0.6);
+  glow.addColorStop(0, "rgba(255,255,255,0.95)");
+  glow.addColorStop(1, "rgba(233,196,106,0.13)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(layout.paperX, 0, layout.paperW, CERT_H);
+
   ctx.save();
-  ctx.translate(CERT_W / 2, 640);
-  ctx.strokeStyle = "rgba(15,118,110,0.07)";
+  ctx.beginPath();
+  ctx.rect(layout.paperX, 0, layout.paperW, CERT_H);
+  ctx.clip();
+
+  // Security guilloche: naam ke peeche rosette.
+  ctx.save();
+  ctx.translate(layout.pcx, 610);
   ctx.lineWidth = 1;
-  for (let k = 0; k < 18; k += 1) {
+  for (let k = 0; k < 20; k += 1) {
+    ctx.strokeStyle = k % 2 === 0 ? "rgba(15,118,110,0.065)" : "rgba(184,137,43,0.075)";
     ctx.beginPath();
     for (let step = 0; step <= 720; step += 1) {
       const theta = (step / 720) * Math.PI * 2;
-      const radius = 300 + 26 * Math.sin(9 * theta + (k * Math.PI) / 9) + 10 * Math.cos(4 * theta);
-      const x = radius * Math.cos(theta) * 1.35;
-      const y = radius * Math.sin(theta) * 0.95;
+      const radius = 285 + 28 * Math.sin(10 * theta + (k * Math.PI) / 10) + 12 * Math.cos(5 * theta);
+      const x = radius * Math.cos(theta) * 1.45;
+      const y = radius * Math.sin(theta) * 0.92;
       if (step === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
@@ -171,153 +195,246 @@ function drawBackground(ctx: CanvasRenderingContext2D) {
   }
   ctx.restore();
 
-  // Halka watermark nishan.
-  drawLogo(ctx, CERT_W / 2, 640, 470, 0.035);
+  // Neeche lehron ki patti (currency / diploma jaisi).
+  for (let k = 0; k < 11; k += 1) {
+    ctx.strokeStyle = k % 2 === 0 ? "rgba(184,137,43,0.16)" : "rgba(15,118,110,0.10)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = layout.paperX; x <= layout.paperX + layout.paperW; x += 6) {
+      const y = 1150 + 16 * Math.sin((x - layout.paperX) / 46 + k * 0.55) + (k - 5) * 3.2;
+      if (x === layout.paperX) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  drawLogo(ctx, layout.pcx, 610, 440, 0.03);
+  ctx.restore();
 }
 
-function drawFrame(ctx: CanvasRenderingContext2D) {
-  ctx.strokeStyle = NAVY;
-  ctx.lineWidth = 14;
-  ctx.strokeRect(30, 30, CERT_W - 60, CERT_H - 60);
+// 8 kona sitaron ka jaal (gehri patti par sunehri lakeerein).
+function drawStarLattice(ctx: CanvasRenderingContext2D, x0: number, y0: number, width: number, height: number) {
+  const cell = 86;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, y0, width, height);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(233,196,106,0.13)";
+  ctx.lineWidth = 1;
+  for (let cy = y0 + cell / 2; cy < y0 + height + cell; cy += cell) {
+    for (let cx = x0 + cell / 2; cx < x0 + width + cell; cx += cell) {
+      ctx.beginPath();
+      for (let index = 0; index < 8; index += 1) {
+        const angle = (index * Math.PI) / 4 - Math.PI / 2;
+        const radius = index % 2 === 0 ? 40 : 15;
+        const x = cx + radius * Math.cos(angle);
+        const y = cy + radius * Math.sin(angle);
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      for (let index = 0; index < 8; index += 1) {
+        const angle = (index * Math.PI) / 4 - Math.PI / 8;
+        const x = cx + 27 * Math.cos(angle);
+        const y = cy + 27 * Math.sin(angle);
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBand(ctx: CanvasRenderingContext2D, layout: Layout) {
+  const { bandX } = layout;
+  const fill = ctx.createLinearGradient(0, 0, 0, CERT_H);
+  fill.addColorStop(0, "#0B1F3A");
+  fill.addColorStop(0.5, "#0A2742");
+  fill.addColorStop(1, "#081A31");
+  ctx.fillStyle = fill;
+  ctx.fillRect(bandX, 0, BAND_W, CERT_H);
+  const glow = ctx.createRadialGradient(layout.bandCx, 120, 20, layout.bandCx, 120, 520);
+  glow.addColorStop(0, "rgba(20,184,166,0.30)");
+  glow.addColorStop(1, "rgba(20,184,166,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(bandX, 0, BAND_W, CERT_H);
+  drawStarLattice(ctx, bandX, 0, BAND_W, CERT_H);
+
+  // Patti ka andar wala kinara: sunehri do lakeerein + kaghaz par halka saya.
+  const edge = layout.rtl ? bandX : bandX + BAND_W;
+  const dir = layout.rtl ? -1 : 1;
+  ctx.fillStyle = goldGradient(ctx, 0, 0, 0, CERT_H);
+  ctx.fillRect(layout.rtl ? edge - 6 : edge, 0, 6, CERT_H);
+  ctx.fillRect(layout.rtl ? edge + 12 : edge - 14, 0, 2, CERT_H);
+  const shade = ctx.createLinearGradient(edge + dir * 6, 0, edge + dir * 34, 0);
+  shade.addColorStop(0, "rgba(11,31,58,0.16)");
+  shade.addColorStop(1, "rgba(11,31,58,0)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(layout.rtl ? edge - 34 : edge + 6, 0, 28, CERT_H);
+}
+
+// Poore safhe ka sunehri frame + microtext (copy rokne ke liye) + konon ke nishan.
+function drawOuterFrame(ctx: CanvasRenderingContext2D) {
   ctx.strokeStyle = goldGradient(ctx, 0, 0, CERT_W, CERT_H);
   ctx.lineWidth = 3;
-  ctx.strokeRect(54, 54, CERT_W - 108, CERT_H - 108);
+  ctx.strokeRect(28, 28, CERT_W - 56, CERT_H - 56);
   ctx.lineWidth = 1;
-  ctx.strokeRect(66, 66, CERT_W - 132, CERT_H - 132);
+  ctx.strokeRect(46, 46, CERT_W - 92, CERT_H - 92);
 
-  // Microtext (copy rokne ke liye) upar / neeche ki patti mein.
   ctx.save();
-  ctx.fillStyle = "rgba(138,97,24,0.75)";
-  ctx.font = `600 7px Arial, sans-serif`;
+  ctx.fillStyle = "rgba(184,137,43,0.85)";
+  ctx.font = "600 7px Arial, sans-serif";
   ctx.textAlign = "left";
   ctx.direction = "ltr";
   const unit = "KABILIQ · VERIFIED CERTIFICATE · ";
   let line = "";
-  // Frame (74 … CERT_W - 74) ke andar hi.
-  while (ctx.measureText(line + unit).width < CERT_W - 148) line += unit;
-  ctx.fillText(line, 74, 62.5);
-  ctx.fillText(line, 74, CERT_H - 57.5);
+  while (ctx.measureText(line + unit).width < CERT_W - 130) line += unit;
+  ctx.fillText(line, 64, 39.5);
+  ctx.fillText(line, 64, CERT_H - 34.5);
   ctx.restore();
 
-  // Kono par sunehri nishan.
-  const corners: Array<[number, number, number, number]> = [
-    [66, 66, 1, 1],
-    [CERT_W - 66, 66, -1, 1],
-    [66, CERT_H - 66, 1, -1],
-    [CERT_W - 66, CERT_H - 66, -1, -1],
-  ];
-  for (const [x, y, dx, dy] of corners) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 2;
+  ctx.fillStyle = GOLD;
+  for (const [x, y] of [
+    [28, 28],
+    [CERT_W - 28, 28],
+    [28, CERT_H - 28],
+    [CERT_W - 28, CERT_H - 28],
+  ]) {
     ctx.beginPath();
-    ctx.moveTo(dx * 18, dy * 70);
-    ctx.lineTo(dx * 18, dy * 18);
-    ctx.lineTo(dx * 70, dy * 18);
-    ctx.stroke();
-    ctx.fillStyle = GOLD;
-    ctx.beginPath();
-    ctx.moveTo(dx * 30, dy * 22);
-    ctx.lineTo(dx * 38, dy * 30);
-    ctx.lineTo(dx * 30, dy * 38);
-    ctx.lineTo(dx * 22, dy * 30);
+    ctx.moveTo(x, y - 11);
+    ctx.lineTo(x + 11, y);
+    ctx.lineTo(x, y + 11);
+    ctx.lineTo(x - 11, y);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
   }
 }
 
-function divider(ctx: CanvasRenderingContext2D, y: number, half = 230) {
-  const cx = CERT_W / 2;
-  ctx.strokeStyle = goldGradient(ctx, cx - half, y, cx + half, y);
+// lakeer — heera — lakeer
+function ornament(ctx: CanvasRenderingContext2D, cx: number, y: number, half: number, color: string | CanvasGradient = GOLD) {
+  ctx.strokeStyle = typeof color === "string" && color === GOLD ? goldGradient(ctx, cx - half, y, cx + half, y) : color;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx - half, y);
-  ctx.lineTo(cx - 18, y);
-  ctx.moveTo(cx + 18, y);
+  ctx.lineTo(cx - 20, y);
+  ctx.moveTo(cx + 20, y);
   ctx.lineTo(cx + half, y);
   ctx.stroke();
-  ctx.fillStyle = GOLD;
+  ctx.fillStyle = GOLD_LIGHT;
   ctx.beginPath();
-  ctx.moveTo(cx, y - 8);
-  ctx.lineTo(cx + 8, y);
-  ctx.lineTo(cx, y + 8);
-  ctx.lineTo(cx - 8, y);
+  ctx.moveTo(cx, y - 9);
+  ctx.lineTo(cx + 9, y);
+  ctx.lineTo(cx, y + 9);
+  ctx.lineTo(cx - 9, y);
   ctx.closePath();
   ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(cx + side * half, y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
-function drawSeal(ctx: CanvasRenderingContext2D, cx: number, cy: number, fonts: Fonts, verified: string) {
-  // Ribbon
+// Sunehri mohr: jhalar wala kinara, gehra dairah (gird likhai), sunehri tikki + tick, do fite.
+function drawMedallion(ctx: CanvasRenderingContext2D, cx: number, cy: number, fonts: Fonts) {
   ctx.save();
-  for (const side of [-1, 1]) {
-    ctx.fillStyle = side < 0 ? NAVY : TEAL;
+  // Fite (ribbons)
+  const tails: Array<[number, string, string]> = [
+    [-1, "#C99A36", "#9C7420"],
+    [1, "#14958B", "#0F766E"],
+  ];
+  for (const [side, light, dark] of tails) {
+    const gradient = ctx.createLinearGradient(cx + side * 14, 0, cx + side * 78, 0);
+    gradient.addColorStop(0, side < 0 ? dark : light);
+    gradient.addColorStop(1, side < 0 ? light : dark);
+    ctx.fillStyle = gradient;
     ctx.beginPath();
-    ctx.moveTo(cx + side * 18, cy + 40);
-    ctx.lineTo(cx + side * 62, cy + 40);
-    ctx.lineTo(cx + side * 72, cy + 122);
-    ctx.lineTo(cx + side * 49, cy + 104);
-    ctx.lineTo(cx + side * 26, cy + 122);
+    ctx.moveTo(cx + side * 12, cy + 70);
+    ctx.lineTo(cx + side * 66, cy + 70);
+    ctx.lineTo(cx + side * 84, cy + 212);
+    ctx.lineTo(cx + side * 52, cy + 186);
+    ctx.lineTo(cx + side * 26, cy + 218);
     ctx.closePath();
     ctx.fill();
   }
-  // Rosette
-  const points = 56;
+
+  // Jhalar (rosette)
+  const points = 44;
   ctx.beginPath();
   for (let index = 0; index <= points * 2; index += 1) {
     const angle = (index / (points * 2)) * Math.PI * 2;
-    const radius = index % 2 === 0 ? 96 : 87;
+    const radius = index % 2 === 0 ? 126 : 115;
     const x = cx + radius * Math.cos(angle);
     const y = cy + radius * Math.sin(angle);
     if (index === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
   ctx.closePath();
-  ctx.fillStyle = goldGradient(ctx, cx - 96, cy - 96, cx + 96, cy + 96);
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = goldGradient(ctx, cx - 126, cy - 126, cx + 126, cy + 126);
   ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+
+  // Gehra dairah + gird likhai
   ctx.beginPath();
-  ctx.arc(cx, cy, 76, 0, Math.PI * 2);
-  ctx.fillStyle = "#A87A22";
+  ctx.arc(cx, cy, 105, 0, Math.PI * 2);
+  ctx.fillStyle = "#0A2038";
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.strokeStyle = GOLD_LIGHT;
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 68, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.setLineDash([2, 5]);
+  ctx.fillStyle = GOLD_LIGHT;
+  ctx.font = `700 14px ${fonts.display}`;
+  ctx.textAlign = "center";
+  ctx.direction = "ltr";
+  const ring = "KABILIQ • VERIFIED CERTIFICATE • ";
+  for (let index = 0; index < ring.length; index += 1) {
+    const angle = (index / ring.length) * Math.PI * 2 - Math.PI / 2;
+    ctx.save();
+    ctx.translate(cx + 88 * Math.cos(angle), cy + 88 * Math.sin(angle));
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.fillText(ring[index], 0, 5);
+    ctx.restore();
+  }
+
+  // Sunehri tikki
+  const disc = ctx.createRadialGradient(cx - 22, cy - 26, 6, cx, cy, 72);
+  disc.addColorStop(0, "#F7E3A1");
+  disc.addColorStop(0.55, "#C99A36");
+  disc.addColorStop(1, "#8A6118");
   ctx.beginPath();
-  ctx.arc(cx, cy, 61, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 70, 0, Math.PI * 2);
+  ctx.fillStyle = disc;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 60, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Gol dairay par "KABILIQ" (upar)
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = `700 15px ${fonts.display}`;
-  ctx.textAlign = "center";
-  ctx.direction = "ltr";
-  const word = "KABILIQ";
-  const arc = 0.27;
-  for (let index = 0; index < word.length; index += 1) {
-    const angle = -Math.PI / 2 + (index - (word.length - 1) / 2) * arc;
-    ctx.save();
-    ctx.translate(cx + 47 * Math.cos(angle), cy + 47 * Math.sin(angle));
-    ctx.rotate(angle + Math.PI / 2);
-    ctx.fillText(word[index], 0, 5);
-    ctx.restore();
-  }
-  // Check mark
+  // Tick
   ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 11;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(90,60,10,0.45)";
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
   ctx.beginPath();
-  ctx.moveTo(cx - 20, cy + 4);
-  ctx.lineTo(cx - 5, cy + 18);
-  ctx.lineTo(cx + 22, cy - 12);
+  ctx.moveTo(cx - 27, cy + 2);
+  ctx.lineTo(cx - 8, cy + 21);
+  ctx.lineTo(cx + 28, cy - 19);
   ctx.stroke();
-  ctx.font = `700 12px ${fonts.display}`;
-  spacedText(ctx, verified, cx, cy + 46, 2);
   ctx.restore();
 }
 
@@ -327,9 +444,6 @@ function drawQr(ctx: CanvasRenderingContext2D, qr: QrMatrix, x: number, y: numbe
   const cell = size / cells;
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(x, y, size, size);
-  ctx.strokeStyle = "rgba(184,137,43,0.6)";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x - 6, y - 6, size + 12, size + 12);
   ctx.fillStyle = NAVY;
   for (let row = 0; row < qr.size; row += 1) {
     for (let col = 0; col < qr.size; col += 1) {
@@ -341,9 +455,17 @@ function drawQr(ctx: CanvasRenderingContext2D, qr: QrMatrix, x: number, y: numbe
 }
 
 // Tirchhi mohr: "REVOKED" (surkh) ya home page ke namoone par "SAMPLE" (halki).
-function drawStamp(ctx: CanvasRenderingContext2D, label: string, fonts: Fonts, locale: Locale, color = "#DC2626", alpha = 0.82) {
+function drawStamp(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  fonts: Fonts,
+  locale: Locale,
+  centerX: number,
+  color = "#DC2626",
+  alpha = 0.82
+) {
   ctx.save();
-  ctx.translate(CERT_W / 2, CERT_H / 2);
+  ctx.translate(centerX, CERT_H / 2);
   ctx.rotate(-0.28);
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = color;
@@ -371,114 +493,180 @@ export function drawCertificate(
   const t = getDict(locale).cert;
   const tagline = getDict(locale).common.tagline;
   const rtl = LOCALE_INFO[locale].dir === "rtl";
-  const cx = CERT_W / 2;
+  const layout = layoutFor(rtl);
+  const { bandCx, pcx } = layout;
+  const bodyWidth = layout.paperW - 190;
   ctx.textBaseline = "alphabetic";
 
-  drawBackground(ctx);
-  drawFrame(ctx);
+  drawPaper(ctx, layout);
+  drawBand(ctx, layout);
+  drawOuterFrame(ctx);
 
-  // ── Header ──
-  drawLogo(ctx, cx, 158, 88);
-  ctx.fillStyle = NAVY;
+  // ── Patti: nishan, naam, mohr, QR ──
+  ctx.save();
+  ctx.strokeStyle = GOLD_LIGHT;
+  ctx.lineWidth = 2;
+  ctx.translate(bandCx - 52, 148 - 52);
+  ctx.scale(104 / 40, 104 / 40);
+  ctx.stroke(new Path2D(LOGO_HEX_PATH));
+  ctx.restore();
+  drawLogo(ctx, bandCx, 148, 92);
+  ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "center";
   ctx.direction = "ltr";
-  ctx.font = `700 34px ${fonts.display}`;
-  spacedText(ctx, "KABILIQ", cx, 238, 12);
-  centerText(ctx, tagline, cx, 276, locale === "en" ? `italic 500 23px ${fonts.serif}` : fontFor(tagline, locale, fonts, 22), MUTED, locale);
+  ctx.font = `700 38px ${fonts.display}`;
+  spacedText(ctx, "KABILIQ", bandCx, 258, 13);
+  centerText(
+    ctx,
+    tagline,
+    bandCx,
+    296,
+    locale === "en" ? `italic 500 22px ${fonts.serif}` : fontFor(tagline, locale, fonts, 21),
+    "#D7E3EE",
+    locale,
+    BAND_W - 90
+  );
+  ornament(ctx, bandCx, 330, 110, "rgba(233,196,106,0.75)");
 
-  // ── Title ──
+  drawMedallion(ctx, bandCx, 510, fonts);
+  // Mohr ke neeche: English mein "VERIFIED", Urdu / Arabic mein apni zaban ka lafz.
+  const verified = locale === "en" ? t.verified.toUpperCase() : getDict(locale).landing.certVerified;
   if (locale === "en") {
-    ctx.fillStyle = NAVY;
-    ctx.font = `700 58px ${fonts.display}`;
-    ctx.direction = "ltr";
+    ctx.fillStyle = GOLD_LIGHT;
+    ctx.font = `700 20px ${fonts.display}`;
     ctx.textAlign = "center";
-    spacedText(ctx, t.title.toUpperCase(), cx, 366, 3);
+    ctx.direction = "ltr";
+    spacedText(ctx, verified, bandCx, 782, 8);
   } else {
-    centerText(ctx, t.title, cx, locale === "ur" ? 372 : 368, fontFor(t.title, locale, fonts, locale === "ur" ? 66 : 70, "bold"), NAVY, locale);
+    centerText(ctx, verified, bandCx, 786, fontFor(verified, locale, fonts, 26, "bold"), GOLD_LIGHT, locale, BAND_W - 90);
   }
-  divider(ctx, 410);
 
-  // ── Body ──
-  centerText(ctx, t.certify, cx, 470, fontFor(t.certify, locale, fonts, 30, "normal", true), INK, locale);
+  const tile = 200;
+  const tileX = bandCx - tile / 2;
+  const tileY = 838;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.4)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.roundRect(tileX, tileY, tile, tile, 18);
+  ctx.fill();
+  ctx.restore();
+  const qrSize = 164;
+  const qrX = bandCx - qrSize / 2;
+  const qrY = tileY + (tile - qrSize) / 2;
+  drawQr(ctx, qr, qrX, qrY, qrSize);
+  centerText(ctx, t.scan, bandCx, 1084, locale === "en" ? `600 18px ${fonts.sans}` : fontFor(t.scan, locale, fonts, 21), "#FFFFFF", locale, BAND_W - 90);
+  const shortUrl = view.verifyUrl.replace(/^https?:\/\//, "");
+  ctx.font = `500 12.5px ${fonts.sans}`;
+  ctx.direction = "ltr";
+  ctx.fillStyle = "#A9BDD0";
+  ctx.textAlign = "center";
+  ctx.fillText(shortUrl, bandCx, 1112, BAND_W - 80);
+
+  // ── Kaghaz: unwan ──
+  if (locale === "en") {
+    const [first, ...rest] = t.title.toUpperCase().split(" ");
+    ctx.textAlign = "center";
+    ctx.direction = "ltr";
+    ctx.fillStyle = NAVY;
+    ctx.font = `700 96px ${fonts.display}`;
+    spacedText(ctx, first, pcx, 228, 12);
+    ctx.fillStyle = "#9C6F1E";
+    ctx.font = `700 34px ${fonts.display}`;
+    spacedText(ctx, rest.join(" "), pcx, 288, 16);
+  } else {
+    centerText(ctx, t.title, pcx, locale === "ur" ? 250 : 244, fontFor(t.title, locale, fonts, locale === "ur" ? 86 : 92, "bold"), NAVY, locale, bodyWidth);
+  }
+  ornament(ctx, pcx, 340, 250);
+
+  // ── Matn ──
+  centerText(ctx, t.certify, pcx, 412, fontFor(t.certify, locale, fonts, 31, "normal", true), INK, locale, bodyWidth);
 
   const name = rtl && view.holderNameNative ? view.holderNameNative : view.holderName;
   const father = rtl && view.fatherNameNative ? view.fatherNameNative : view.fatherName;
-  const nameWidth = centerText(ctx, name, cx, 560, fontFor(name, locale, fonts, 76, "bold"), NAVY, locale, 1150);
-  const underline = Math.min(1150, Math.max(420, nameWidth + 90));
-  ctx.strokeStyle = goldGradient(ctx, cx - underline / 2, 0, cx + underline / 2, 0);
-  ctx.lineWidth = 2;
+  const nameWidth = centerText(ctx, name, pcx, 520, fontFor(name, locale, fonts, 96, "bold"), NAVY, locale, bodyWidth);
+  const underline = Math.min(bodyWidth, Math.max(460, nameWidth + 130));
+  ctx.strokeStyle = goldGradient(ctx, pcx - underline / 2, 0, pcx + underline / 2, 0);
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(cx - underline / 2, 588);
-  ctx.lineTo(cx + underline / 2, 588);
+  ctx.moveTo(pcx - underline / 2, 556);
+  ctx.lineTo(pcx + underline / 2, 556);
   ctx.stroke();
-
-  const fatherLine = t.fatherLine(father);
-  centerText(ctx, fatherLine, cx, 636, fontFor(fatherLine, locale, fonts, 28), INK, locale);
-  centerText(ctx, t.passed, cx, 698, fontFor(t.passed, locale, fonts, 28, "normal", true), INK, locale);
-
-  const texts = view.texts[locale];
-  centerText(ctx, texts.technology, cx, 776, fontFor(texts.technology, locale, fonts, 54, "bold"), TEAL, locale, 1200);
-  centerText(ctx, texts.diploma, cx, 826, fontFor(texts.diploma, locale, fonts, 28), INK, locale, 1100);
-
-  if (texts.level) {
-    ctx.font = fontFor(texts.level, locale, fonts, 24, "bold");
-    setDirection(ctx, texts.level, locale);
-    const pillWidth = ctx.measureText(texts.level).width + 70;
-    const pillTop = 852;
-    ctx.fillStyle = "rgba(184,137,43,0.09)";
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 1.5;
+  ctx.fillStyle = GOLD;
+  for (const side of [-1, 1]) {
+    const x = pcx + (side * underline) / 2;
     ctx.beginPath();
-    ctx.roundRect(cx - pillWidth / 2, pillTop, pillWidth, 50, 25);
+    ctx.moveTo(x, 556 - 7);
+    ctx.lineTo(x + 7, 556);
+    ctx.lineTo(x, 556 + 7);
+    ctx.lineTo(x - 7, 556);
+    ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-    centerText(ctx, texts.level, cx, pillTop + 35, fontFor(texts.level, locale, fonts, 24, "bold"), "#7A5512", locale);
   }
 
-  // ── Bottom: tareekh + number | mohr | QR (RTL mein ulta) ──
-  const startX = rtl ? CERT_W - 340 : 340;
-  const endX = rtl ? 340 : CERT_W - 340;
-  const label = (text: string, x: number, y: number) =>
-    centerText(ctx, text, x, y, locale === "en" ? `600 17px ${fonts.sans}` : fontFor(text, locale, fonts, 20), MUTED, locale, 380);
+  const fatherLine = t.fatherLine(father);
+  centerText(ctx, fatherLine, pcx, 610, fontFor(fatherLine, locale, fonts, 29), INK, locale, bodyWidth);
+  centerText(ctx, t.passed, pcx, 676, fontFor(t.passed, locale, fonts, 29, "normal", true), INK, locale, bodyWidth);
 
-  label(t.issued, startX, 985);
+  const texts = view.texts[locale];
+  centerText(ctx, texts.technology, pcx, 764, fontFor(texts.technology, locale, fonts, 62, "bold"), TEAL_DARK, locale, bodyWidth);
+  centerText(ctx, texts.diploma, pcx, 820, fontFor(texts.diploma, locale, fonts, 30), INK, locale, bodyWidth);
+
+  if (texts.level) {
+    ctx.font = fontFor(texts.level, locale, fonts, 25, "bold");
+    setDirection(ctx, texts.level, locale);
+    const pillWidth = ctx.measureText(texts.level).width + 84;
+    const pillTop = 852;
+    ctx.fillStyle = NAVY;
+    ctx.beginPath();
+    ctx.roundRect(pcx - pillWidth / 2, pillTop, pillWidth, 54, 27);
+    ctx.fill();
+    ctx.strokeStyle = GOLD_LIGHT;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(pcx - pillWidth / 2 + 5, pillTop + 5, pillWidth - 10, 44, 22);
+    ctx.stroke();
+    centerText(ctx, texts.level, pcx, pillTop + 37, fontFor(texts.level, locale, fonts, 25, "bold"), "#F7E3A1", locale);
+  }
+
+  // ── Neeche: tareekh | number (dastakhat ki lakeer jaisa) ──
+  const offset = 330;
+  const startX = rtl ? pcx + offset : pcx - offset;
+  const endX = rtl ? pcx - offset : pcx + offset;
+  const label = (text: string, x: number, y: number) =>
+    centerText(ctx, text, x, y, locale === "en" ? `600 16px ${fonts.sans}` : fontFor(text, locale, fonts, 20), MUTED, locale, 360);
+  const rule = (x: number) => {
+    ctx.strokeStyle = "rgba(184,137,43,0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 170, 1040);
+    ctx.lineTo(x + 170, 1040);
+    ctx.stroke();
+  };
+
   const issued = formatDate(view.issuedAt, locale);
-  centerText(ctx, issued, startX, 1024, fontFor(issued, locale, fonts, 30, "bold"), NAVY, locale, 380);
-  ctx.strokeStyle = "rgba(184,137,43,0.55)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(startX - 160, 1044);
-  ctx.lineTo(startX + 160, 1044);
-  ctx.stroke();
-  label(t.number, startX, 1084);
-  ctx.font = `700 27px ${fonts.sans}`;
+  centerText(ctx, issued, startX, 1022, fontFor(issued, locale, fonts, 32, "bold"), NAVY, locale, 340);
+  rule(startX);
+  label(locale === "en" ? t.issued.toUpperCase() : t.issued, startX, 1072);
+
+  ctx.font = `700 26px ${fonts.sans}`;
   ctx.direction = "ltr";
   ctx.textAlign = "center";
   ctx.fillStyle = NAVY;
-  spacedText(ctx, view.code, startX, 1122, 2);
+  spacedText(ctx, view.code, endX, 1021, 1.5);
+  rule(endX);
+  label(locale === "en" ? t.number.toUpperCase() : t.number, endX, 1072);
 
-  drawSeal(ctx, cx, 1010, fonts, t.verified);
-
-  const qrSize = 158;
-  const qrX = endX - qrSize / 2;
-  const qrY = 930;
-  drawQr(ctx, qr, qrX, qrY, qrSize);
-  label(t.scan, endX, 1124);
-  const shortUrl = view.verifyUrl.replace(/^https?:\/\//, "");
-  ctx.font = `500 13px ${fonts.sans}`;
-  ctx.direction = "ltr";
-  ctx.fillStyle = MUTED;
-  ctx.textAlign = "center";
-  ctx.fillText(shortUrl, endX, 1150, 420);
-
-  // Footer note
+  // Beech mein chhota nishan + "digital" note (web address RTL jumle mein ulta na ho: LRE … PDF).
+  drawLogo(ctx, pcx, 1012, 50);
   const host = shortUrl.split("/verify")[0];
-  // Web address RTL jumle mein ulta na ho (LRE … PDF).
-  const note = `${t.digital} ‪${host}/verify‬`;
-  centerText(ctx, note, cx, 1160, locale === "en" ? `500 15px ${fonts.sans}` : fontFor(note, locale, fonts, 16), MUTED, locale, 640);
+  const note = `${t.digital} \u202A${host}/verify\u202C`;
+  centerText(ctx, note, pcx, 1072, locale === "en" ? `500 15px ${fonts.sans}` : fontFor(note, locale, fonts, 16), MUTED, locale, 300);
 
-  if (view.status === "revoked") drawStamp(ctx, t.revokedStamp, fonts, locale);
-  else if (view.sample) drawStamp(ctx, getDict(locale).landing.certSample.toUpperCase(), fonts, locale, "#0B1F3A", 0.28);
+  if (view.status === "revoked") drawStamp(ctx, t.revokedStamp, fonts, locale, pcx);
+  else if (view.sample) drawStamp(ctx, getDict(locale).landing.certSample.toUpperCase(), fonts, locale, pcx, "#0B1F3A", 0.28);
   return { qrRect: [qrX, qrY, qrSize] };
 }
 

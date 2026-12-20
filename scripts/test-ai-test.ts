@@ -8,6 +8,9 @@ import { computeDiscount, discountCodeProblem, normalizeDiscountCode } from "../
 import {
   QUESTION_BATCH_SIZE,
   buildQuestionPrompt,
+  buildReviewPrompt,
+  parseReview,
+  reviewSummary,
   mergeUniqueQuestions,
   parseGeneratedQuestions,
   shuffleMcq,
@@ -262,6 +265,64 @@ async function main() {
     arabicShort.includes("Modern Standard Arabic") && arabicShort.includes('ALWAYS write "expectedAnswer" in simple English')
   );
   check("English test: exception line nahi", !shortPrompt.user.includes("Exception:") && !buildQuestionPrompt({ ...request, language: "arabic" }, "mcq").user.includes("Exception:"));
+
+  console.log("\n▶ Sakht qaide + AI ka jaiza");
+  check(
+    "prompt: sirf Pakistani nisab, ghar se kuch nahi, har paper naya",
+    shortPrompt.system.includes("never invent facts") &&
+      shortPrompt.user.includes("Pakistani curriculum of this technology") &&
+      shortPrompt.user.includes("two candidates must not get the same paper")
+  );
+  check(
+    "prompt: MCQ — 4 options, ek hi sahi, 'all of the above' mana",
+    mcqPrompt.user.includes("exactly ONE correct") && mcqPrompt.user.includes("all of the above")
+  );
+  const focusFirst = buildQuestionPrompt(request, "mcq", undefined, () => 0).user;
+  const focusLast = buildQuestionPrompt(request, "mcq", undefined, (max) => max - 1).user;
+  check(
+    "har paper ko syllabus ke alag pehlu (focus)",
+    focusFirst.includes("extra weight to: definitions and basic terms") && !focusLast.includes("extra weight to: definitions and basic terms")
+  );
+  const manyOld = Array.from({ length: 200 }, (_, index) => `Old question number ${index}?`);
+  const capped = buildQuestionPrompt({ ...request, avoidQuestions: manyOld }, "short").user;
+  check("pichle sawal prompt mein (hadd 90)", capped.includes("Old question number 89?") && !capped.includes("Old question number 90?"));
+  const draft = [
+    { question: "Unit of resistance?", options: ["Volt", "Ohm", "Watt", "Farad"], correctIndex: 1 },
+    { question: "Unit of current?", options: ["Ampere", "Ohm", "Watt", "Farad"], correctIndex: 0 },
+    { question: "Garbled ??", options: ["a", "b", "c", "d"], correctIndex: 2 },
+  ];
+  const reviewPrompt = buildReviewPrompt({ ...request, avoidQuestions: ["Old question?"] }, "mcq", draft);
+  check(
+    "jaiza prompt: draft + nishan zada jawab + pichle sawal + Pakistan ka nisab",
+    reviewPrompt.user.includes("Marked correct: 2") &&
+      reviewPrompt.user.includes("- Old question?") &&
+      reviewPrompt.user.includes('"answer"') &&
+      reviewPrompt.user.includes("taught in Pakistan") &&
+      reviewPrompt.system.includes("chief examiner")
+  );
+  const shortReview = buildReviewPrompt(request, "short", [{ question: "Define current.", expectedAnswer: "Flow of charge." }]);
+  check("jaiza prompt (zabani): expected answer, MCQ wali line nahi", shortReview.user.includes("Expected answer: Flow of charge.") && !shortReview.user.includes('"answer"'));
+  const verdicts = parseReview(
+    '{"review":[{"n":1,"ok":true,"answer":2},{"n":2,"ok":true,"answer":3},{"n":3,"ok":false,"reason":"garbled"},{"n":9,"ok":false},{"n":1,"ok":false}]}',
+    draft
+  );
+  check(
+    "jaiza: theek / jawab na mile to radd / be-maani radd / ghalat number nazar andaz",
+    verdicts.length === 3 && verdicts[0].ok && !verdicts[1].ok && verdicts[1].reason.includes("option 3") && !verdicts[2].ok && verdicts[2].reason === "garbled",
+    verdicts
+  );
+  let reviewThrew = false;
+  try {
+    parseReview("not json", draft);
+  } catch {
+    reviewThrew = true;
+  }
+  check("jaiza: kharab jawab → error (test phir bhi chalta hai)", reviewThrew);
+  check(
+    "jaiza ka khulasa (admin ke liye)",
+    reviewSummary({ checked: 23, rejected: 2, replaced: 2, skipped: "", notes: [] }) === "AI jaiza: 23 sawal check, 2 radd, 2 badle" &&
+      reviewSummary({ checked: 0, rejected: 0, replaced: 0, skipped: "waqt kam tha", notes: [] }).includes("nahi ho saka")
+  );
 
   console.log("\n▶ Sawal groups mein (dheema AI bhi 60s ke andar)");
   check(

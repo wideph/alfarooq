@@ -13,6 +13,7 @@ import {
   Fingerprint,
   Globe2,
   GraduationCap,
+  IdCard,
   Languages,
   Layers,
   MonitorPlay,
@@ -514,8 +515,17 @@ export default async function KabiliqHomePage() {
       {/* ── Hidayat (admin) ──────────────────────────────────── */}
       <section id="guidelines" className="mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-24">
         <SectionHeading eyebrow={l.guidelinesEyebrow} title={t.home.guidelinesTitle} subtitle={t.home.guidelinesNote} />
+        <div className="kq-reveal mt-10 flex gap-4 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 sm:p-5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
+            <IdCard className="h-6 w-6" />
+          </span>
+          <div>
+            <h3 className="kq-display text-lg text-[#0B1F3A]">{l.idTitle}</h3>
+            <p className="kq-prose mt-1 text-slate-700">{l.idBody}</p>
+          </div>
+        </div>
         {instructions.length > 0 ? (
-          <ol className="mt-10 space-y-3">
+          <ol className="mt-4 space-y-3">
             {instructions.map((item, index) => (
               <li key={item.id} className="kq-reveal flex gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0B1F3A] text-sm font-bold text-teal-200" dir="ltr">

@@ -39,6 +39,8 @@ type Preview = {
   levelName: string;
   language: AdminLocale;
   ms: number;
+  reviewText?: string;
+  review?: { notes: Array<{ part: string; question: string; reason: string }> };
 };
 
 const NAME_FIELD = [{ key: "name", label: "Naam" }];
@@ -396,6 +398,24 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                 {preview.data.levelName} · {preview.data.shortQuestions.length} zabani + {preview.data.mcqs.length} MCQ · {preview.data.provider} /{" "}
                 {preview.data.model} · {(preview.data.ms / 1000).toFixed(1)}s — ye sirf namoona hai, save nahi hota.
               </p>
+              {preview.data.reviewText && (
+                <div className="rounded-xl bg-violet-50 p-3 text-violet-900">
+                  <p className="font-semibold">{preview.data.reviewText}</p>
+                  <p className="text-xs">
+                    Sawal banne ke baad doosra AI (chief examiner) har sawal parakhta hai: ghalat / be-maani / nisab se bahar / dohraya hua sawal
+                    radd ho kar naya banta hai.
+                  </p>
+                  {(preview.data.review?.notes.length ?? 0) > 0 && (
+                    <ul className="mt-2 space-y-1 text-xs">
+                      {preview.data.review?.notes.map((note, index) => (
+                        <li key={index} dir="auto">
+                          <b>Radd:</b> {note.question} — <span dir="ltr">{note.reason}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
               <div>
                 <h5 className="mb-1 font-bold">Short sawal</h5>
                 <ol className="list-decimal space-y-2 ps-5">

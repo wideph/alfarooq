@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Award, Check, CheckCircle2, Clock, Loader2, PlayCircle, Upload, XCircle } from "lucide-react";
+import { Award, Check, CheckCircle2, Clock, IdCard, Loader2, PlayCircle, Upload, XCircle } from "lucide-react";
 import CertificateCard from "@/components/ai-test/certificate/CertificateCard";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
@@ -476,6 +476,10 @@ export default function StudentDashboard() {
                     <span>{LOCALE_INFO[student.testLanguage].label}</span>
                   </p>
                 )}
+                <p className="mx-auto mt-5 flex max-w-xl items-start gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50 p-3.5 text-start text-sm font-semibold leading-7 text-amber-900">
+                  <IdCard className="mt-1 h-5 w-5 shrink-0" />
+                  {t.dashboard.idReminder}
+                </p>
                 <div className="mt-6">
                   <Link
                     href={href("/test")}

@@ -15,6 +15,17 @@ export type GeneratedQuestions = {
   mcqs: McqQuestion[];
   provider: string;
   model: string;
+  // Sawal banne ke baad AI (chief examiner) ka jaiza — kya check hua, kya badla.
+  review: QuestionReview;
+};
+
+export type QuestionReview = {
+  checked: number;
+  rejected: number;
+  replaced: number;
+  // "" = jaiza hua; warna wajah ke jaiza kyun nahi ho saka (sawal phir bhi diye jate hain).
+  skipped: string;
+  notes: Array<{ part: QuestionPart; question: string; reason: string }>;
 };
 
 export type QuestionRequest = {
@@ -52,18 +63,60 @@ const LANGUAGE_RULES: Record<QuestionLanguage, string> = {
 };
 
 const SYSTEM_PROMPT = [
-  "You are an experienced examiner for technical and vocational education in Pakistan",
+  "You are a senior paper-setter for technical and vocational education in Pakistan",
   "(DAE and other diplomas of boards such as PBTE, KPBTE, SBTE and BBISE, and TEVTA / NAVTTC courses).",
-  "You write test questions strictly about the given technology, following the Pakistani syllabus",
-  "and the terms, units and examples used in Pakistani institutes and workplaces.",
-  "You match the requested difficulty level exactly.",
+  "You take every question ONLY from what is taught in Pakistan for the given technology:",
+  "the official board / TEVTA / NAVTTC curriculum, the textbooks and workshop (practical) manuals used in",
+  "Pakistani institutes, and the practice of Pakistani workplaces. You use the terms, units, standards and",
+  "examples common in Pakistan and you never invent facts.",
+  "You match the requested difficulty level exactly, and every paper you set is different from every other paper.",
   "Reply with exactly one JSON object and nothing else (no markdown, no comments).",
 ].join(" ");
+
+// Har paper / group ko syllabus ke alag pehlu — do paper ek jaise na banein.
+export const FOCUS_ANGLES = [
+  "definitions and basic terms",
+  "working principles",
+  "tools, instruments and equipment",
+  "materials and their properties",
+  "units, formulas and calculations",
+  "standard procedures and workshop practice",
+  "safety rules",
+  "faults, their causes and remedies",
+  "maintenance and inspection",
+  "symbols, drawings and specifications",
+  "measurement and testing",
+  "practical situations at a Pakistani workplace",
+];
+
+function pickFocus(pick: (max: number) => number, count = 3): string[] {
+  const pool = [...FOCUS_ANGLES];
+  const chosen: string[] = [];
+  while (chosen.length < count && pool.length > 0) chosen.push(pool.splice(pick(pool.length), 1)[0]);
+  return chosen;
+}
+
+// Sakht qaide (har sawal par lagu) — jaiza lene wala AI bhi inhi par parakhta hai.
+function questionRules(part: QuestionPart): string[] {
+  return [
+    "Rules (every question must obey all of them):",
+    "1. Source: the question must come from the Pakistani curriculum of this technology (board / TEVTA / NAVTTC syllabus, textbooks and workshop practice used in Pakistan). Nothing that is taught or used only in another country.",
+    "2. Correct and definite: it tests one clear point, is complete in itself, and has one definite answer that Pakistani teachers of this technology accept. No opinions, tricks, riddles or made-up facts.",
+    "3. Self-contained: never refer to a figure, table, diagram, list or another question.",
+    part === "short"
+      ? "4. Answerable by speaking in 20-60 seconds, without writing, drawing or long calculation."
+      : "4. Exactly 4 options and exactly ONE correct. The three wrong options are clearly wrong to a competent person yet believable. Never use 'all of the above' or 'none of the above'; keep the options similar in length and do not hint at the answer.",
+    "5. Variety: every question is about a different sub-topic of the syllabus.",
+    "6. New paper: do not reuse or reword any earlier question listed below; a candidate must never see the same question twice and two candidates must not get the same paper.",
+  ];
+}
 
 // Ek call mein zyada se zyada itne sawal; zyada sawal → kai calls saath saath
 // (level 5: 2 short + 4 MCQ calls). DeepSeek ka "sochna" band (callBotJson
 // noThinking) — warna 4 mushkil MCQ par bhi 30s+ aur jawab adhoora.
 export const QUESTION_BATCH_SIZE = 4;
+// Pichle sawal (isi student ke + isi technology ke haliya papers) jo prompt mein "ye na dohrao" ke tor par jate hain.
+export const MAX_AVOID_QUESTIONS = 90;
 
 // count → barabar hisse, misal 15 → [4, 4, 4, 3], 8 → [4, 4].
 export function splitBatches(count: number, size = QUESTION_BATCH_SIZE): number[] {
@@ -78,8 +131,13 @@ export type QuestionBatch = { index: number; total: number; count: number };
 
 // Ek call ka prompt: ek hissa (short ya MCQ) aur us ka ek group. Group alag
 // alag syllabus ke hisson se poochte hain taa ke saath bane sawal na dohrayen.
-export function buildQuestionPrompt(request: QuestionRequest, part: QuestionPart, batch?: QuestionBatch) {
-  const avoid = (request.avoidQuestions || []).filter(Boolean).slice(0, 60);
+export function buildQuestionPrompt(
+  request: QuestionRequest,
+  part: QuestionPart,
+  batch?: QuestionBatch,
+  pick: (max: number) => number = randomInt
+) {
+  const avoid = (request.avoidQuestions || []).filter(Boolean).slice(0, MAX_AVOID_QUESTIONS);
   const count = batch?.count ?? (part === "short" ? request.shortCount : request.mcqCount);
   const task =
     part === "short"
@@ -110,7 +168,8 @@ export function buildQuestionPrompt(request: QuestionRequest, part: QuestionPart
     `Difficulty for this level (follow it exactly - not easier, not harder): ${request.difficulty.trim()}`,
     "",
     ...task,
-    "Every question must be clearly about this technology and fit the Pakistani syllabus and workplace.",
+    ...questionRules(part),
+    `For this paper give extra weight to: ${pickFocus(pick).join("; ")}.`,
     LANGUAGE_RULES[request.language],
     // Examiner (admin) English / Urdu parhta hai — Arabic / Urdu test mein bhi key points English mein.
     part === "short" && request.language !== "english"
@@ -202,9 +261,99 @@ export function parseGeneratedQuestions(
   return { shortQuestions, mcqs };
 }
 
+// ── AI ka jaiza: bane hue sawal ek "chief examiner" AI dobara parakhta hai ──────────
+
+const REVIEW_SYSTEM_PROMPT = [
+  "You are the chief examiner who checks a draft test paper before it is given to a candidate",
+  "in Pakistan's technical and vocational education system. You are strict, precise and fair.",
+  "You solve every question yourself before judging it.",
+  "Reply with exactly one JSON object and nothing else (no markdown, no comments).",
+].join(" ");
+
+const LANGUAGE_LABELS: Record<QuestionLanguage, string> = {
+  english: "English",
+  urdu: "Urdu (Urdu script)",
+  arabic: "Arabic",
+  roman_urdu: "Roman Urdu",
+};
+
+export function buildReviewPrompt(request: QuestionRequest, part: QuestionPart, items: QuestionItem[]) {
+  const earlier = (request.avoidQuestions || []).filter(Boolean).slice(0, MAX_AVOID_QUESTIONS);
+  const draft = items
+    .map((item, index) => {
+      if ("options" in item) {
+        const options = item.options.map((option, optionIndex) => `${optionIndex + 1}) ${option}`).join("  ");
+        return `${index + 1}. ${item.question}\n   Options: ${options}\n   Marked correct: ${item.correctIndex + 1}`;
+      }
+      return `${index + 1}. ${item.question}\n   Expected answer: ${item.expectedAnswer}`;
+    })
+    .join("\n");
+  const lines = [
+    `Diploma: ${request.diplomaName}`,
+    `Technology: ${request.technologyName}`,
+    request.topics?.trim() ? `Syllabus / topics: ${request.topics.trim()}` : "",
+    `Test level: ${request.level} of 5 (1 = easiest, 5 = hardest). Difficulty: ${request.difficulty.trim()}`,
+    `Required language of the questions: ${LANGUAGE_LABELS[request.language]}.`,
+    "",
+    'Check every draft question below. Mark "ok": false when ANY of these is true:',
+    part === "short"
+      ? "- it contains a factual or technical error, or the expected answer is wrong;"
+      : "- it contains a factual or technical error; the marked option is wrong; more than one option is correct; or no option is correct;",
+    "- it is ambiguous, incomplete, garbled or meaningless, or needs a figure / table that is not given;",
+    "- it is not about this technology, or is not part of what is taught in Pakistan for it;",
+    "- it is far too easy or far too hard for the stated level;",
+    "- it is not written in the required language;",
+    "- it asks the same thing as another question in this draft (keep the first one, reject the later one) or as one of the earlier questions listed at the end.",
+    'Otherwise mark "ok": true. Do not rewrite anything. Give a short reason (in English) only when "ok" is false.',
+    part === "mcq" ? 'For every question also return "answer": the number (1-4) of the option that YOU find correct.' : "",
+    "",
+    "Draft:",
+    draft,
+    earlier.length > 0
+      ? `\nEarlier questions (already given to this candidate or used in recent papers):\n- ${earlier.join("\n- ")}`
+      : "",
+    "",
+    "JSON shape:",
+    part === "mcq" ? '{"review":[{"n":1,"ok":true,"answer":2,"reason":""}]}' : '{"review":[{"n":1,"ok":true,"reason":""}]}',
+  ];
+  return { system: REVIEW_SYSTEM_PROMPT, user: lines.filter((line, index, all) => line || all[index - 1]).join("\n") };
+}
+
+export type ReviewVerdict = { index: number; ok: boolean; reason: string };
+
+// Jaiza lene wale ka jawab → har sawal ka faisla. MCQ mein us ka apna hal nishan
+// zada jawab se na mile to bhi radd. Jis sawal ka zikr hi nahi — us par koi faisla nahi.
+export function parseReview(raw: string, items: QuestionItem[]): ReviewVerdict[] {
+  const data = extractJsonObject(raw) as { review?: unknown };
+  if (!Array.isArray(data.review)) throw new Error("AI jaiza: review list nahi mili");
+  const verdicts = new Map<number, ReviewVerdict>();
+  for (const entry of data.review) {
+    const row = entry as { n?: unknown; ok?: unknown; answer?: unknown; reason?: unknown };
+    const index = Number(row?.n) - 1;
+    if (!Number.isInteger(index) || index < 0 || index >= items.length || verdicts.has(index)) continue;
+    const item = items[index];
+    let ok = row.ok !== false && row.ok !== "false";
+    let reason = cleanText(row.reason, 160);
+    const answer = Number(row.answer);
+    if (ok && "options" in item && Number.isInteger(answer) && answer >= 1 && answer <= item.options.length && answer - 1 !== item.correctIndex) {
+      ok = false;
+      reason = reason || `marked option ${item.correctIndex + 1}, reviewer found option ${answer} correct`;
+    }
+    verdicts.set(index, { index, ok, reason: ok ? "" : reason || "rejected by reviewer" });
+  }
+  return [...verdicts.values()].sort((a, b) => a.index - b.index);
+}
+
+// Admin ko (review screen / AI check) ek line mein.
+export function reviewSummary(review: QuestionReview): string {
+  if (review.skipped) return `AI jaiza nahi ho saka (${review.skipped})`;
+  return `AI jaiza: ${review.checked} sawal check, ${review.rejected} radd, ${review.replaced} badle`;
+}
+
 export async function generateTestQuestions(
   request: QuestionRequest,
-  options: { settings?: SiteSettings; attempts?: number; timeoutMs?: number; budgetMs?: number } = {}
+  // review: false → jaiza nahi (sirf tests ke liye; asal test mein hamesha jaiza).
+  options: { settings?: SiteSettings; attempts?: number; timeoutMs?: number; budgetMs?: number; review?: boolean } = {}
 ): Promise<GeneratedQuestions> {
   const settings = options.settings || (await fetchPrivateSiteSettingsFromDb());
   const problem = aiKeyProblem(settings);
@@ -244,6 +393,72 @@ export async function generateTestQuestions(
     throw new Error(`${part === "short" ? "short" : "MCQ"}: ${message.slice(0, 280)}`);
   }
 
+  const earlierKeys = new Set((request.avoidQuestions || []).map(questionKey));
+  const review: QuestionReview = { checked: 0, rejected: 0, replaced: 0, skipped: "", notes: [] };
+
+  // Chief examiner ka jaiza (ek call). Nakaam ho to null — test phir bhi chalta hai.
+  async function reviewItems(part: QuestionPart, items: QuestionItem[]): Promise<ReviewVerdict[] | null> {
+    const remaining = deadline - Date.now();
+    if (remaining < 12_000) {
+      review.skipped = review.skipped || "waqt kam tha";
+      return null;
+    }
+    try {
+      const { system, user } = buildReviewPrompt(request, part, items);
+      const raw = await callBotJson(settings, system, user, '{"review"', 2000, Math.min(25_000, remaining - 5_000), {
+        noThinking: true,
+      });
+      const verdicts = parseReview(raw, items);
+      review.checked += verdicts.length;
+      return verdicts;
+    } catch (error) {
+      review.skipped = review.skipped || (error instanceof Error ? error.message : "error").slice(0, 80);
+      return null;
+    }
+  }
+
+  // Radd shuda sawal → naye (isi paper aur pichle sawalon se alag), phir un ka bhi jaiza (waqt ho to).
+  async function reviewAndFix(part: QuestionPart, items: QuestionItem[]): Promise<QuestionItem[]> {
+    let current = items;
+    for (let round = 0; round < 2; round += 1) {
+      // Doosre round mein sirf naye (badle hue) sawal dobara parakhne ki zaroorat — magar
+      // dohrao pakarne ke liye poora draft bhejte hain.
+      const verdicts = await reviewItems(part, current);
+      if (!verdicts) return current;
+      const bad = verdicts.filter((verdict) => !verdict.ok);
+      if (round === 0) review.rejected += bad.length;
+      if (bad.length === 0) return current;
+      for (const verdict of bad) {
+        if (review.notes.length < 12) review.notes.push({ part, question: current[verdict.index].question, reason: verdict.reason });
+      }
+      if (round === 1 || deadline - Date.now() < 14_000) return current;
+      let fresh: QuestionItem[];
+      try {
+        fresh = await runBatch(
+          part,
+          { index: 0, total: 1, count: bad.length },
+          { ...request, avoidQuestions: [...current.map((item) => item.question), ...(request.avoidQuestions || [])] }
+        );
+      } catch {
+        return current;
+      }
+      const taken = new Set(current.map((item) => questionKey(item.question)));
+      const next = [...current];
+      for (const verdict of bad) {
+        const replacement = fresh.find((item) => {
+          const key = questionKey(item.question);
+          return !taken.has(key) && !earlierKeys.has(key);
+        });
+        if (!replacement) continue;
+        taken.add(questionKey(replacement.question));
+        next[verdict.index] = replacement;
+        review.replaced += 1;
+      }
+      current = next;
+    }
+    return current;
+  }
+
   // Ek hissa: sab groups saath saath → milao (dohraye hue hatao) → kam hon to
   // waqt ho to ek aur call se poore.
   async function runPart(part: QuestionPart, total: number): Promise<QuestionItem[]> {
@@ -251,7 +466,9 @@ export async function generateTestQuestions(
     const groups = await Promise.all(
       sizes.map((count, index) => runBatch(part, { index, total: sizes.length, count }, request))
     );
-    let items = mergeUniqueQuestions(groups, total);
+    // Pichle papers wala sawal lafz ba lafz wapas aa jaye to wahin nikaal do.
+    const fresh = groups.map((group) => group.filter((item) => !earlierKeys.has(questionKey(item.question))));
+    let items = mergeUniqueQuestions(fresh, total);
     if (items.length < total && deadline - Date.now() >= 15_000) {
       const extra = await runBatch(
         part,
@@ -263,7 +480,7 @@ export async function generateTestQuestions(
     if (items.length < total) {
       throw new Error(`${part === "short" ? "short" : "MCQ"}: ${items.length}/${total} alag sawal bane`);
     }
-    return items;
+    return options.review === false ? items : reviewAndFix(part, items);
   }
 
   try {
@@ -276,6 +493,7 @@ export async function generateTestQuestions(
       mcqs: mcqs as McqQuestion[],
       provider: settings.botProvider,
       model: settings.botModel,
+      review: options.review === false ? { ...review, skipped: "band" } : review,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -283,7 +501,7 @@ export async function generateTestQuestions(
   }
 }
 
-type QuestionItem = ShortQuestion | McqQuestion;
+export type QuestionItem = ShortQuestion | McqQuestion;
 
 function questionKey(question: string) {
   return question

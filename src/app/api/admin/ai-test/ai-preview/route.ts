@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { generateTestQuestions } from "@/lib/ai-test/questions";
+import { generateTestQuestions, reviewSummary } from "@/lib/ai-test/questions";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
 import { getLevel, parseLevel } from "@/lib/ai-test/levels";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
@@ -38,7 +38,14 @@ export async function POST(request: Request) {
       },
       { attempts: 1 }
     );
-    return NextResponse.json({ ...generated, level: level.level, levelName: level.name, language, ms: Date.now() - started });
+    return NextResponse.json({
+      ...generated,
+      reviewText: reviewSummary(generated.review),
+      level: level.level,
+      levelName: level.name,
+      language,
+      ms: Date.now() - started,
+    });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("AI")) return jsonError(error.message, 502);
     return serverError(error);

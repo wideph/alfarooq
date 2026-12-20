@@ -151,7 +151,7 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 
 - `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
   groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF,
-  zaban ke URL, hreflang / canonical) — 144 checks.
-- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 135 checks (levels, level 5
+  zaban ke URL, hreflang / canonical, sakht qaide + AI jaiza) — 153 checks.
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 139 checks (levels, level 5
   ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh,
   SEO: zaban ke URL, robots / sitemap / share image / JSON-LD).

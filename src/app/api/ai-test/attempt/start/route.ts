@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { loadStudentDashboard } from "@/lib/ai-test/dashboard";
 import { studentAttemptView } from "@/lib/ai-test/attempts";
-import { generateTestQuestions, questionTexts } from "@/lib/ai-test/questions";
+import { MAX_AVOID_QUESTIONS, generateTestQuestions, questionTexts, reviewSummary } from "@/lib/ai-test/questions";
 import { getResolvedAiTestSettings } from "@/lib/ai-test/settings";
 import { getLevel } from "@/lib/ai-test/levels";
 import { guardStudent, jsonError, studentServerError } from "@/lib/ai-test/http";
@@ -43,19 +43,31 @@ export async function POST() {
     // Sawal student ki chuni hui zaban mein (registration / dashboard).
     const testLanguage = parseLocale(student.testLanguage);
 
-    const [settings, level, technology, previous] = await Promise.all([
+    const [settings, level, technology, previous, recentPapers] = await Promise.all([
       getResolvedAiTestSettings(),
       getLevel(student.level),
       student.technologyId
         ? prisma.aiTestTechnology.findUnique({ where: { id: student.technologyId }, select: { aiTopics: true } })
         : Promise.resolve(null),
+      // Is student ke apne tamam pichle paper (koi sawal dobara na aaye)…
       prisma.aiTestAttempt.findMany({
         where: { studentId: student.id },
         orderBy: { createdAt: "desc" },
-        take: 3,
+        take: 10,
+        select: { shortQuestions: true, mcqs: true },
+      }),
+      // …aur isi technology ke doosre students ke haliya paper (har test doosre se mukhtalif).
+      prisma.aiTestAttempt.findMany({
+        where: { technologyName: student.technologyName, studentId: { not: student.id } },
+        orderBy: { createdAt: "desc" },
+        take: 12,
         select: { shortQuestions: true, mcqs: true },
       }),
     ]);
+    // Apne sawal pehle (zaroori), phir doosron ke — hadd MAX_AVOID_QUESTIONS.
+    const avoidQuestions = [
+      ...new Set([...previous, ...recentPapers].flatMap((item) => questionTexts(item.shortQuestions, item.mcqs))),
+    ].slice(0, MAX_AVOID_QUESTIONS);
 
     // Sawal banane ka koi bhi masla (key, waqt, jawab) student ko ek hi saaf paigham.
     let generated: Awaited<ReturnType<typeof generateTestQuestions>>;
@@ -70,7 +82,7 @@ export async function POST() {
         shortCount: level.shortCount,
         mcqCount: level.mcqCount,
         extraNote: settings.aiExtraNote,
-        avoidQuestions: previous.flatMap((item) => questionTexts(item.shortQuestions, item.mcqs)),
+        avoidQuestions,
       });
     } catch (error) {
       console.error("[kabiliq-test] questions", error);
@@ -110,7 +122,8 @@ export async function POST() {
           mcqAnswers: generated.mcqs.map(() => null),
           mcqTotal: generated.mcqs.length,
           aiProvider: generated.provider,
-          aiModel: generated.model,
+          // Review screen par "AI: provider / model · AI jaiza: 23 sawal check, 2 radd, 2 badle".
+          aiModel: `${generated.model} · ${reviewSummary(generated.review)}`.slice(0, 190),
           segmentCount: 1,
         },
       });

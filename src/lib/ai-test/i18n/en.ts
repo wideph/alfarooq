@@ -61,7 +61,7 @@ export const en = {
     steps: [
       { title: "Register", body: "Create your account and choose your program, trade, level and test language." },
       { title: "Pay the fee", body: "Deposit the fee in the designated account only and upload the slip." },
-      { title: "Take the assessment", body: "Short spoken questions and multiple-choice questions, recorded on camera." },
+      { title: "Take the assessment", body: "Show your ID card on camera, then answer short spoken questions and multiple-choice questions — all recorded." },
       { title: "Get certified", body: "After review, download your certificate as a PDF in Urdu, English or Arabic." },
     ],
     guidelinesTitle: "Guidelines — please read before you begin",
@@ -81,6 +81,7 @@ export const en = {
     stepAccount: "Login details",
     nameLabel: "Full name (English letters)",
     nameHint: "Exactly as on your CNIC / B-Form / passport, e.g. Muhammad Ali",
+    idNote: "You will have to show this ID card on camera before your assessment, so write your name exactly as it is printed on it.",
     fatherLabel: "Father's name (English letters)",
     nativeToggle: "Also add the names in Urdu / Arabic script (optional)",
     nativeName: "Full name — Urdu / Arabic script",
@@ -119,6 +120,7 @@ export const en = {
     failed: "Could not log in.",
   },
   dashboard: {
+    idReminder: "Keep your original ID card (CNIC) with you. You must show it to the camera before the questions begin.",
     welcome: "Welcome",
     candidate: "Candidate",
     fatherName: "Father's name",
@@ -184,11 +186,18 @@ export const en = {
     goAccount: "Go to my account",
     introTitle: "Before you begin",
     intro: [
+      "Keep your original ID card (CNIC) in your hand — you must show it to the camera before the questions begin.",
       "Sit in a bright, quiet place and keep your face in front of the camera.",
       "When you press the button, your browser will ask for camera and microphone access — choose Allow.",
       "The whole assessment is video-recorded. Answer the short questions by speaking.",
       "Do not close or refresh this page during the assessment.",
     ],
+    idTitle: "Show your ID card to the camera",
+    idBody: "Hold your original ID card next to your face with the photo side towards the camera, and keep it steady until the timer finishes.",
+    idPoints: ["Original card only — a photo or photocopy is not accepted.", "Your face and the card must both be clearly visible.", "The name on the card must match your registered name."],
+    idDocs: "Accepted: CNIC, passport, or — if your CNIC has not been issued yet — your B-Form together with a photo student card.",
+    idWait: (seconds: number) => `Keep holding the card… ${seconds}s`,
+    idDone: "I have shown my ID card — start the questions",
     declaration: "I confirm that I am the registered candidate and I will not use any unfair means.",
     declarationRequired: "Please confirm the candidate declaration.",
     start: "Turn on camera and start",
@@ -333,6 +342,8 @@ export const en = {
     ],
     certSample: "Sample",
     certVerified: "Verified",
+    idTitle: "Identity check on camera",
+    idBody: "Before the questions begin, every candidate must show their original ID card (CNIC) to the camera. The name on the card must match the registered name. Without the ID card the assessment is not accepted.",
     guidelinesEyebrow: "Before you begin",
     faqEyebrow: "Questions",
     faqTitle: "Frequently asked questions",
@@ -355,7 +366,7 @@ export const en = {
       },
       {
         q: "What do I need on test day?",
-        a: "A phone or computer with a working camera and microphone, a stable internet connection, and a bright, quiet place where you can sit alone.",
+        a: "Your original ID card (CNIC) — you show it to the camera before the questions begin — a phone or computer with a working camera and microphone, a stable internet connection, and a bright, quiet place where you can sit alone.",
       },
       {
         q: "How do I pay the fee?",
@@ -388,7 +399,7 @@ export const en = {
       },
       {
         title: "Recording during the assessment",
-        body: "The assessment is recorded through your camera and microphone, and the portal asks for your permission before recording starts. The recording is used only so that an examiner can review your assessment. It is deleted after your result is declared.",
+        body: "The assessment is recorded through your camera and microphone, and the portal asks for your permission before recording starts. The recording is used only so that an examiner can review your assessment. It is deleted after your result is declared. At the start you show your ID card to the camera so that the examiner can confirm your identity; it is part of the same recording.",
       },
       {
         title: "What a verification page shows",

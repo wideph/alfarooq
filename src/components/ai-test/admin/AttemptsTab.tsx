@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Eye, PlayCircle, RefreshCw, Trash2, Video, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, IdCard, PlayCircle, RefreshCw, Trash2, Video, XCircle } from "lucide-react";
 import {
   Badge,
   Btn,
@@ -227,6 +227,7 @@ function AttemptReview({
   const [result, setResult] = useState<"passed" | "failed" | "">("");
   const [reason, setReason] = useState("");
   const [blockRetake, setBlockRetake] = useState(false);
+  const [idChecked, setIdChecked] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const seekRef = useRef<((seg: number, ms: number) => void) | null>(null);
@@ -250,7 +251,7 @@ function AttemptReview({
     try {
       const data = await api<{ recording: { deleted: number; failed: number }; certificate: string | null; certificateError: string }>(
         `/api/admin/ai-test/attempts/${attempt.id}/decide`,
-        { method: "POST", body: { result, failReason: reason, blockRetake: result === "failed" ? blockRetake : false } }
+        { method: "POST", body: { result, failReason: reason, blockRetake: result === "failed" ? blockRetake : false, idChecked } }
       );
       if (data.certificateError) notify(`Natija save — ${data.certificateError}`, "error");
       else
@@ -329,7 +330,25 @@ function AttemptReview({
             {attempt.recordingDeleted ? (
               <Empty>Natija declare hone par recording delete ho chuki hai.</Empty>
             ) : (
-              <RecordingPlayer attemptId={attempt.id} chunks={attempt.chunks} seekRef={seekRef} />
+              <>
+                <RecordingPlayer attemptId={attempt.id} chunks={attempt.chunks} seekRef={seekRef} />
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                  <IdCard className="h-5 w-5 shrink-0" />
+                  <span className="font-semibold">Shanakhti card:</span>
+                  {attempt.events.filter((event) => event.type === "id").length === 0 ? (
+                    <span>is recording mein card dikhane ka marhala darj nahi (purana test ya student ne chhor diya).</span>
+                  ) : (
+                    attempt.events
+                      .filter((event) => event.type === "id")
+                      .map((event, index) => (
+                        <Btn key={`${event.seg}-${event.t}`} onClick={() => seekRef.current?.(event.seg, event.t)}>
+                          <PlayCircle className="h-4 w-4" /> Card dekhein{index > 0 ? ` (hissa ${event.seg + 1})` : ""}
+                        </Btn>
+                      ))
+                  )}
+                  <span className="text-xs">Naam aur chehra card se milayein — har hisse (dobara judne) par card dobara dikhaya jata hai.</span>
+                </div>
+              </>
             )}
           </section>
 
@@ -441,8 +460,15 @@ function AttemptReview({
                   </label>
                 </div>
               )}
+              {result === "passed" && (
+                <label className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+                  <input type="checkbox" className="mt-1" checked={idChecked} onChange={(event) => setIdChecked(event.target.checked)} />
+                  Main ne recording mein asal shanakhti card dekha hai — naam (
+                  {attempt.student.name}) aur chehra student se milta hai. (Is ke baghair Pass nahi hota.)
+                </label>
+              )}
               <div className="mt-4">
-                <Btn kind="primary" disabled={!result} onClick={() => setConfirming(true)}>
+                <Btn kind="primary" disabled={!result || (result === "passed" && !idChecked)} onClick={() => setConfirming(true)}>
                   Natija declare karein
                 </Btn>
               </div>

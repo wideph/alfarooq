@@ -19,6 +19,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const result = str(body.result, 10);
     if (result !== "passed" && result !== "failed") return jsonError("Pass ya Fail chunein");
     const failReason = result === "failed" ? str(body.failReason, 1000) : "";
+    // Pass (= certificate) sirf tab jab examiner ne recording mein shanakhti card dekh liya ho.
+    if (result === "passed" && body.idChecked !== true) {
+      return jsonError("Pass se pehle tasdeeq karein ke recording mein asal shanakhti card dekha aur naam milta hai");
+    }
 
     const attempt = await prisma.aiTestAttempt.findUnique({ where: { id } });
     if (!attempt) return jsonError("Test nahi mila", 404);

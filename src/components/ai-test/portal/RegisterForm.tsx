@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check } from "lucide-react";
+import { AlertTriangle, Check, IdCard } from "lucide-react";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
 import {
@@ -210,6 +210,10 @@ export default function RegisterForm({
                 />
               </Field>
             </div>
+            <p className="flex items-start gap-2.5 rounded-2xl bg-teal-50/70 p-3.5 text-sm leading-7 text-teal-900">
+              <IdCard className="mt-1 h-5 w-5 shrink-0 text-teal-700" />
+              {t.register.idNote}
+            </p>
 
             <label className="flex items-center gap-2 text-sm font-semibold text-teal-800">
               <input

@@ -45,6 +45,31 @@ password hash, recording natije ke baad delete, verify page par kya dikhta hai, 
 (session + zaban), kaun dekhta hai, durusti / delete ke liye email (Settings ka reset email).
 **Owner / wakeel ek dafa parh lein**; matn badlein to `UPDATED_AT` bhi.
 
+## 3a. 2026-12-21 (shaam): shanakht, sawalon ka mayaar, certificate, search engines
+
+- **Shanakhti card camera par (lazmi)**: `TestRunner` mein naya marhala `idcheck` — notice ke baad, sawalon se
+  pehle; 10 second ka timer, bari tasveer + card ka khaka; event `{type:"id"}` recording mein (har hisse /
+  dobara judne par). Zikr: home (hidayat ke upar callout + FAQ + qadam 3), register, dashboard (Click to Test
+  ke upar), test ki tayyari, privacy. Admin review: "Card dekhein" jump + Pass ke liye lazmi checkbox
+  (`decide` API `idChecked: true` ke baghair Pass nahi). Koi schema tabdeeli nahi.
+- **Sawalon ke sakht qaide** (`questions.ts`): sirf Pakistani nisab (board / TEVTA / NAVTTC, kitabein, workshop),
+  ek wazeh sahi jawab, MCQ 4 options (all / none of the above mana), har sawal alag sub-topic, `FOCUS_ANGLES`
+  se har paper ka alag zor. Pichle sawal: student ke apne 10 paper + isi technology ke doosre students ke
+  12 haliya paper (hadd 90) — lafz ba lafz dohraya sawal code mein bhi nikalta hai.
+- **AI ka jaiza** (`buildReviewPrompt` / `parseReview` / `reviewAndFix`): banne ke baad "chief examiner" AI
+  har sawal parakhta hai (ghalat / be-maani / nisab se bahar / level se bahar / zaban / dohraya); MCQ khud hal
+  kar ke jawab milata hai. Radd → naya sawal → dobara jaiza (waqt ho to). Nakaam ho to test rukta nahi.
+  Khulasa attempt ke `aiModel` mein ("… · AI jaiza: 23 sawal check, 2 radd, 2 badle") aur AI check modal mein
+  radd ki wajah ke saath. Waqt: level 2 ≈ 17s, level 5 ≈ 35s (60s ki hadd ke andar; kam waqt ho to jaiza chhor
+  deta hai).
+- **Certificate ka naya design** (`certificate/draw.ts`): pehlu mein gehri patti (sitaron ka jaal, nishan,
+  sunehri mohr + fite, safed tile par QR), kaghaz par bara unwan (English do satron mein), naam gehri
+  Nastaliq / Amiri / Cormorant, guilloche + lehron ki security patti, sunehri frame + microtext; Urdu / Arabic
+  mein patti daayen (aaina). Number / QR / PDF link wahi.
+- **Search engines** (Chrome, `wideph` account): Google Search Console — Domain property `kabiliq.com` (Vercel
+  DNS mein TXT) verified + sitemap jama; Bing Webmaster — `https://www.kabiliq.com` (CNAME) verified + sitemap
+  jama. DNS records Vercel → Domains → kabiliq.com mein hain — **delete na karein** (tasdeeq khatam ho jati hai).
+
 ## 4. Owner ke karne ke kaam (international standard)
 
 Code se bahar ki cheezen — tafseel Entry 11 aur owner ko diye gaye jawab mein:

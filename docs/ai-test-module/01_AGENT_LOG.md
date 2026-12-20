@@ -230,3 +230,23 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
 - **Next step (owner)**: Google Search Console + Bing mein domain (DNS TXT) aur
   `https://www.kabiliq.com/sitemap.xml` jama; `/privacy` ka matn parh lein; idare ki pehchan (naam /
   pata / rabta), Terms + refund policy, pass ka likha hua mayaar, CNIC tasdeeq — list 03 §4.
+
+## Entry 12 — 2026-12-21 — Shanakhti card, sakht sawal + AI jaiza, naya certificate, Search Console / Bing
+
+- **Owner**: (1) test se pehle ID card camera par lazmi + har mutaliqa jagah zikr; (2) AI ke sawalon ke
+  qaide sakht (Pakistani taleemi mawaad, har test doosre se mukhtalif); (3) sawal likhne ke baad AI khud
+  jaiza le (theek / bakwas / dohraya); (4) certificate ka design "bohat ordinary" → international standard;
+  (5) Google Search Console + Bing Webmaster mein kabiliq.com (DNS TXT) + sitemap — Chrome par khud.
+  Tafseel: `03_SEO_DESIGN.md` §3a.
+- **Bana**: `idcheck` marhala (TestRunner) + zikr 6 jagah + admin "Card dekhein" + Pass ke liye lazmi tasdeeq;
+  `questions.ts` sakht qaide + `FOCUS_ANGLES` + cross-student pichle sawal + chief-examiner jaiza aur radd shuda
+  sawalon ki jagah naye; certificate ka poora naya layout (patti + mohr + QR tile, aaina RTL); admin layout mein
+  gehri Nastaliq ka font.
+- **Search engines**: pehle ghalat Chrome profile (zaati Google account) mein property ban gayi thi — owner ne
+  toka, woh property hata di; phir `wideph` wale Chrome mein: GSC domain property verified (TXT Vercel DNS),
+  sitemap jama; Bing (Google sign-in se account) site verified (CNAME), sitemap jama.
+- **Test**: tsc / lint saaf, `npm run test:ai-test` 153/153, `next build` 0, e2e 139/139 (AI jaiza: level 4 par
+  32 check / 2 radd / 2 badle). Browser: certificate en / ur / ar.
+- **Live**: koi migration nahi. Commit + push (neeche).
+- **Next step (owner)**: ek asli test de kar ID wala marhala + naya certificate dekh lein; Settings →
+  "AI ke liye mazeed hidayat" se "beginner" hata dein; GSC mein 1–3 din baad Pages / Sitemaps dekhein.

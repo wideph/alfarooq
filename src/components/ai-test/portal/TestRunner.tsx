@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CheckCircle2, Loader2, Mic, ShieldAlert } from "lucide-react";
+import { Camera, CheckCircle2, IdCard, Loader2, Mic, ShieldAlert } from "lucide-react";
 import { usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
 import {
   Alert,
@@ -20,7 +20,10 @@ import type { Dict } from "@/lib/ai-test/i18n";
 import type { StudentAttemptView } from "@/lib/ai-test/attempts";
 import type { StudentDashboardData } from "@/lib/ai-test/dashboard";
 
-type Phase = "loading" | "blocked" | "intro" | "warning" | "question" | "confirm" | "finishing" | "done";
+type Phase = "loading" | "blocked" | "intro" | "warning" | "idcheck" | "question" | "confirm" | "finishing" | "done";
+
+// Shanakhti card kam az kam itne second camera ke samne (recording mein saaf nazar aaye).
+const ID_SECONDS = 10;
 type QueueItem = { seq: number; blob: Blob };
 type PendingEvent = { seg: number; t: number; type: string; index: number };
 
@@ -69,6 +72,7 @@ export default function TestRunner() {
   const [cameraLost, setCameraLost] = useState(false);
   const [upload, setUpload] = useState({ done: 0, pending: 0 });
   const [declared, setDeclared] = useState(false);
+  const [idLeft, setIdLeft] = useState(ID_SECONDS);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -315,11 +319,28 @@ export default function TestRunner() {
     }
   }
 
+  // Notice ke baad: shanakhti card camera par (har recording ke shuru mein — dobara
+  // judne par bhi, taa ke beech mein koi aur na baith sake). Phir sawal.
   function acknowledgeWarning() {
+    setIdLeft(ID_SECONDS);
+    setPhase("idcheck");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function confirmIdShown() {
+    if (idLeft > 0) return;
     setShownAt(Date.now());
     setNow(Date.now());
     setPhase("question");
   }
+
+  // Card dikhane ka waqt recording mein darj (admin seedha us lamhe par jata hai) + ginti.
+  useEffect(() => {
+    if (phase !== "idcheck") return;
+    addEvent("id", 0);
+    const timer = window.setInterval(() => setIdLeft((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [phase, addEvent]);
 
   // Har sawal dikhne par recording mein waqt darj.
   useEffect(() => {
@@ -396,8 +417,9 @@ export default function TestRunner() {
   }
 
   // ── UI ────────────────────────────────────────────────────────────────
-  const recording = ["warning", "question", "confirm", "finishing"].includes(phase) && Boolean(stream);
-  const selfView = recording ? (
+  const recording = ["warning", "idcheck", "question", "confirm", "finishing"].includes(phase) && Boolean(stream);
+  // Card dikhate waqt bari tasveer neeche hai — chhoti nahi.
+  const selfView = recording && phase !== "idcheck" ? (
     <div className="fixed start-3 top-20 z-50 w-28 overflow-hidden rounded-2xl border-2 border-white bg-black shadow-xl sm:w-40">
       <video ref={videoRef} autoPlay muted playsInline className="aspect-[3/4] w-full -scale-x-100 object-cover" />
       <div
@@ -514,6 +536,57 @@ export default function TestRunner() {
               )}
             </div>
           )}
+        </Card>
+      </PageShell>
+    );
+  }
+
+  if (phase === "idcheck") {
+    return (
+      <PageShell>
+        <Card>
+          <div className="mb-4 flex items-center gap-3 text-[#0B1F3A]">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-700">
+              <IdCard className="h-6 w-6" />
+            </span>
+            <h1 className="kq-display text-2xl">{t.test.idTitle}</h1>
+          </div>
+          <p className="kq-prose text-slate-700">{t.test.idBody}</p>
+          <div className="mt-5 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start">
+            <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-3xl border-4 border-[#0B1F3A] bg-black shadow-xl">
+              <video ref={videoRef} autoPlay muted playsInline className="aspect-[4/3] w-full -scale-x-100 object-cover" />
+              {/* Card rakhne ki jagah ka khaka */}
+              <div className="pointer-events-none absolute bottom-4 end-4 h-[34%] w-[46%] rounded-xl border-2 border-dashed border-white/90 bg-white/10" aria-hidden />
+              <div
+                className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white"
+                dir="ltr"
+              >
+                <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+                {t.test.rec}
+              </div>
+            </div>
+            <div>
+              <ul className="space-y-2.5">
+                {t.test.idPoints.map((point) => (
+                  <li key={point} className="flex gap-2.5 text-[0.95rem] leading-7 text-slate-800">
+                    <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-teal-600" />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 rounded-2xl bg-slate-50 p-3.5 text-sm leading-7 text-slate-600">{t.test.idDocs}</p>
+            </div>
+          </div>
+          <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <PrimaryButton onClick={confirmIdShown} disabled={idLeft > 0} className="w-full sm:w-auto">
+              <IdCard className="h-5 w-5" /> {t.test.idDone}
+            </PrimaryButton>
+            {idLeft > 0 && (
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-teal-800" aria-live="polite">
+                <Loader2 className="h-4 w-4 animate-spin" /> {t.test.idWait(idLeft)}
+              </span>
+            )}
+          </div>
         </Card>
       </PageShell>
     );
