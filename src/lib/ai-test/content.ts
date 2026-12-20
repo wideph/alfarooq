@@ -77,7 +77,40 @@ export function pickName(base: string, i18n: unknown, locale: Locale): string {
   return readI18n(i18n)[locale]?.name || base;
 }
 
+// ── Diploma ka shoba: technical (default) ya medical ────────────────────────
+// Schema badle baghair `i18n` JSON ke andar `field` key mein rakha jata hai:
+//   AiTestDiplomaType.i18n  = { ur: { name }, en: { name }, ar: { name }, field: "medical" }
+//   AiTestCertificate.i18n  = { ur: {...}, en: {...}, ar: {...}, field: "medical" }   (jari karte waqt ka snapshot)
+// Medical diploma ke certificate / verify page par "ye license nahi" wali line aati hai;
+// technical par nahi (owner ka faisla, docs/ai-test-module/03_SEO_DESIGN.md §6).
+export const PROGRAM_FIELDS = ["technical", "medical"] as const;
+export type ProgramField = (typeof PROGRAM_FIELDS)[number];
+
+export function isProgramField(value: unknown): value is ProgramField {
+  return typeof value === "string" && (PROGRAM_FIELDS as readonly string[]).includes(value);
+}
+
+export function readProgramField(i18n: unknown): ProgramField {
+  if (!i18n || typeof i18n !== "object" || Array.isArray(i18n)) return "technical";
+  return (i18n as Record<string, unknown>).field === "medical" ? "medical" : "technical";
+}
+
+// Tarjumon ke saath shoba (technical = key hi nahi — purana data waise ka waisa).
+export function withProgramField<T extends object>(i18n: T, field: ProgramField): T & { field?: "medical" } {
+  const rest = { ...(i18n as Record<string, unknown>) };
+  delete rest.field;
+  return (field === "medical" ? { ...rest, field: "medical" } : rest) as T & { field?: "medical" };
+}
+
 // Text mein Urdu / Arabic huroof hain? (dir / font chunne ke liye)
 export function hasArabicScript(text: string) {
   return /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/.test(text);
+}
+
+// Level ka naam: "لیول 3 — درمیانہ" → { tag: "لیول 3", label: "درمیانہ" } (cards par sirf lafz).
+// Admin ne naam mein " — " na rakha ho to poora naam hi label. (Client components bhi ye file
+// import kar sakte hain — yahan database nahi.)
+export function splitLevelName(name: string): { tag: string; label: string } {
+  const match = /^(.{1,40}?)\s+[—–-]\s+(.{1,60})$/.exec((name || "").trim());
+  return match ? { tag: match[1].trim(), label: match[2].trim() } : { tag: "", label: (name || "").trim() };
 }

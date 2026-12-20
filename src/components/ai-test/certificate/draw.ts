@@ -154,7 +154,7 @@ function drawLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: n
   ctx.restore();
 }
 
-// ── Design (2026-12-22): pehlu mein gehri patti (nishan + mohr + QR), baqi hathi-dant
+// ── Design (2026-12-20): pehlu mein gehri patti (nishan + mohr + QR), baqi hathi-dant
 // kaghaz par matn; lehron ki guth (guilloche) ka frame, konon ke phool, idare ki mohr
 // aur bareek ibarat. Urdu / Arabic mein patti daayen taraf (aaina). ──
 
@@ -747,12 +747,15 @@ export function drawCertificate(
 
   drawIssueStamp(ctx, pcx, 974, fonts);
 
-  // Bareek ibarat: qabiliyat ki jaanch hai, license nahi (medical samait) + tasdeeq ka pata
+  // Bareek ibarat: sirf medical / sehat ke shobe ke certificate par "ye license nahi" wali line
+  // (technical diploma par nahi — owner ka faisla); tasdeeq ka pata har certificate par
   // (web address RTL jumle mein ulta na ho: LRE … PDF).
-  centerText(ctx, t.disclaimer, pcx, 1088, locale === "en" ? `500 15px ${fonts.sans}` : fontFor(t.disclaimer, locale, fonts, 18), INK, locale, bodyWidth + 90);
+  if (view.medical) {
+    centerText(ctx, t.disclaimer, pcx, 1088, locale === "en" ? `500 15px ${fonts.sans}` : fontFor(t.disclaimer, locale, fonts, 18), INK, locale, bodyWidth + 90);
+  }
   const host = shortUrl.split("/verify")[0];
   const note = `${t.digital} \u202A${host}/verify\u202C`;
-  centerText(ctx, note, pcx, 1116, locale === "en" ? `500 14px ${fonts.sans}` : fontFor(note, locale, fonts, 16), MUTED, locale, bodyWidth);
+  centerText(ctx, note, pcx, view.medical ? 1116 : 1100, locale === "en" ? `500 14px ${fonts.sans}` : fontFor(note, locale, fonts, 16), MUTED, locale, bodyWidth);
 
   if (view.status === "revoked") drawStamp(ctx, t.revokedStamp, fonts, locale, pcx);
   else if (view.sample) drawStamp(ctx, getDict(locale).landing.certSample.toUpperCase(), fonts, locale, pcx, "#0B1F3A", 0.28);

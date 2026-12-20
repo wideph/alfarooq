@@ -200,7 +200,7 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   ye sab levels ko aasaan kar deta hai; khali ya aam hidayat behtar); Hidayat / Levels mein tarjume
   dekh lein; pehle Pass par certificate + `/verify` check.
 
-## Entry 11 — 2026-12-21 — SEO ka poora nizam + naya design (khas tor par Urdu)
+## Entry 11 — 2026-12-20 — SEO ka poora nizam + naya design (khas tor par Urdu)
 
 - **Owner**: (1) dobara dekho — international standard ke liye mujhe kya karna chahiye, (2) SEO ki
   tamam tarteeb, (3) design — khas tor par Urdu — "wao", international idare jaisa.
@@ -231,7 +231,7 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   `https://www.kabiliq.com/sitemap.xml` jama; `/privacy` ka matn parh lein; idare ki pehchan (naam /
   pata / rabta), Terms + refund policy, pass ka likha hua mayaar, CNIC tasdeeq — list 03 §4.
 
-## Entry 12 — 2026-12-21 — Shanakhti card, sakht sawal + AI jaiza, naya certificate, Search Console / Bing
+## Entry 12 — 2026-12-20 — Shanakhti card, sakht sawal + AI jaiza, naya certificate, Search Console / Bing
 
 - **Owner**: (1) test se pehle ID card camera par lazmi + har mutaliqa jagah zikr; (2) AI ke sawalon ke
   qaide sakht (Pakistani taleemi mawaad, har test doosre se mukhtalif); (3) sawal likhne ke baad AI khud
@@ -252,7 +252,7 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
 - **Next step (owner)**: ek asli test de kar ID wala marhala + naya certificate dekh lein; Settings →
   "AI ke liye mazeed hidayat" se "beginner" hata dein; GSC mein 1–3 din baad Pages / Sitemaps dekhein.
 
-## Entry 13 — 2026-12-22 — Naya logo, sitaron ki jagah lehrein, certificate v3, mobile, technical + medical
+## Entry 13 — 2026-12-20 — Naya logo, sitaron ki jagah lehrein, certificate v3, mobile, technical + medical
 
 - **Owner**: chhe-kona logo pasand nahi (favicon bhi badlo); certificate behtar hua magar international standard
   nahi; hero ka certificate behtar karo; mobile friendly (tamam devices / zabanen) + mobile se test; sitaron wala
@@ -267,3 +267,31 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   "technical + medical" matn aur disclaimer (ur / en / ar) maujood, sitaron wala naqsh khatam.
 - **Next step (owner)**: asli phone se ek test de kar dekh lein (camera / ID / sawal); medical programs
   Diploma / Technology tab mein add karein aur "AI check" se sawal dekh lein.
+
+## Entry 14 — 2026-12-20 — Naya design + saada dhancha, mulk ke hisaab se zaban, medical-only line, purge, Google
+
+> Note: Entry 11–13 ki tareekhein pehle ghalti se 21 / 22 December likhi gayi thin — asal mein sab 20 December 2026 ko hua
+> (isi entry mein durust kar di gayin).
+
+- **Owner (do paigham)**: (1) "ye certificate … license nahi" wali line sirf technical diploma se hatao; "beginner
+  level" wali line hatao; design ko "super duper" karo — top skill testing websites se behtar, pehli nazar mein
+  samajh aane wala, jo cheez bojh ho alag page par. (2) "Purana record delete" mein na certificate, na student data, na
+  payment record delete ho — sirf recording aur sawal / jawab; Google search mein Kabiliq ka logo; Google mein title /
+  matn dilkash, aur Urdu / English / Arabic ilaqon ke liye zaban khud; Pakistan mein Urdu, Arab mumalik mein Arabic,
+  baqi dunya mein English (certificate ki jaanch bhi); har level ki wazahati line ("شارٹ کورس کیا ہے…") har jagah se
+  khatam aur design dobara set; Google Analytics lagi ho to link + tareeqa.
+- **Bana**: tafseel `03_SEO_DESIGN.md` §6 — naya design system (`portal/css.ts`, `styles.ts`, Fraunces), roshan hero +
+  `HeroVisual`, home 6 hisson mein, naye pages `/guidelines` `/programs` `/certificate` `/faq`, header + mobile
+  menu + test ke dauran "focus", login / register ka do-hissa layout, dashboard ka naya header + timeline, naya
+  `LevelPicker`; zaban: `/ur` `/en` `/ar` + bina zaban ka "auto" address (cookie → mulk → browser → Urdu), API ki
+  zaban Referer se, mashware ki patti; shoba (medical / technical) `i18n.field` mein + admin Catalog mein chunna +
+  `CertificateView.medical`; levels se `studentNote` khatam (student + admin UI); purge = sirf recording + sawal /
+  jawab; favicon / logo Google ke qabil (`/favicon.ico`, `/icon/*` noindex ke baghair, Organization logo), naye SEO
+  title / description, `BreadcrumbList`; Google Analytics ka hook (`KABILIQ_GA_ID`) — abhi band.
+- **"Beginner level" wali line**: live Settings ka "AI ke liye mazeed hidayat" pehle hi **khali** tha (owner ne
+  2026-12-20 04:55 PKT par save kiya tha) — kuch hatane ko nahi tha. Meri pichli 2 reports mein ye baat purani (ghalat)
+  thi. Live database mein is entry ke liye koi tabdeeli nahi hui.
+- **Koi migration nahi** (shoba JSON ke andar; `studentNote` column reh gaya, istemal nahi hota).
+- **Test**: tsc / lint saaf; logic 191/191; `next build` 0; e2e 180/180 (local Postgres + asal AI key). Browser
+  (local): home ur / en / ar (1440 + 390), programs, certificate, guidelines, verify, login, register, dashboard
+  (fees / tayyar / pass + certificate), test ka pehla safha.

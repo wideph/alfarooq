@@ -2,7 +2,7 @@
 
 > 2026-12-20 se module ka naam **Kabiliq Test** hai (portal `/kabiliq`, admin `/admin/kabiliq`,
 > teen zabanen, certificates). Upgrade ke faisle: `02_KABILIQ_UPGRADE.md`; SEO + design (zaban URL mein
-> `/en`, `/ar`; sitemap; Nastaliq): `03_SEO_DESIGN.md`. Andar ke naam
+> `/ur`, `/en`, `/ar`; mulk ke hisaab se zaban; naya design + pages — §6): `03_SEO_DESIGN.md`. Andar ke naam
 > (`AiTest*` models, `/api/ai-test`, `src/**/ai-test`, cookie `ai_test_session`) jaan boojh kar wahi.
 
 > Agla agent: pehle ye file, phir `01_AGENT_LOG.md` ki **aakhri entry** parhein aur us ke
@@ -32,7 +32,8 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 7. **Admin review** — recording + AI ke sawal + MCQ natija; Pass / Fail + fail ki wajah (optional,
    student ko nazar aaye). Natija declare hote hi recording khud delete.
 8. **Fail** → usi fees mein ek dafa dobara test; admin kisi khas soorat mein band kar sake.
-9. **Purana record** — admin kisi tareekh se purane tests ka record delete kar sake.
+9. **Purana record** — admin kisi tareekh se purane tests ka record delete kar sake. (2026-12-20 se: sirf
+   recording aur sawal / jawab delete; test ka khulasa, students, payments aur certificates mehfooz.)
 10. AI = system ki pehle se maujood key (`SiteSettings.botProvider/botModel/botApiKey`).
 11. Testing + ready-to-deploy + ye log.
 12. **Levels (2026-12-17)** — diploma test ke 5 level: 1 aasaan … 5 sab se mushkil; sawal bhi 1 mein
@@ -95,12 +96,13 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 | Hissa | File |
 | --- | --- |
 | Schema | `prisma/schema.prisma` (AiTest* models + `AiTestCertificate`), migrations `20261216120000_ai_test_module`, `20261217120000_ai_test_levels`, `20261220120000_kabiliq_upgrade` |
-| Lib | `src/lib/ai-test/{settings,session,state,questions,levels,storage,discount,texts,attempts,dashboard,http,parse}.ts` |
+| Lib | `src/lib/ai-test/{settings,session,state,questions,levels,storage,discount,texts,attempts,dashboard,http,parse,catalog}.ts` (`catalog.ts`: chalu programs + shoba + namoone ka certificate) |
 | Zabanen | `src/lib/ai-test/i18n/{index,en,ur,ar}.ts` (dictionary; `en.ts` = dhancha), `i18n-server.ts` (cookie `kq_lang`), `content.ts` (admin mawaad ke `i18n` tarjume: `pickText` / `mergeI18n`), client `portal/PortalProvider.tsx` (`useT`, `useLocale`), `portal/LanguageSwitcher.tsx` |
 | Naam / raaste | `src/lib/ai-test/{names,portal-server,portal-client}.ts`; `/kabiliq/*` → andar `/ai-test/*` (middleware), purana `/ai-test/*` → 308 |
 | Certificate | lib `src/lib/ai-test/{certificates,certificate-code,pdf}.ts`; UI `src/components/ai-test/certificate/{draw.ts,CertificateCard.tsx,fonts.ts}`; verify pages `src/app/ai-test/verify/**`; admin API `api/admin/ai-test/certificates/**`, tab `admin/CertificatesTab.tsx` |
 | Auto-translate | `api/admin/ai-test/translate`, `admin/shared.tsx` `TranslationEditor` |
-| SEO | `src/lib/ai-test/{seo,locale-path}.ts`; routes `src/app/ai-test/{robots.txt,sitemap.xml,manifest.webmanifest,og-image.png,icon/[size]}/route.ts(x)`; `privacy/page.tsx`; fonts `portal/fonts.ts`; home ka namoona `portal/SampleCertificate.tsx` |
+| SEO | `src/lib/ai-test/{seo,locale-path}.ts` (index hone wale pages, mulk → zaban); routes `src/app/ai-test/{robots.txt,sitemap.xml,manifest.webmanifest,og-image.png,icon/[size]}/route.ts(x)`; `privacy/page.tsx`; fonts `portal/fonts.ts`; home ka namoona `portal/SampleCertificate.tsx` |
+| Design | `portal/{css,styles}.ts` (design system), `portal/marketing.tsx` (mushtarka hisse), `portal/HeroVisual.tsx`, `portal/SiteNav.tsx` (menu, mobile menu, zaban ka mashwara), `portal/AuthAside.tsx`, `portal/SampleShowcase.tsx`; pages `src/app/ai-test/{guidelines,programs,certificate,faq}/page.tsx` |
 | Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
 | Middleware | `src/middleware.ts` (domain rewrite / redirect) |
 | Student API | `src/app/api/ai-test/**` |
@@ -151,7 +153,9 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 
 - `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
   groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF,
-  zaban ke URL, hreflang / canonical, sakht qaide + AI jaiza) — 153 checks.
-- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 139 checks (levels, level 5
+  zaban ke URL, mulk → zaban, hreflang / canonical, SEO ke matn ki lambai, shoba (medical / technical),
+  sakht qaide + AI jaiza) — 191 checks.
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 180 checks (levels, level 5
   ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh,
-  SEO: zaban ke URL, robots / sitemap / share image / JSON-LD).
+  medical diploma ki line, mulk ke hisaab se zaban (QR link bhi), naye pages, SEO: robots / sitemap /
+  share image / JSON-LD / favicon, purge = sirf recording + sawal / jawab).

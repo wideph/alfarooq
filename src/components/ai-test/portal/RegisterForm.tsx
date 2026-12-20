@@ -4,10 +4,12 @@ import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, IdCard } from "lucide-react";
+import { RegisterAside } from "@/components/ai-test/portal/AuthAside";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
 import {
   Alert,
+  AuthShell,
   Card,
   Field,
   PageShell,
@@ -28,7 +30,8 @@ const MIN_PASSWORD = 6;
 
 function Stepper({ step, labels }: { step: number; labels: string[] }) {
   return (
-    <ol className="mb-8 grid grid-cols-3 gap-2">
+    // Bari screen par yahi qadam saath wale panel mein hain (AuthAside).
+    <ol className="mb-8 grid grid-cols-3 gap-2 lg:hidden">
       {labels.map((label, index) => {
         const number = index + 1;
         const done = number < step;
@@ -179,9 +182,11 @@ export default function RegisterForm({
   ];
 
   return (
-    <PageShell>
+    <AuthShell aside={<RegisterAside step={step} />}>
       <Card>
-        <Title sub={t.register.subtitle}>{t.register.title}</Title>
+        <div className="lg:hidden">
+          <Title sub={t.register.subtitle}>{t.register.title}</Title>
+        </div>
         <Stepper step={step} labels={labels} />
 
         {step === 1 && (
@@ -210,15 +215,15 @@ export default function RegisterForm({
                 />
               </Field>
             </div>
-            <p className="flex items-start gap-2.5 rounded-2xl bg-teal-50/70 p-3.5 text-sm leading-7 text-teal-900">
+            <p className="flex items-start gap-2.5 rounded-2xl border border-teal-200/70 bg-teal-50/70 p-3.5 text-sm leading-7 text-teal-900">
               <IdCard className="mt-1 h-5 w-5 shrink-0 text-teal-700" />
               {t.register.idNote}
             </p>
 
-            <label className="flex items-center gap-2 text-sm font-semibold text-teal-800">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-teal-800">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-teal-700"
+                className="h-5 w-5 shrink-0 accent-teal-700"
                 checked={showNative}
                 onChange={(e) => setShowNative(e.target.checked)}
               />
@@ -335,7 +340,7 @@ export default function RegisterForm({
         {step === 3 && (
           <form onSubmit={submit} className="space-y-5" noValidate>
             <SectionLabel index={3}>{t.register.stepAccount}</SectionLabel>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="rounded-2xl border border-slate-200 bg-[#F7F9FC] p-4 text-sm">
               <p className="mb-3 text-xs font-bold text-slate-500">{t.register.review}</p>
               <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                 {summary.map(([label, value]) => (
@@ -394,14 +399,14 @@ export default function RegisterForm({
                 {t.register.submit}
               </PrimaryButton>
             </div>
-            <p className="text-sm">
-              <Link href={href("/login")} className="font-semibold text-teal-700 hover:underline">
-                {t.register.haveAccount}
-              </Link>
-            </p>
           </form>
         )}
+        <p className="mt-6 border-t border-slate-100 pt-5 text-sm">
+          <Link href={href("/login")} className="kq-link">
+            {t.register.haveAccount}
+          </Link>
+        </p>
       </Card>
-    </PageShell>
+    </AuthShell>
   );
 }

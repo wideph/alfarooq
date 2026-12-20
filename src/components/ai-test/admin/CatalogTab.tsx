@@ -45,6 +45,23 @@ type Preview = {
 
 const NAME_FIELD = [{ key: "name", label: "Naam" }];
 
+// Diploma ka shoba (i18n JSON ke andar "field") — medical ke certificate par "ye license nahi" wali line chhapti hai.
+type ProgramField = "technical" | "medical";
+function fieldOf(i18n: unknown): ProgramField {
+  return i18n && typeof i18n === "object" && (i18n as { field?: unknown }).field === "medical" ? "medical" : "technical";
+}
+const FIELD_HINT =
+  "Medical: is diploma ke certificate, verify page aur student ke dashboard par ye line aati hai ke certificate license / qanooni practice ki ijazat nahi. Technical: ye line nahi aati.";
+
+function FieldSelect({ value, onChange, className = "" }: { value: ProgramField; onChange: (value: ProgramField) => void; className?: string }) {
+  return (
+    <select className={`${input} w-auto ${className}`} value={value} onChange={(event) => onChange(event.target.value as ProgramField)} title={FIELD_HINT}>
+      <option value="technical">Technical</option>
+      <option value="medical">Medical / sehat</option>
+    </select>
+  );
+}
+
 // Teeno zabanon ke naam (khali = asal naam) — save ke liye.
 function nameBody(map: LangMap) {
   return Object.fromEntries(ADMIN_LOCALES.map((locale) => [locale, { name: map[locale]?.name || "" }]));
@@ -76,6 +93,8 @@ function moved<T extends { id: string }>(list: T[], index: number, delta: number
 export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; notify: Notify }) {
   const [diplomas, setDiplomas] = useState<Diploma[] | null>(null);
   const [newDiploma, setNewDiploma] = useState("");
+  const [newField, setNewField] = useState<ProgramField>("technical");
+  const [editField, setEditField] = useState<ProgramField>("technical");
   const [newTech, setNewTech] = useState<Record<string, string>>({});
   const [editDiploma, setEditDiploma] = useState<Diploma | null>(null);
   const [editTech, setEditTech] = useState<Technology | null>(null);
@@ -146,12 +165,17 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
           onSubmit={(event) => {
             event.preventDefault();
             if (!newDiploma.trim()) return;
-            run(() => api("/api/admin/ai-test/diplomas", { method: "POST", body: { name: newDiploma } }), "Diploma type add").then(
-              (ok) => ok && setNewDiploma("")
+            run(() => api("/api/admin/ai-test/diplomas", { method: "POST", body: { name: newDiploma, field: newField } }), "Diploma type add").then(
+              (ok) => {
+                if (!ok) return;
+                setNewDiploma("");
+                setNewField("technical");
+              }
             );
           }}
         >
-          <input className={`${input} max-w-sm`} value={newDiploma} onChange={(event) => setNewDiploma(event.target.value)} placeholder="Naya diploma type (misal: DAE, DIT…)" />
+          <input className={`${input} max-w-sm`} value={newDiploma} onChange={(event) => setNewDiploma(event.target.value)} placeholder="Naya diploma type (misal: DAE, DIT, Nursing…)" />
+          <FieldSelect value={newField} onChange={setNewField} />
           <Btn kind="primary" type="submit" loading={busy}>
             <Plus className="h-4 w-4" /> Diploma add
           </Btn>
@@ -166,6 +190,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-base font-bold text-slate-900">{diploma.name}</h4>
+                {fieldOf(diploma.i18n) === "medical" ? <Badge tone="amber">Medical</Badge> : <Badge tone="blue">Technical</Badge>}
                 {!diploma.isActive && <Badge>Band</Badge>}
                 <span className="text-xs text-slate-500">{diploma._count.students} students</span>
               </div>
@@ -188,7 +213,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                 <Btn kind="ghost" onClick={() => run(() => api(`/api/admin/ai-test/diplomas/${diploma.id}`, { method: "PATCH", body: { isActive: !diploma.isActive } }))}>
                   {diploma.isActive ? "Band" : "Chalu"}
                 </Btn>
-                <Btn kind="ghost" title="Naam" onClick={() => { setEditDiploma(diploma); setEditName(diploma.name); setEditI18n(toLangMap(diploma.i18n)); }}>
+                <Btn kind="ghost" title="Naam / shoba" onClick={() => { setEditDiploma(diploma); setEditName(diploma.name); setEditField(fieldOf(diploma.i18n)); setEditI18n(toLangMap(diploma.i18n)); }}>
                   <Pencil className="h-4 w-4" />
                 </Btn>
                 <Btn kind="ghost" title="Delete" onClick={() => setDeleting({ kind: "diploma", id: diploma.id, name: diploma.name })}>
@@ -268,8 +293,15 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
       ))}
 
       {editDiploma && (
-        <Modal title="Diploma ka naam" onClose={() => setEditDiploma(null)} wide>
+        <Modal title="Diploma ka naam aur shoba" onClose={() => setEditDiploma(null)} wide>
           <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} />
+          <label className="mt-3 block text-sm">
+            <span className="mb-1 block font-semibold text-slate-700">Shoba</span>
+            <FieldSelect value={editField} onChange={setEditField} />
+            <span className="mt-1 block text-xs leading-5 text-slate-500">
+              {FIELD_HINT} Shoba badalne ke baad pehle se jari certificates par Certificates tab → &quot;Details refresh&quot; karein.
+            </span>
+          </label>
           <div className="mt-3">
             <TranslationEditor
               fields={NAME_FIELD}
@@ -284,7 +316,7 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
           <div className="mt-4 flex justify-end gap-2">
             <Btn onClick={() => setEditDiploma(null)}>Wapas</Btn>
             <Btn kind="primary" loading={busy} onClick={() =>
-              run(() => api(`/api/admin/ai-test/diplomas/${editDiploma.id}`, { method: "PATCH", body: { name: editName, i18n: nameBody(editI18n) } }), "Save").then((ok) => ok && setEditDiploma(null))
+              run(() => api(`/api/admin/ai-test/diplomas/${editDiploma.id}`, { method: "PATCH", body: { name: editName, field: editField, i18n: nameBody(editI18n) } }), "Save").then((ok) => ok && setEditDiploma(null))
             }>
               Save
             </Btn>

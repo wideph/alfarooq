@@ -481,7 +481,7 @@ export default function TestRunner() {
       <PageShell>
         <Card>
           <Alert kind="info">{blockedText}</Alert>
-          <Link href={href("/dashboard")} className="mt-4 inline-block font-semibold text-teal-700 hover:underline">
+          <Link href={href("/dashboard")} className="kq-link mt-4 inline-block">
             {t.test.goAccount}
           </Link>
         </Card>
@@ -637,7 +637,7 @@ export default function TestRunner() {
     return (
       <PageShell>
         {selfView}
-        <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="kq-shadow mb-5 rounded-2xl border border-slate-200/80 bg-white p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-slate-800">
               {phase === "confirm" ? t.test.finalStep : t.test.questionOf(step + 1, totalSteps)}
@@ -648,7 +648,7 @@ export default function TestRunner() {
             </span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${progress}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-[#0B1F3A] transition-all rtl:bg-gradient-to-l" style={{ width: `${progress}%` }} />
           </div>
         </div>
         {cameraLost && (
@@ -700,8 +700,10 @@ export default function TestRunner() {
                           role="radio"
                           aria-checked={selected}
                           onClick={() => chooseAnswer(mcqIndex, optionIndex)}
-                          className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-start transition ${
-                            selected ? "border-teal-600 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"
+                          className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-start transition ${
+                            selected
+                              ? "border-teal-600 bg-teal-50 shadow-[0_10px_24px_-14px_rgba(15,118,110,.6)]"
+                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                           }`}
                         >
                           <span
@@ -784,7 +786,7 @@ export default function TestRunner() {
         {upload.pending > 0 && <p className="mt-3 text-sm text-amber-700">{t.test.uploadIncomplete}</p>}
         <Link
           href={href("/dashboard")}
-          className="mt-6 inline-flex min-h-12 items-center justify-center rounded-2xl bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800"
+          className="kq-btn-brand mt-6 inline-flex min-h-12 items-center justify-center rounded-full px-7 py-3 font-semibold text-white"
         >
           {t.test.goAccount}
         </Link>

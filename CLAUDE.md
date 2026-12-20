@@ -34,8 +34,9 @@ Before touching anything under `src/app/office`, `src/app/api/office`,
 
 Public name is **Kabiliq Test** (portal `/kabiliq`, admin `/admin/kabiliq`, ur / en / ar, certificates
 with `/verify`); code keeps `ai-test` / `AiTest*` names. Never show "AI test" to students.
-Language is in the URL (`/en/...`, `/ar/...`, Urdu unprefixed) — build links with `getPortalBase()` /
-`usePortalHref()`, never hard-code paths.
+Language is in the URL (`/ur/...`, `/en/...`, `/ar/...`); a path without a language is "auto" and redirects by the
+visitor's own choice (cookie `kq_lang`) or country (Pakistan → Urdu, Arab countries → Arabic, rest → English) — build
+links with `getPortalBase()` / `usePortalHref()`, never hard-code paths.
 Before touching `src/app/ai-test`, `src/app/api/ai-test`, `src/app/api/admin/ai-test`,
 `src/lib/ai-test`, `src/components/ai-test` or the `AiTest*` models: read
 `docs/ai-test-module/00_PLAN.md` (+ `02_KABILIQ_UPGRADE.md`, `03_SEO_DESIGN.md`), then the **last entry** of `docs/ai-test-module/01_AGENT_LOG.md`

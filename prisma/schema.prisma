@@ -1109,6 +1109,8 @@ model AiTestDiplomaType {
   id           String             @id @default(cuid())
   name         String
   // Zaban ke hisab se naam (ikhtiyari): { ur: { name }, en: { name }, ar: { name } }.
+  // Shoba bhi yahin: field = "medical" (technical = key nahi) — medical diploma ke certificate par
+  // "ye license nahi" wali line (src/lib/ai-test/content.ts readProgramField).
   i18n         Json               @default("{}")
   sortOrder    Int                @default(0)
   isActive     Boolean            @default(true)
@@ -1243,7 +1245,7 @@ model AiTestAttempt {
   language         String                 @default("")
   // in_progress | submitted | passed | failed
   status           String                 @default("in_progress")
-  // [{ question, expectedAnswer }]
+  // [{ question, expectedAnswer }] — "Purana record delete" ke baad [] (mcqs bhi []): sirf khulasa baqi.
   shortQuestions   Json
   // [{ question, options[], correctIndex }] — correctIndex kabhi client ko nahi.
   mcqs             Json
@@ -1298,14 +1300,14 @@ model AiTestLevel {
   level       Int      @id
   // Student ko dikhne wala naam, misal "لیول 1 — ابتدائی".
   name        String
-  // Student ke liye: kis qabiliyat wale ye level chunein.
+  // Pehle: student ke liye level ki wazahat. 2026-12-20 se istemal nahi hota (owner ne line hatwa di).
   studentNote String   @default("")
   // AI ke liye mushkil ki hidayat (sirf admin / AI).
   difficulty  String   @default("")
   shortCount  Int      @default(5)
   mcqCount    Int      @default(5)
   isActive    Boolean  @default(true)
-  // Tarjume: { en: { name, studentNote }, ar: { name, studentNote } }.
+  // Tarjume: { en: { name }, ar: { name } }.
   i18n        Json     @default("{}")
   updatedAt   DateTime @updatedAt
 }
@@ -1328,7 +1330,7 @@ model AiTestCertificate {
   diplomaTypeName  String
   technologyName   String
   level            Int?
-  // { ur: { diploma, technology, level }, en: {...}, ar: {...} } — jari karte waqt ke naam.
+  // { ur: { diploma, technology, level }, en: {...}, ar: {...}, field?: "medical" } — jari karte waqt ke naam + shoba.
   i18n             Json           @default("{}")
   issuedAt         DateTime       @default(now())
   // valid | revoked

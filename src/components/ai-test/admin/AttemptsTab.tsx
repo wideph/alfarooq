@@ -273,6 +273,8 @@ function AttemptReview({
 
   const eventFor = (type: string, index: number) =>
     attempt?.events.find((event) => event.type === type && event.index === index) || null;
+  // "Purana record delete" ke baad: sawal / jawab aur recording nahi — khulasa, score, natija mehfooz.
+  const purged = Boolean(attempt && attempt.shortQuestions.length === 0 && attempt.mcqs.length === 0);
 
   return (
     <Modal title="Test review" onClose={onClose} wide>
@@ -325,7 +327,14 @@ function AttemptReview({
             {attempt.incomplete && <Badge tone="amber">Kuch jawab khali / test adhoora</Badge>}
           </div>
 
-          <section>
+          {purged && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+              Is test ki <b>recording aur sawal / jawab</b> &quot;Purana record delete&quot; se hata diye gaye hain. Test ka khulasa, score, natija
+              {attempt.certificate ? ", certificate" : ""} aur student / payment ka record mehfooz hai.
+            </div>
+          )}
+
+          <section className={purged ? "hidden" : undefined}>
             <h4 className="mb-2 font-bold text-slate-900">Recording</h4>
             {attempt.recordingDeleted ? (
               <Empty>Natija declare hone par recording delete ho chuki hai.</Empty>
@@ -352,7 +361,7 @@ function AttemptReview({
             )}
           </section>
 
-          <section>
+          <section className={purged ? "hidden" : undefined}>
             <h4 className="mb-2 font-bold text-slate-900">Short sawal (jawab recording mein awaz se)</h4>
             <ol className="space-y-3">
               {attempt.shortQuestions.map((item, index) => {
@@ -385,7 +394,7 @@ function AttemptReview({
             </ol>
           </section>
 
-          <section>
+          <section className={purged ? "hidden" : undefined}>
             <h4 className="mb-2 font-bold text-slate-900">MCQs</h4>
             <ol className="space-y-3">
               {attempt.mcqs.map((mcq, index) => {
@@ -497,7 +506,7 @@ function AttemptReview({
 
 function PurgeBox({ notify, onDone }: { notify: Notify; onDone: () => void }) {
   const [before, setBefore] = useState("");
-  const [preview, setPreview] = useState<{ total: number; pendingReview: number; inProgress: number } | null>(null);
+  const [preview, setPreview] = useState<{ total: number; pendingReview: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -525,7 +534,7 @@ function PurgeBox({ notify, onDone }: { notify: Notify; onDone: () => void }) {
         deleted += data.deleted;
         if (data.remaining === 0 || data.deleted === 0) break;
       }
-      notify(`${deleted} purane tests ka record delete ho gaya`);
+      notify(`${deleted} purane tests ki recording aur sawal / jawab delete ho gaye — natije, payments aur certificates mehfooz hain`);
       setPreview(null);
       onDone();
     } catch (err) {
@@ -542,8 +551,8 @@ function PurgeBox({ notify, onDone }: { notify: Notify; onDone: () => void }) {
         <Trash2 className="h-4 w-4" /> Purana record delete
       </h4>
       <p className="mb-3 text-xs text-slate-600">
-        Chuni hui tareekh se <b>pehle</b> ke tamam tests (sawal, jawab, score, recording) delete. Students, payments aur un ka aakhri
-        natija rehta hai.
+        Chuni hui tareekh se <b>pehle</b> ke tests ki sirf <b>recording</b> aur <b>sawal / jawab</b> delete hote hain. Students ka data,
+        payments ka record, natije (score samait) aur certificates <b>mehfooz</b> rehte hain. Jari test nahi chhere jate.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <input
@@ -560,22 +569,28 @@ function PurgeBox({ notify, onDone }: { notify: Notify; onDone: () => void }) {
         </Btn>
         {preview && preview.total > 0 && (
           <Btn kind="danger" onClick={() => setConfirming(true)}>
-            {preview.total} delete karein
+            Recording + sawal / jawab delete karein ({preview.total})
           </Btn>
         )}
       </div>
       {preview && (
         <p className="mt-2 text-sm text-slate-700">
-          {preview.total} tests milay
-          {preview.pendingReview > 0 && <> — un mein {preview.pendingReview} ka review abhi baqi hai</>}
-          {preview.inProgress > 0 && <>, {preview.inProgress} jari</>}.
+          {preview.total === 0 ? "Is tareekh se pehle delete karne ko kuch nahi" : `${preview.total} tests ki recording / sawal-jawab milay`}
+          {preview.pendingReview > 0 && (
+            <>
+              {" "}
+              — un mein <b>{preview.pendingReview}</b> ka review abhi baqi hai (delete ke baad un ka review nahi ho sakega, pehle natija de dein)
+            </>
+          )}
+          .
         </p>
       )}
       {confirming && (
         <ConfirmBox
           text={
             <>
-              {before} se pehle ke <b>{preview?.total}</b> tests ka record hamesha ke liye delete ho jayega. Jari rakhein?
+              {before} se pehle ke <b>{preview?.total}</b> tests ki recording aur sawal / jawab hamesha ke liye delete ho jayenge. Students,
+              payments, natije aur certificates rahenge. Jari rakhein?
             </>
           }
           confirmLabel="Delete"

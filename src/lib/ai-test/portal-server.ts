@@ -3,8 +3,8 @@ import { isLocale } from "@/lib/ai-test/i18n";
 import { PORTAL_LOCALE_HEADER, localePrefix } from "@/lib/ai-test/locale-path";
 
 // Portal ke links ka shuru (middleware "x-ai-test-base" + "x-kq-lang" headers bhejta hai):
-//   test domain (kabiliq.com)  → ""          → "/register", English "/en/register"
-//   main domain                → "/kabiliq"  → "/kabiliq/register", Arabic "/kabiliq/ar/register"
+//   test domain (kabiliq.com)  → ""          → "/ur/register", English "/en/register"
+//   main domain                → "/kabiliq"  → "/kabiliq/ur/register", Arabic "/kabiliq/ar/register"
 // Andar ka raasta hamesha /ai-test/... hai (src/app/ai-test), visitor ko nazar nahi aata.
 export const PUBLIC_PORTAL_PREFIX = "/kabiliq";
 
@@ -15,7 +15,7 @@ export async function getPortalRawBase(): Promise<string> {
   return PUBLIC_PORTAL_PREFIX;
 }
 
-// Links ke liye: raw base + is request ki zaban ("/en", "/kabiliq/ar"...).
+// Links ke liye: raw base + is request ki zaban ("/ur", "/en", "/kabiliq/ar"...).
 export async function getPortalBase(): Promise<string> {
   const list = await headers();
   const raw = list.get("x-ai-test-base") === "root" ? "" : PUBLIC_PORTAL_PREFIX;
@@ -43,7 +43,8 @@ export async function getRequestOrigin(): Promise<string> {
 }
 
 // Certificate / QR ka poora link: admin ka test domain (https://kabiliq.com),
-// warna isi request ka host + /kabiliq. (Zaban ke baghair — link hamesha chalta hai.)
+// warna isi request ka host + /kabiliq. Zaban ke baghair ("auto") — kholne wale ke
+// mulk / pasand ki zaban mein khulta hai (Pakistan → Urdu, Arab mumalik → Arabic, baqi → English).
 export async function getPublicPortalUrl(testDomain: string): Promise<string> {
   if (testDomain) return `https://${testDomain}`;
   const origin = await getRequestOrigin();

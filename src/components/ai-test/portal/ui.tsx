@@ -8,27 +8,21 @@ import { inputClass, primaryLinkClass, secondaryLinkClass } from "@/components/a
 // Client components purane import ke saath chalte rahein.
 export { inputClass, primaryLinkClass, secondaryLinkClass };
 
-// Kabiliq portal ka UI kit (naya design). RTL / LTR dono: sirf logical classes
+// Kabiliq portal ka UI kit. RTL / LTR dono: sirf logical classes
 // (ms / me / ps / pe / start / end / text-start).
 
 export function PageShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  return <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 py-8 sm:py-12`}>{children}</div>;
+  return <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-3xl"} px-4 py-8 sm:px-6 sm:py-12`}>{children}</div>;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <section
-      className={`rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] sm:p-8 ${className}`}
-    >
-      {children}
-    </section>
-  );
+  return <section className={`kq-shadow rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 ${className}`}>{children}</section>;
 }
 
 export function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="kq-display text-2xl text-slate-900 sm:text-3xl">{children}</h1>
+      <h1 className="kq-display text-2xl text-[#0B1F3A] sm:text-[1.75rem]">{children}</h1>
       {sub && <p className="mt-2 text-sm leading-7 text-slate-600 sm:text-base">{sub}</p>}
     </div>
   );
@@ -38,9 +32,7 @@ export function SectionLabel({ index, children }: { index?: number; children: Re
   return (
     <div className="mb-4 flex items-center gap-3">
       {index !== undefined && (
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-700 text-xs font-bold text-white">
-          {index}
-        </span>
+        <span className="kq-num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-xs font-bold text-teal-200">{index}</span>
       )}
       <h2 className="text-base font-bold text-slate-900">{children}</h2>
       <span className="h-px flex-1 bg-slate-200" />
@@ -64,12 +56,7 @@ export function PrimaryButton({
   className?: string;
 }) {
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled || loading}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 text-base font-semibold text-white shadow-sm shadow-teal-900/20 transition hover:bg-teal-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
-    >
+    <button type={type} onClick={onClick} disabled={disabled || loading} className={`${primaryLinkClass} ${className}`}>
       {loading && <Loader2 className="h-5 w-5 animate-spin" />}
       {children}
     </button>
@@ -88,17 +75,11 @@ export function SecondaryButton({
   className?: string;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 ${className}`}
-    >
+    <button type="button" onClick={onClick} disabled={disabled} className={`${secondaryLinkClass} disabled:opacity-60 ${className}`}>
       {children}
     </button>
   );
 }
-
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -109,7 +90,6 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
     </label>
   );
 }
-
 
 export function Alert({
   kind = "error",
@@ -170,7 +150,7 @@ export function BankDetails({ bank }: { bank: BankInfo }) {
         {filled.map(([label, value]) => (
           <div key={label} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
             <dt className="text-sm text-slate-600">{label}</dt>
-            <dd dir="ltr" className="select-all font-mono text-base font-bold tracking-wide text-slate-900">
+            <dd dir="ltr" className="select-all break-all font-mono text-base font-bold tracking-wide text-slate-900">
               {value}
             </dd>
           </div>
@@ -189,6 +169,27 @@ export function Spinner() {
   return (
     <div className="flex justify-center py-24">
       <Loader2 className="h-8 w-8 animate-spin text-teal-700" />
+    </div>
+  );
+}
+
+// Login / register: bari screen par ek taraf brand ka gehra panel, doosri taraf form.
+export function AuthShell({ aside, children }: { aside: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-auto grid w-full max-w-[76rem] gap-8 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:items-start lg:gap-12 lg:py-14">
+      <aside className="relative isolate hidden overflow-hidden rounded-[2rem] bg-[#0B1F3A] p-9 text-white lg:sticky lg:top-24 lg:block xl:p-10">
+        <div
+          className="absolute inset-0 -z-10"
+          style={{
+            backgroundImage:
+              "radial-gradient(30rem 22rem at 100% 0%, rgba(20,184,166,.32), transparent 62%), radial-gradient(26rem 20rem at 0% 100%, rgba(224,168,46,.18), transparent 60%)",
+          }}
+          aria-hidden
+        />
+        <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.06]" aria-hidden />
+        {aside}
+      </aside>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

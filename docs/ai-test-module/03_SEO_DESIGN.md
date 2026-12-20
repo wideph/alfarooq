@@ -1,4 +1,4 @@
-# Kabiliq Test — SEO + design (2026-12-21)
+# Kabiliq Test — SEO + design (2026-12-20)
 
 Owner: "is ke SEO ki tamam tarteeb karo", "design — khas tor par Urdu — aisa ho ke har banda kahe
 wao, jaise kisi international idare ki website", aur "international standard ke liye mujhe kya karna
@@ -8,14 +8,14 @@ chahiye" (jawab: §4). Pehle ke faisle: `02_KABILIQ_UPGRADE.md`.
 
 | Cheez | Kaise | File |
 |-------|-------|------|
-| Har zaban ka apna address | Urdu `/`, English `/en`, Arabic `/ar` (+ wahi page: `/en/verify`…). Main domain par `/kabiliq/en/...`. `/ur/...` → 308 bina prefix. Cookie `kq_lang` en / ar + bina prefix → 307 us zaban par (crawler ke paas cookie nahi → Urdu). Prefix wale page par cookie khud set (API ke paighamat usi zaban mein). | `src/middleware.ts` (`portalPage`), `src/lib/ai-test/locale-path.ts` |
-| Zaban kahan se | Pages: header `x-kq-lang` (URL); API: cookie. Links: `getPortalBase()` / `usePortalHref()` zaban ka prefix khud lagate hain. Switcher asal `<a href>` (poora page naye address par); test ke dauran chhupa. | `i18n-server.ts`, `portal-server.ts`, `portal/PortalProvider.tsx`, `portal/LanguageSwitcher.tsx` |
-| Canonical + hreflang | Index hone wale pages (home, `/verify`, `/privacy`) par canonical aur `ur` / `en` / `ar` / `x-default` (= Urdu). Origin = request ka host (kabiliq.com → Vercel www par bhejta hai, is liye canonical www). | `src/lib/ai-test/seo.ts` (`portalMetadata`) |
-| Index kya hota hai | Sirf test domain par: home, verify form, privacy (teeno zabanen). Baqi (login, register, dashboard, test, verify natije) `noindex` (header + meta). Main domain ka `/kabiliq` hamesha noindex. | middleware `isIndexablePortalPath`, `seo.ts` |
-| robots.txt / sitemap.xml | Test domain ki apni (pehle main website ki aati thi). Sitemap: 3 pages × 3 zabanen + hreflang. | `src/app/ai-test/robots.txt/route.ts`, `sitemap.xml/route.ts`, middleware `PORTAL_ROOT_FILES` |
+| Har zaban ka apna address | Urdu `/ur`, English `/en`, Arabic `/ar` (+ wahi page: `/en/verify`…). Main domain par `/kabiliq/en/...`. **Bina zaban ka address (`/`, `/verify/KQ-…`) "auto"** → 307 us zaban par: visitor ki khud chuni zaban (cookie `kq_lang`), warna mulk (§6). Zaban wale address kabhi redirect nahi hote. | `src/middleware.ts` (`portalPage`), `src/lib/ai-test/locale-path.ts` |
+| Zaban kahan se | Pages: header `x-kq-lang` (URL); API: jis page se request aayi us ka address (Referer), warna cookie. Links: `getPortalBase()` / `usePortalHref()` zaban ka prefix khud lagate hain. Switcher asal `<a href>` (poora page naye address par; click par cookie); test ke dauran chhupa. | `i18n-server.ts`, `portal-server.ts`, `portal/PortalProvider.tsx`, `portal/LanguageSwitcher.tsx` |
+| Canonical + hreflang | Index hone wale pages par canonical (apna zaban wala address) aur `ur` / `en` / `ar` / `x-default` (= bina zaban ka "auto" address). Origin = request ka host (kabiliq.com → Vercel www par bhejta hai, is liye canonical www). | `src/lib/ai-test/seo.ts` (`portalMetadata`) |
+| Index kya hota hai | Sirf test domain par: home, `/programs`, `/certificate`, `/guidelines`, `/faq`, verify form, privacy (teeno zabanen) — ek hi list `PORTAL_INDEXABLE_PATHS`. Baqi (login, register, dashboard, test, verify natije) `noindex` (header + meta). Main domain ka `/kabiliq` hamesha noindex. | `locale-path.ts`, middleware, `seo.ts` |
+| robots.txt / sitemap.xml | Test domain ki apni (pehle main website ki aati thi). Sitemap: 7 pages × 3 zabanen (21) + hreflang. | `src/app/ai-test/robots.txt/route.ts`, `sitemap.xml/route.ts`, middleware `PORTAL_ROOT_FILES` |
 | Title / description | Har zaban ka alag (`t.seo.*`); title ≤ 65, description ≤ 200 huroof (test mein check). | `i18n/{en,ur,ar}.ts` |
 | Share card | Open Graph + Twitter `summary_large_image`; tasveer `/og-image.png` (1200×630, `next/og`, sirf Latin huroof). | `src/app/ai-test/og-image.png/route.tsx` |
-| Structured data | Home par JSON-LD: `Organization`, `WebSite`, `FAQPage`. | `src/app/ai-test/page.tsx` |
+| Structured data | Home: `Organization` (+ logo), `WebSite`, `WebPage`. `/faq`: `FAQPage`. Andar ke pages: `BreadcrumbList`. | `page.tsx`, `faq/page.tsx`, `seo.ts` (`breadcrumbLd`) |
 | Icons / manifest | SVG icon + PNG `/icon/{48,96,180,192,512}` + `/manifest.webmanifest`, theme colour navy. | `icon/[size]/route.tsx`, `manifest.webmanifest/route.ts` |
 | `<html lang>` | Root layout ka `lang="ur"`; portal ek chhoti script se apni zaban lagata hai. | `src/app/ai-test/layout.tsx` |
 | Search Console | DNS (TXT) tasdeeq behtar. Meta tag chahiye to Vercel env: `KABILIQ_GOOGLE_SITE_VERIFICATION`, `KABILIQ_BING_SITE_VERIFICATION`. | layout `generateMetadata` |
@@ -45,7 +45,7 @@ password hash, recording natije ke baad delete, verify page par kya dikhta hai, 
 (session + zaban), kaun dekhta hai, durusti / delete ke liye email (Settings ka reset email).
 **Owner / wakeel ek dafa parh lein**; matn badlein to `UPDATED_AT` bhi.
 
-## 3a. 2026-12-21 (shaam): shanakht, sawalon ka mayaar, certificate, search engines
+## 3a. 2026-12-20 (baad mein): shanakht, sawalon ka mayaar, certificate, search engines
 
 - **Shanakhti card camera par (lazmi)**: `TestRunner` mein naya marhala `idcheck` — notice ke baad, sawalon se
   pehle; 10 second ka timer, bari tasveer + card ka khaka; event `{type:"id"}` recording mein (har hisse /
@@ -78,7 +78,7 @@ rabta, About); Terms + refund policy (wakeel); test ka fanni mayaar (pass ka lik
 do examiner, sawalon ki jaanch); shanakht ki tasdeeq (CNIC); idaron se tasleem / MoU; apna email
 (`@kabiliq.com`); `kabiliq.com` → `www` ek hi rakhna.
 
-## 5. 2026-12-22: naya nishan, naqsh, certificate v3, mobile, technical + medical
+## 5. 2026-12-20: naya nishan, naqsh, certificate v3, mobile, technical + medical
 
 - **Nishan (logo)**: chhe-kona hata diya → gol kinaron wala navy → teal tile, safed "K", upar sunehri "✓" nishan.
   Ek hi paimaish (`portal/Logo.tsx`: `LOGO_TILE`, `LOGO_K_PATH`, `LOGO_BADGE`, `LOGO_CHECK_PATH`) favicon
@@ -97,3 +97,85 @@ do examiner, sawalon ki jaanch); shanakht ki tasdeeq (CNIC); idaron se tasleem /
 - **Mobile**: test mein apni tasveer ab upar chipki hui patti (sawal nahi dhakti), screen wake-lock (test ke
   dauran phone ki screen band nahi hoti), hero ka eyebrow chhota; 390px par ur / en / ar mein home, register,
   dashboard, verify — koi cheez screen se bahar nahi. Recorder iPhone (mp4) aur Android (webm) dono ke liye.
+
+## 6. 2026-12-20 (raat): naya design + saada dhancha, mulk ke hisaab se zaban, Google mein nishan
+
+Owner: "design ko super duper karo — top skill testing websites se behtar; itna aasaan ke pehli nazar mein samajh aa
+jaye; jo cheez home par bojh ho usay alag page par le jao". Saath: medical wali line sirf medical diploma par; levels ki
+wazahati line har jagah se khatam; purana record delete mein sirf recording + sawal / jawab; Google mein logo aur dilkash
+title / description; mulk ke hisaab se zaban (certificate ki jaanch bhi); Google Analytics ka poocha.
+
+### 6.1 Dhancha (kaun si cheez kahan)
+
+| Page | Kya hai | File |
+|------|---------|------|
+| Home `/` | 6 hisse, har ek ki ek baat: hero (kya hai + do raaste: "Registration shuru karein" / "Certificate ki tasdeeq") → 4 qadam + "test ke din kya chahiye" → certificate ka namoona + wahin tasdeeq ka khana → programs + levels (mukhtasar) → Kyun Kabiliq → 5 sawal → dawat. Mobile par neeche chipka hua button (thora scroll ke baad). | `src/app/ai-test/page.tsx` |
+| `/guidelines` | **Hidayat** (admin ki likhi) + shanakhti card + test ke din ki zarooriyat → "Maine parh li — aage barhein" (register). Home ka "Registration shuru karein" yahin lata hai. | `guidelines/page.tsx` |
+| `/programs` | Tamam programs (Technical / Medical alag) + 5 levels (bari screen par seerhi, mobile par satrein). | `programs/page.tsx` |
+| `/certificate` | Asal renderer ka namoona (teeno zabanon ke button), certificate par kya darj hota hai, tasdeeq ke 3 qadam + form, medical ki wazahat. | `certificate/page.tsx`, `portal/SampleShowcase.tsx` |
+| `/faq` | Tamam 10 sawal (home par sirf 5) + rabte ka email + `FAQPage` JSON-LD. | `faq/page.tsx` |
+
+Header: Tareeqa (home ka hissa) · Programs · Certificate · Sawalat · tasdeeq · zaban · Log in / Register. Mobile /
+tablet par ek "menu" button (bare links, buttons, zabanen). Test (`/test`) ke dauran sirf nishan — links, logout aur
+footer chhup jate hain (`HideDuringTest`).
+
+### 6.2 Design system
+
+- `portal/css.ts` (`PORTAL_CSS`, layout ke `<style>` mein — Tailwind layers se bahar): type scale `kq-h1 / kq-hpage /
+  kq-h2 / kq-h3`, `kq-lead`, `kq-prose`, `kq-num`; naqsh `kq-pattern` (safed) / `kq-pattern-ink` (navy) / `kq-dots`;
+  saye `kq-shadow`, `kq-shadow-lg`; **`kq-btn-brand`** (logo wala navy → teal, hover par rang sarakta hai); harkat
+  `kq-rise`, `kq-reveal`, `kq-float`, `kq-sheet`, header ka saya aur mobile button scroll ke saath
+  (`animation-timeline`, jahan browser de); `prefers-reduced-motion` par sab band.
+- `portal/styles.ts`: `WRAP` (76rem), gol (pill) buttons — `primaryLinkClass`, `secondaryLinkClass`, gehre pas-manzar ke
+  `onDark*`, `inputClass`, `cardClass`.
+- English surkhiyan ab **Fraunces** (serif, `--font-kq-serif`) — certificate jaisa bawaqar; Urdu Nastaliq, Arabic Kufi wahi.
+- Hero roshan (pehle gehra navy tha): surkhi ka pehla jumla navy, doosra teal (admin ka likha matn bhi `splitHeadline`
+  se), tasveer `portal/HeroVisual.tsx` — certificate + phone par camera wala test + "tasdeeq shuda" + teen zabanen
+  (sab HTML / CSS, cqw units).
+- Mushtarka hisse `portal/marketing.tsx` (SectionHeading, PageHero, CtaBand, FaqList, LevelRows, LevelStairs,
+  ProgramCard, IdCallout, NeedList, MedicalNote, MoreLink); header ke client hisse `portal/SiteNav.tsx`.
+- Login / register: bari screen par saath gehra panel (`AuthShell` + `portal/AuthAside.tsx`; register ke 3 qadam wahin).
+  Dashboard: gehra header (naam), maloomat ke khaane, lakeer wali timeline. Level chunna: mobile par satrein, bari
+  screen par khaane (`LevelPicker`).
+
+### 6.3 Mulk ke hisaab se zaban
+
+- `locale-path.ts`: `localeForCountry` (PK → ur; Arab League ke 22 mumalik → ar; baqi → en), `pickAutoLocale`
+  (1. cookie `kq_lang` = visitor ki **khud chuni** zaban, 2. mulk — Vercel ka header `x-vercel-ip-country`,
+  3. browser ki zaban, 4. Urdu).
+- Middleware: bina zaban ka address → 307 `/<zaban>/...` (`Cache-Control: no-store`). Certificate ke QR / verify links
+  bina zaban ke hain (`https://kabiliq.com/verify/KQ-…`) — is liye **certificate ki jaanch bhi usi mulk ki zaban mein
+  khulti hai**. `/ur/...`, `/en/...`, `/ar/...` kabhi redirect nahi hote (search engine teeno ko alag parhta hai;
+  `x-default` = bina zaban ka address).
+- Cookie ab sirf visitor ke chunne par lagti hai (zaban ka button / mashware ki patti) — pehle har page khud laga deta tha.
+- Google ke natije se kisi doosri zaban ke page par aane wale ko upar halki patti: "یہ ویب سائٹ اردو میں دیکھیں"
+  (`LanguageSuggestion`; mulk ki zaban ≠ page ki zaban aur cookie na ho). Band karne par dobara nahi aati.
+
+### 6.4 Google mein nishan aur dilkash natije
+
+- Nishan: `<link rel="icon">` SVG + 48 / 96 / 192 PNG; `/favicon.ico` test domain par Kabiliq ka (pehle main website
+  ka aata tha); `/icon/<size>` par ab zaban ka redirect ya `noindex` nahi (Google sirf crawl / index ho sakne wali
+  tasveer dikhata hai); `Organization` JSON-LD mein `logo` (512 × 512). Google ko naya nishan dikhane mein chand din
+  se chand hafte lagte hain.
+- Title / description teeno zabanon mein naye (`i18n/*.ts` → `seo`): har page ka apna, title ≤ 65, description ≤ 200
+  huroof (logic test). Kaun si zaban ka natija dikhe — ye Google khud hreflang se karta hai (Urdu / Arabic / English).
+- Andar ke pages par `BreadcrumbList`, `/faq` par `FAQPage`.
+- **Google Analytics** abhi chalu nahi. Code tayyar: Vercel env `KABILIQ_GA_ID=G-…` lagate hi (sirf test domain par)
+  chalu, aur privacy page ka cookies wala jumla khud badal jata hai (`analyticsId`, `privacy.analytics`).
+
+### 6.5 Medical / technical, levels, purana record
+
+- **Shoba**: `AiTestDiplomaType.i18n` JSON ke andar `field: "medical"` (technical = key nahi) — koi migration nahi
+  (`content.ts`: `readProgramField`, `withProgramField`). Admin → Diploma / Technology: naya diploma banate waqt aur
+  "Naam / shoba" mein Technical / Medical. Certificate jari hote waqt shoba us ke snapshot (`AiTestCertificate.i18n`)
+  mein → `CertificateView.medical`.
+- "Ye certificate license … nahi" wali line ab **sirf medical diploma** ke certificate (tasveer / PDF), verify natije aur
+  dashboard par; technical par nahi. Ibarat bhi medical ke mutabiq. Footer / FAQ / `/certificate` / `/programs` par
+  medical ki aam wazahat. Diploma ka shoba baad mein badlein to purane certificates par "Details refresh".
+- **Levels**: level ke neeche wali wazahati line (`studentNote`) student ko kahin nahi dikhti aur admin Levels tab se bhi
+  hata di; DB ka column reh gaya (istemal nahi hota). Cards par ab level ka lafz (`splitLevelName`), mushkil ke nishan
+  aur sawalon ki tadaad.
+- **Purana record delete** (`attempts/purge`): ab sirf recording (files + rows) aur sawal / jawab / waqt ke nishan saaf
+  hote hain; test ka khulasa (student, level, tareekh, score, natija, wajah), students, payments aur certificates
+  mehfooz. Jari test nahi chhere jate. Saaf ho chuka test = `shortQuestions` aur `mcqs` dono `[]` (alag column nahi);
+  admin ke review mein us ki jagah ek note.

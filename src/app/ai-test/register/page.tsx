@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import RegisterForm from "@/components/ai-test/portal/RegisterForm";
 import SetupMissing from "@/components/ai-test/portal/SetupMissing";
+import { getActiveDiplomas } from "@/lib/ai-test/catalog";
 import { pickName } from "@/lib/ai-test/content";
 import { getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
@@ -22,36 +22,17 @@ export default async function KabiliqRegisterPage() {
   if (await getCurrentStudent().catch(() => null)) redirect(portalPath(base, "/dashboard"));
 
   try {
-    const [diplomas, settings, levels] = await Promise.all([
-      prisma.aiTestDiplomaType.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          i18n: true,
-          technologies: {
-            where: { isActive: true },
-            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-            select: { id: true, name: true, i18n: true },
-          },
-        },
-      }),
-      getResolvedAiTestSettings(),
-      getAllLevels(),
-    ]);
+    const [diplomas, settings, levels] = await Promise.all([getActiveDiplomas(), getResolvedAiTestSettings(), getAllLevels()]);
     return (
       <RegisterForm
-        diplomas={diplomas
-          .filter((diploma) => diploma.technologies.length > 0)
-          .map((diploma) => ({
-            id: diploma.id,
-            name: pickName(diploma.name, diploma.i18n, locale),
-            technologies: diploma.technologies.map((technology) => ({
-              id: technology.id,
-              name: pickName(technology.name, technology.i18n, locale),
-            })),
-          }))}
+        diplomas={diplomas.map((diploma) => ({
+          id: diploma.id,
+          name: pickName(diploma.name, diploma.i18n, locale),
+          technologies: diploma.technologies.map((technology) => ({
+            id: technology.id,
+            name: pickName(technology.name, technology.i18n, locale),
+          })),
+        }))}
         levels={publicLevels(levels, locale)}
         dataDisclaimer={localizedSettingsTexts(settings, locale).dataDisclaimer}
         resetEmail={settings.resetEmail}

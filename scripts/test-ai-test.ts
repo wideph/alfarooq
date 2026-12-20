@@ -19,7 +19,7 @@ import {
 import { DEFAULT_LEVELS, LEVEL_MCQ_MAX, levelText, parseLevel, publicLevels, resolveLevel } from "../src/lib/ai-test/levels";
 import { localizedSettingsTexts, normalizeTestDomain, resolveAiTestSettings } from "../src/lib/ai-test/settings";
 import { DICTS, LOCALES, formatDate, parseLocale } from "../src/lib/ai-test/i18n";
-import { mergeI18n, pickName, pickText, readI18n } from "../src/lib/ai-test/content";
+import { mergeI18n, pickName, pickText, readI18n, readProgramField, splitLevelName, withProgramField } from "../src/lib/ai-test/content";
 import { cleanName, isLatinName, isNativeName } from "../src/lib/ai-test/names";
 import {
   CERT_ALPHABET,
@@ -29,8 +29,20 @@ import {
 import { certificateView } from "../src/lib/ai-test/certificates";
 import { buildImagePdf, pdfString } from "../src/lib/ai-test/pdf";
 import { DEFAULT_TEXTS, TEST_LANGUAGE_TO_QUESTION } from "../src/lib/ai-test/texts";
-import { localePrefix, localizedPath, portalInnerPath, splitLocalePath } from "../src/lib/ai-test/locale-path";
-import { absoluteUrl, jsonLd, languageAlternates } from "../src/lib/ai-test/seo";
+import {
+  PORTAL_INDEXABLE_PATHS,
+  autoPath,
+  isPortalIndexablePath,
+  localeForCountry,
+  localeFromAcceptLanguage,
+  localeFromReferer,
+  localePrefix,
+  localizedPath,
+  pickAutoLocale,
+  portalInnerPath,
+  splitLocalePath,
+} from "../src/lib/ai-test/locale-path";
+import { absoluteUrl, breadcrumbLd, jsonLd, languageAlternates } from "../src/lib/ai-test/seo";
 import type { AiTestCertificate, AiTestSettings } from "@prisma/client";
 
 // Dictionary ka dhancha: har key ki qisam (string / function / array lambai).
@@ -220,7 +232,7 @@ async function main() {
   check("5 level, 1 se 5", DEFAULT_LEVELS.map((item) => item.level).join() === "1,2,3,4,5");
   check("parseLevel", parseLevel("3") === 3 && parseLevel(0) === null && parseLevel(6) === null && parseLevel("x") === null && parseLevel(2.5) === null);
   const custom = resolveLevel(
-    { level: 4, name: " ", studentNote: "Note", difficulty: "", shortCount: 0, mcqCount: 99, isActive: false, i18n: {} },
+    { name: " ", difficulty: "", shortCount: 0, mcqCount: 99, isActive: false, i18n: { en: { name: "Kept", studentNote: "purani wazahat" } } },
     4
   );
   check(
@@ -228,12 +240,23 @@ async function main() {
     custom.name === DEFAULT_LEVELS[3].name &&
       custom.difficulty === DEFAULT_LEVELS[3].difficulty &&
       custom.shortCount === DEFAULT_LEVELS[3].shortCount &&
-      custom.mcqCount === LEVEL_MCQ_MAX &&
-      custom.studentNote === "Note"
+      custom.mcqCount === LEVEL_MCQ_MAX
   );
+  check("level ki wazahati line (studentNote) ab kahin nahi", !JSON.stringify([custom, DEFAULT_LEVELS]).includes("studentNote"));
   check("row na ho → default", resolveLevel(null, 2).mcqCount === DEFAULT_LEVELS[1].mcqCount);
   const shown = publicLevels([custom, resolveLevel(null, 1)], "ur");
-  check("student ko sirf chalu level, AI hidayat ke baghair", shown.length === 1 && shown[0].level === 1 && !("difficulty" in shown[0]));
+  check(
+    "student ko sirf chalu level: naam + tadaad (AI hidayat / wazahat ke baghair)",
+    shown.length === 1 && shown[0].level === 1 && Object.keys(shown[0]).sort().join() === "level,mcqCount,name,shortCount"
+  );
+  const split = (name: string) => {
+    const part = splitLevelName(name);
+    return `${part.tag}|${part.label}`;
+  };
+  check(
+    "splitLevelName: 'لیول 3 — درمیانہ' → lafz alag; dash na ho to poora naam",
+    split("لیول 3 — درمیانہ") === "لیول 3|درمیانہ" && split("Level 5 — Expert") === "Level 5|Expert" && split("Level 2 - Easy") === "Level 2|Easy" && split("Expert") === "|Expert"
+  );
   const request = {
     diplomaName: "DAE",
     technologyName: "Electrical",
@@ -372,32 +395,60 @@ async function main() {
   check("tareekh ar / ur mein latin hindse", /2026/.test(formatDate("2026-12-20T05:00:00Z", "ar")) && /2026/.test(formatDate("2026-12-20T05:00:00Z", "ur")));
 
   console.log("\n▶ Zaban URL mein + SEO");
-  check("localePrefix: ur khali, en / ar apna", localePrefix("ur") === "" && localePrefix("en") === "/en" && localePrefix("ar") === "/ar");
-  const split = (path: string) => { const r = splitLocalePath(path); return `${r.locale}|${r.path}`; };
+  check("localePrefix: teeno zabanon ka apna prefix", localePrefix("ur") === "/ur" && localePrefix("en") === "/en" && localePrefix("ar") === "/ar");
+  const splitPath = (path: string) => { const r = splitLocalePath(path); return `${r.locale}|${r.path}`; };
   check(
     "splitLocalePath",
-    split("/en") === "en|/" && split("/ar/verify/KQ-1") === "ar|/verify/KQ-1" && split("/ur/") === "ur|/" && split("/english") === "null|/english" && split("/") === "null|/" && split("/verify") === "null|/verify"
+    splitPath("/en") === "en|/" && splitPath("/ar/verify/KQ-1") === "ar|/verify/KQ-1" && splitPath("/ur/") === "ur|/" && splitPath("/english") === "null|/english" && splitPath("/") === "null|/" && splitPath("/verify") === "null|/verify"
   );
   check(
-    "localizedPath",
-    localizedPath("", "ur", "/") === "/" && localizedPath("", "en", "/") === "/en" && localizedPath("", "ar", "/verify") === "/ar/verify" && localizedPath("/kabiliq", "ur", "/") === "/kabiliq" && localizedPath("/kabiliq", "en", "/register") === "/kabiliq/en/register"
+    "localizedPath: Urdu ka bhi apna prefix",
+    localizedPath("", "ur", "/") === "/ur" && localizedPath("", "en", "/") === "/en" && localizedPath("", "ar", "/verify") === "/ar/verify" && localizedPath("/kabiliq", "ur", "/") === "/kabiliq/ur" && localizedPath("/kabiliq", "en", "/register") === "/kabiliq/en/register"
   );
+  check("autoPath: bina zaban ka raasta", autoPath("", "/") === "/" && autoPath("", "/verify") === "/verify" && autoPath("/kabiliq", "/") === "/kabiliq" && autoPath("/kabiliq", "/faq") === "/kabiliq/faq");
   check(
     "portalInnerPath: base / zaban / andar ka raasta hata kar",
-    portalInnerPath("/kabiliq/ar/verify/KQ-1", "/kabiliq") === "/verify/KQ-1" && portalInnerPath("/en", "") === "/" && portalInnerPath("/ai-test/verify", "") === "/verify" && portalInnerPath("/kabiliq", "/kabiliq") === "/" && portalInnerPath("/test", "") === "/test"
+    portalInnerPath("/kabiliq/ar/verify/KQ-1", "/kabiliq") === "/verify/KQ-1" && portalInnerPath("/en", "") === "/" && portalInnerPath("/ur/faq", "") === "/faq" && portalInnerPath("/ai-test/verify", "") === "/verify" && portalInnerPath("/kabiliq", "/kabiliq") === "/" && portalInnerPath("/ur/test", "") === "/test"
   );
   const seoCtx = { origin: "https://www.kabiliq.com", rawBase: "" };
   const alternates = languageAlternates(seoCtx, "/verify");
-  check("canonical URL (home / zaban)", absoluteUrl(seoCtx, "ur", "/") === "https://www.kabiliq.com/" && absoluteUrl(seoCtx, "en", "/") === "https://www.kabiliq.com/en");
+  check("canonical URL (home / zaban)", absoluteUrl(seoCtx, "ur", "/") === "https://www.kabiliq.com/ur" && absoluteUrl(seoCtx, "en", "/") === "https://www.kabiliq.com/en");
   check(
-    "hreflang: ur / en / ar + x-default (Urdu)",
-    alternates.ur === "https://www.kabiliq.com/verify" && alternates.en === "https://www.kabiliq.com/en/verify" && alternates.ar === "https://www.kabiliq.com/ar/verify" && alternates["x-default"] === alternates.ur
+    "hreflang: ur / en / ar apne address + x-default = bina zaban ka (auto) address",
+    alternates.ur === "https://www.kabiliq.com/ur/verify" && alternates.en === "https://www.kabiliq.com/en/verify" && alternates.ar === "https://www.kabiliq.com/ar/verify" && alternates["x-default"] === "https://www.kabiliq.com/verify" && languageAlternates(seoCtx, "/")["x-default"] === "https://www.kabiliq.com/"
   );
   check("JSON-LD mein '<' escape", !jsonLd({ a: "</script><b>" }).includes("<"));
+  const crumbs = breadcrumbLd(seoCtx, "ar", [{ name: "الرئيسية", path: "/" }, { name: "البرامج", path: "/programs" }]);
+  check("breadcrumb JSON-LD", crumbs.itemListElement.length === 2 && crumbs.itemListElement[1].item === "https://www.kabiliq.com/ar/programs" && crumbs.itemListElement[1].position === 2);
+  check(
+    "index hone wale pages: home, programs, certificate, guidelines, faq, verify, privacy",
+    PORTAL_INDEXABLE_PATHS.length === 7 && isPortalIndexablePath("/") && isPortalIndexablePath("/programs") && isPortalIndexablePath("/faq") && !isPortalIndexablePath("/register") && !isPortalIndexablePath("/verify/KQ-1") && !isPortalIndexablePath("/dashboard")
+  );
   for (const locale of LOCALES) {
     const seoText = DICTS[locale].seo;
-    check(`${locale}: title ≤ 65, description 70–200 huroof`, seoText.homeTitle.length <= 65 && seoText.homeDescription.length >= 70 && seoText.homeDescription.length <= 200, [seoText.homeTitle.length, seoText.homeDescription.length]);
+    // "%s · Kabiliq" wale titles ke saath 10 huroof aur judte hain.
+    const titles = [seoText.homeTitle, seoText.verifyTitle, seoText.certificateTitle, seoText.faqTitle, `${seoText.programsTitle} · Kabiliq`, `${seoText.guidelinesTitle} · Kabiliq`];
+    const descriptions = [seoText.homeDescription, seoText.verifyDescription, seoText.programsDescription, seoText.certificateDescription, seoText.guidelinesDescription, seoText.faqDescription, seoText.privacyDescription];
+    check(`${locale}: har title ≤ 65 huroof`, titles.every((title) => title.length <= 65), titles.map((title) => title.length));
+    check(`${locale}: har description 70–200 huroof`, descriptions.every((text) => text.length >= 70 && text.length <= 200), descriptions.map((text) => text.length));
   }
+
+  console.log("\n▶ Mulk ke hisaab se zaban");
+  check("Pakistan → Urdu", localeForCountry("PK") === "ur" && localeForCountry("pk") === "ur");
+  check("Arab mumalik → Arabic", ["SA", "AE", "QA", "KW", "BH", "OM", "EG", "JO", "IQ", "MA", "DZ", "TN", "LY", "SD", "YE", "LB", "SY", "PS"].every((code) => localeForCountry(code) === "ar"));
+  check("baqi dunya → English", ["US", "GB", "IN", "CN", "TR", "IR", "AF", "DE", "MY", "BD"].every((code) => localeForCountry(code) === "en"));
+  check("mulk maloom nahi → null", localeForCountry("") === null && localeForCountry(null) === null && localeForCountry("Pakistan") === null);
+  check(
+    "browser ki zaban (Accept-Language): q ke hisaab se pehli mili",
+    localeFromAcceptLanguage("ar-SA,ar;q=0.9,en;q=0.8") === "ar" && localeFromAcceptLanguage("en-US,en;q=0.9,ur;q=0.8") === "en" && localeFromAcceptLanguage("fr-FR, ur;q=0.5") === "ur" && localeFromAcceptLanguage("en;q=0, ar") === "ar" && localeFromAcceptLanguage("*") === null && localeFromAcceptLanguage("") === null
+  );
+  check("auto zaban: khud chuni hui (cookie) sab se pehle", pickAutoLocale({ cookie: "en", country: "PK", acceptLanguage: "ar" }) === "en");
+  check("auto zaban: phir mulk", pickAutoLocale({ cookie: "xx", country: "SA", acceptLanguage: "en" }) === "ar" && pickAutoLocale({ country: "US", acceptLanguage: "ur" }) === "en");
+  check("auto zaban: mulk na ho → browser → Urdu", pickAutoLocale({ acceptLanguage: "ar-EG" }) === "ar" && pickAutoLocale({}) === "ur");
+  check(
+    "API ki zaban page ke address se (Referer)",
+    localeFromReferer("https://www.kabiliq.com/ar/register") === "ar" && localeFromReferer("http://localhost:3917/kabiliq/en/dashboard?x=1") === "en" && localeFromReferer("https://www.kabiliq.com/ur") === "ur" && localeFromReferer("https://www.kabiliq.com/english") === null && localeFromReferer("bad") === null && localeFromReferer(null) === null
+  );
 
   console.log("\n▶ Admin ka mawaad teen zabanon mein");
   const stored = { en: { text: " Hello ", junk: 5 }, ar: { text: "" }, fr: { text: "x" }, ur: "bad" };
@@ -412,6 +463,14 @@ async function main() {
   check("pickText: asal khali → default", pickText("", {}, "en", "text", defaults) === "English default" && pickText("", {}, "ur", "text", defaults) === "اردو ڈیفالٹ");
   check("pickText: admin ka apna text (tarjuma nahi) → wahi", pickText("Admin ka text", {}, "en", "text", defaults) === "Admin ka text");
   check("pickName", pickName("Civil Technology", { ur: { name: "سول ٹیکنالوجی" } }, "ur") === "سول ٹیکنالوجی" && pickName("Civil", {}, "ar") === "Civil");
+  check("diploma ka shoba: default technical", readProgramField({}) === "technical" && readProgramField(null) === "technical" && readProgramField({ field: "x" }) === "technical" && readProgramField({ field: "medical" }) === "medical");
+  const medicalI18n = withProgramField({ en: { name: "Nursing" } }, "medical");
+  check("shoba medical → i18n mein field, naam wahi", JSON.stringify(medicalI18n) === JSON.stringify({ en: { name: "Nursing" }, field: "medical" }) && pickName("x", medicalI18n, "en") === "Nursing");
+  check("shoba technical → field hat jata hai", JSON.stringify(withProgramField(medicalI18n, "technical")) === JSON.stringify({ en: { name: "Nursing" } }));
+  check(
+    "naam ka tarjuma badlein to shoba wahi (API ka tareeqa)",
+    JSON.stringify(withProgramField(mergeI18n(medicalI18n, { en: { name: "Nursing Care" } }, ["name"]), readProgramField(medicalI18n))) === JSON.stringify({ en: { name: "Nursing Care" }, field: "medical" })
+  );
   const settingsRow = {
     id: "default", testDomain: "", portalTitle: "", feeAmount: 1000, bankName: "", accountTitle: "", accountNumber: "", iban: "",
     bankNote: "", paymentWarning: "", testWarning: "", dataDisclaimer: "", resetEmail: "", waitHours: 48, attemptsPerFee: 2,
@@ -455,6 +514,9 @@ async function main() {
   check("texts: ar tarjuma, en asal (snapshot)", certView.texts.ar.technology === "مدني" && certView.texts.en.technology === "Civil" && certView.texts.en.level === "Level 3");
   check("public view mein revoke wajah / ids nahi", !JSON.stringify(certView).includes("private reason") && !("studentId" in certView));
   check("revoked status", certificateView({ ...certRow, status: "revoked" }, "x").status === "revoked");
+  const medicalCert = certificateView({ ...certRow, i18n: { ar: { diploma: "تمريض" }, field: "medical" } } as unknown as AiTestCertificate, "x");
+  check("technical diploma ka certificate: 'license nahi' wali line nahi", certView.medical === false);
+  check("medical diploma ka certificate: line aati hai, naam wahi", medicalCert.medical === true && medicalCert.texts.ar.diploma === "تمريض" && medicalCert.texts.en.diploma === "DAE");
 
   console.log("\n▶ PDF");
   check("pdfString: ASCII → (..) escape", pdfString("A (b) \\") === "(A \\(b\\) \\\\)");
@@ -489,27 +551,59 @@ async function main() {
     })) as typeof fetch;
   const { middleware } = await import("../src/middleware");
   const event = { waitUntil: () => undefined } as unknown as Parameters<typeof middleware>[1];
-  const call = (url: string, cookie = "") =>
+  // country: Vercel ka "x-vercel-ip-country" header; language: browser ka Accept-Language.
+  const call = (url: string, cookie = "", country = "", language = "") =>
     middleware(
-      new NextRequest(url, { headers: { host: new URL(url).host, accept: "text/html", ...(cookie ? { cookie } : {}) } }),
+      new NextRequest(url, {
+        headers: {
+          host: new URL(url).host,
+          accept: "text/html",
+          ...(cookie ? { cookie } : {}),
+          ...(country ? { "x-vercel-ip-country": country } : {}),
+          ...(language ? { "accept-language": language } : {}),
+        },
+      }),
       event
     );
+  const target = (response: Response) => {
+    const location = response.headers.get("location");
+    return location ? `${response.status} ${new URL(location).pathname}${new URL(location).search}` : `${response.status}`;
+  };
 
-  const root = await call("https://test.example.com/");
-  check("test domain / → /ai-test (rewrite)", (root.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test"));
-  const register = await call("https://test.example.com/register?x=1");
+  // Bina zaban ka address → mulk / pasand ki zaban par (307).
+  const autoPk = await call("https://test.example.com/", "", "PK");
+  check("/ + Pakistan → /ur (307)", target(autoPk) === "307 /ur", target(autoPk));
+  check("/ + Saudi Arabia → /ar", target(await call("https://test.example.com/", "", "SA")) === "307 /ar");
+  check("/ + USA → /en", target(await call("https://test.example.com/", "", "US")) === "307 /en");
+  check("/ + mulk maloom nahi + browser Arabic → /ar", target(await call("https://test.example.com/", "", "", "ar-EG,ar;q=0.9")) === "307 /ar");
+  check("/ + kuch maloom nahi → /ur", target(await call("https://test.example.com/")) === "307 /ur");
+  check("khud chuni zaban (cookie en) Pakistan mein bhi → /en", target(await call("https://test.example.com/", "kq_lang=en", "PK")) === "307 /en");
+  check(
+    "certificate ka QR link: UAE mein Arabic, Pakistan mein Urdu, baqi English (sawal ? bhi saath)",
+    target(await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA?x=1", "", "AE")) === "307 /ar/verify/KQ-7F3K-9M2P-4XQA?x=1" &&
+      target(await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA", "", "PK")) === "307 /ur/verify/KQ-7F3K-9M2P-4XQA" &&
+      target(await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA", "", "GB")) === "307 /en/verify/KQ-7F3K-9M2P-4XQA"
+  );
+  check(
+    "auto redirect cache nahi hota + portal ka nishan",
+    (autoPk.headers.get("cache-control") || "").includes("no-store") && autoPk.headers.get("x-ai-test-portal") === "1" && !autoPk.headers.get("set-cookie")
+  );
+
+  const root = await call("https://test.example.com/ur");
+  check("test domain /ur → /ai-test (rewrite)", (root.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test"));
+  const register = await call("https://test.example.com/ur/register?x=1");
   check(
     "test domain /register → /ai-test/register",
     (register.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register")
   );
   check("portal jawab par x-ai-test-portal nishan", root.headers.get("x-ai-test-portal") === "1");
   // Vercel bina-www ko www par bhejta hai (kabiliq.com → www.kabiliq.com): dono par portal.
-  const www = await call("https://www.test.example.com/");
+  const www = await call("https://www.test.example.com/en");
   check(
-    "www.test.example.com / → /ai-test (settings mein bina www)",
+    "www.test.example.com /en → /ai-test (settings mein bina www)",
     (www.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test") && www.headers.get("x-ai-test-portal") === "1"
   );
-  const wwwRegister = await call("https://www.test.example.com/register");
+  const wwwRegister = await call("https://www.test.example.com/ar/register");
   check("www.../register → /ai-test/register", (wwwRegister.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register"));
   const otherSub = await call("https://shop.test.example.com/");
   check("doosra subdomain (shop.) → portal nahi", !otherSub.headers.get("x-middleware-rewrite"));
@@ -531,20 +625,26 @@ async function main() {
   check("test domain /ai-test/login → /login (308)", oldPrefixed.status === 308 && new URL(oldPrefixed.headers.get("location") || "x:/").pathname === "/login");
   check("test domain home index ho sakta hai", !root.headers.get("x-robots-tag"));
   check("test domain /register noindex", (register.headers.get("x-robots-tag") || "").includes("noindex"));
-  const verifyForm = await call("https://test.example.com/verify");
-  const verifyResult = await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA");
+  const verifyForm = await call("https://test.example.com/ur/verify");
+  const verifyResult = await call("https://test.example.com/ur/verify/KQ-7F3K-9M2P-4XQA");
   check("verify form index, verify natija noindex", !verifyForm.headers.get("x-robots-tag") && (verifyResult.headers.get("x-robots-tag") || "").includes("noindex"));
   check("test domain par andar ka base 'root'", root.headers.get("x-middleware-request-x-ai-test-base") === "root");
-  // Zaban URL mein: /en, /ar (Urdu bina prefix).
-  const enHome = await call("https://test.example.com/en");
+  // Zaban URL mein: /ur, /en, /ar — ye address kabhi redirect nahi hote (mulk kuch bhi ho).
+  const enHome = await call("https://test.example.com/en", "", "PK");
   check(
-    "/en → andar /ai-test, zaban en, cookie kq_lang=en, index ho sakta",
+    "/en (Pakistan se) → andar /ai-test, zaban en, redirect / cookie nahi, index ho sakta",
     (enHome.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test") &&
       enHome.headers.get("x-middleware-request-x-kq-lang") === "en" &&
-      (enHome.headers.get("set-cookie") || "").includes("kq_lang=en") &&
+      !enHome.headers.get("location") &&
+      !enHome.headers.get("set-cookie") &&
       !enHome.headers.get("x-robots-tag")
   );
-  check("/ (Urdu) → zaban ur, cookie nahi", root.headers.get("x-middleware-request-x-kq-lang") === "ur" && !root.headers.get("set-cookie"));
+  check("layout ko mulk ki zaban (mashware ki patti ke liye)", enHome.headers.get("x-middleware-request-x-kq-geo-lang") === "ur" && !root.headers.get("x-middleware-request-x-kq-geo-lang"));
+  check("/ur → zaban ur, cookie nahi", root.headers.get("x-middleware-request-x-kq-lang") === "ur" && !root.headers.get("set-cookie"));
+  const indexable = await Promise.all(["/en/programs", "/ur/faq", "/ar/certificate", "/ur/guidelines", "/en/privacy"].map((path) => call(`https://test.example.com${path}`)));
+  check("naye pages (programs, faq, certificate, guidelines) index ho sakte hain", indexable.every((response) => !response.headers.get("x-robots-tag") && response.headers.get("x-middleware-rewrite")));
+  const dashboard = await call("https://test.example.com/ur/dashboard");
+  check("/ur/dashboard noindex", (dashboard.headers.get("x-robots-tag") || "").includes("noindex"));
   const arVerify = await call("https://test.example.com/ar/verify");
   check(
     "/ar/verify → /ai-test/verify, zaban ar, index",
@@ -554,21 +654,26 @@ async function main() {
   );
   const enRegister = await call("https://test.example.com/en/register");
   check("/en/register noindex", (enRegister.headers.get("x-robots-tag") || "").includes("noindex"));
-  const urPrefixed = await call("https://test.example.com/ur/verify?x=1");
-  check("/ur/verify → /verify (308)", urPrefixed.status === 308 && (urPrefixed.headers.get("location") || "").endsWith("/verify?x=1"));
+  const urPrefixed = await call("https://test.example.com/ur/verify?x=1", "kq_lang=en", "US");
+  check("/ur/verify (cookie en, USA) → Urdu hi (rewrite, redirect nahi)", !urPrefixed.headers.get("location") && urPrefixed.headers.get("x-middleware-request-x-kq-lang") === "ur");
   const cookieEn = await call("https://test.example.com/verify/KQ-7F3K-9M2P-4XQA", "kq_lang=en");
+  check("cookie en + bina zaban → /en/... (307)", target(cookieEn) === "307 /en/verify/KQ-7F3K-9M2P-4XQA");
+  const cookieUr = await call("https://test.example.com/", "kq_lang=ur", "US");
+  check("cookie ur + / (USA) → /ur", target(cookieUr) === "307 /ur");
+  const notLocale = await call("https://test.example.com/english", "", "PK");
+  check("/english zaban nahi → /ur/english", target(notLocale) === "307 /ur/english");
+  const privacy = await call("https://test.example.com/ar/privacy");
+  check("/ar/privacy index ho sakta", !privacy.headers.get("x-robots-tag") && (privacy.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/privacy"));
+  // Google mein nishan: favicon / logo ki tasveer redirect ya "noindex" ke baghair.
+  const icon = await call("https://test.example.com/icon/192", "kq_lang=en", "PK");
   check(
-    "cookie en + bina prefix → /en/... (307)",
-    cookieEn.status === 307 && new URL(cookieEn.headers.get("location") || "x:/").pathname === "/en/verify/KQ-7F3K-9M2P-4XQA"
+    "/icon/192 → tasveer (zaban ka redirect nahi, noindex nahi)",
+    (icon.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/icon/192") && !icon.headers.get("location") && !icon.headers.get("x-robots-tag")
   );
-  const cookieSame = await call("https://test.example.com/en", "kq_lang=en");
-  check("cookie en + /en → redirect nahi, cookie dobara nahi", !cookieSame.headers.get("location") && !cookieSame.headers.get("set-cookie"));
-  const cookieUr = await call("https://test.example.com/", "kq_lang=ur");
-  check("cookie ur + / → redirect nahi", !cookieUr.headers.get("location"));
-  const notLocale = await call("https://test.example.com/english");
-  check("/english zaban nahi", (notLocale.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/english"));
-  const privacy = await call("https://test.example.com/privacy");
-  check("/privacy index ho sakta", !privacy.headers.get("x-robots-tag") && (privacy.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/privacy"));
+  const favicon = await call("https://test.example.com/favicon.ico");
+  check("test domain /favicon.ico → Kabiliq ka nishan", (favicon.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/icon/48"));
+  const mainFavicon = await call("https://www.alfarooq.example/favicon.ico");
+  check("main domain /favicon.ico → apni (rewrite nahi)", !mainFavicon.headers.get("x-middleware-rewrite") && !mainFavicon.headers.get("location"));
   // SEO files: test domain ki apni robots.txt / sitemap.xml.
   const robots = await call("https://test.example.com/robots.txt");
   const sitemap = await call("https://www.test.example.com/sitemap.xml");
@@ -600,12 +705,14 @@ async function main() {
   );
   const localManifest = await call("http://localhost:3000/kabiliq/manifest.webmanifest", "kq_lang=en");
   check("/kabiliq/manifest.webmanifest → file (zaban ka redirect nahi)", (localManifest.headers.get("x-middleware-rewrite") || "").endsWith("/ai-test/manifest.webmanifest"));
-  const localKabiliq = await call("http://localhost:3000/kabiliq/register");
+  const localKabiliq = await call("http://localhost:3000/kabiliq/ur/register");
   check(
-    "localhost /kabiliq/register → andar /ai-test/register, base /kabiliq",
+    "localhost /kabiliq/ur/register → andar /ai-test/register, base /kabiliq",
     (localKabiliq.headers.get("x-middleware-rewrite") || "").includes("/ai-test/register") &&
       localKabiliq.headers.get("x-middleware-request-x-ai-test-base") === "/kabiliq"
   );
+  check("localhost /kabiliq/register → /kabiliq/ur/register (307)", target(await call("http://localhost:3000/kabiliq/register")) === "307 /kabiliq/ur/register");
+  check("localhost /kabiliq (USA) → /kabiliq/en", target(await call("http://localhost:3000/kabiliq", "", "US")) === "307 /kabiliq/en");
   const home = await call("https://www.alfarooq.example/");
   check("main domain home → koi tabdeeli nahi", !home.headers.get("x-middleware-rewrite") && !home.headers.get("location"));
 
@@ -616,7 +723,7 @@ async function main() {
     })) as typeof fetch;
   const realNow = Date.now;
   Date.now = () => realNow() + 61_000;
-  const changed = await call("https://new-test.example.com/");
+  const changed = await call("https://new-test.example.com/ur");
   Date.now = realNow;
   check(
     "domain badla → 60s baad pehli request par naya domain (main site nahi)",
@@ -626,7 +733,7 @@ async function main() {
     throw new Error("down");
   }) as typeof fetch;
   Date.now = () => realNow() + 200_000;
-  const down = await call("https://new-test.example.com/register");
+  const down = await call("https://new-test.example.com/ur/register");
   Date.now = realNow;
   check(
     "host API band → purana domain hi chalta rahe",

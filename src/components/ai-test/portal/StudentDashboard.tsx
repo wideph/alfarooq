@@ -70,21 +70,23 @@ function Timeline({ stage }: { stage: DashboardStage }) {
   const t = useT();
   const { current, failed } = timelineIndex(stage);
   return (
-    <ol className="grid grid-cols-6 gap-1.5">
+    <ol className="grid grid-cols-6">
       {t.dashboard.timeline.map((label, index) => {
         const done = index < current;
         const active = index === current;
         const failedHere = failed && active;
         return (
-          <li key={label} className="flex flex-col items-center gap-1.5 text-center">
+          <li key={label} className="relative flex flex-col items-center gap-2 px-0.5 text-center">
+            {/* Pichle qadam se is qadam tak lakeer. */}
+            {index > 0 && <span className={`absolute end-1/2 top-4 h-0.5 w-full ${index <= current ? "bg-teal-600" : "bg-slate-200"}`} aria-hidden />}
             <span
-              className={`grid h-8 w-8 place-items-center rounded-full text-xs font-bold ${
+              className={`kq-num relative z-10 grid h-8 w-8 place-items-center rounded-full text-xs font-bold ${
                 failedHere
                   ? "bg-red-100 text-red-700 ring-2 ring-red-300"
                   : done
                     ? "bg-teal-600 text-white"
                     : active
-                      ? "bg-white text-teal-800 ring-2 ring-teal-600"
+                      ? "bg-white text-teal-800 shadow-[0_0_0_4px_rgba(13,148,136,.15)] ring-2 ring-teal-600"
                       : "bg-slate-100 text-slate-400"
               }`}
             >
@@ -204,7 +206,7 @@ function PaymentSection({ data, onDone }: { data: StudentDashboardData; onDone: 
               type="button"
               onClick={applyCode}
               disabled={checking}
-              className="shrink-0 rounded-xl border border-teal-300 bg-teal-50 px-4 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60"
+              className="min-h-12 shrink-0 rounded-2xl border border-teal-300 bg-teal-50 px-5 text-sm font-semibold text-teal-800 transition hover:bg-teal-100 disabled:opacity-60"
             >
               {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : t.dashboard.apply}
             </button>
@@ -219,9 +221,9 @@ function PaymentSection({ data, onDone }: { data: StudentDashboardData; onDone: 
 
         {!fullDiscount && (
           <Field label={t.dashboard.slipLabel(formatAmount(amountDue))}>
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition hover:border-teal-500 hover:bg-teal-50/40">
+            <label className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition hover:border-teal-500 hover:bg-teal-50/40 ${file ? "border-teal-500 bg-teal-50/50" : "border-slate-300 bg-[#F7F9FC]"}`}>
               <Upload className="h-7 w-7 text-slate-500" />
-              <span className="text-sm text-slate-700">{file ? file.name : t.dashboard.slipPick}</span>
+              <span className="max-w-full break-all text-sm font-semibold text-slate-700">{file ? file.name : t.dashboard.slipPick}</span>
               <input
                 type="file"
                 accept="image/*,application/pdf"
@@ -371,53 +373,60 @@ export default function StudentDashboard() {
     <PageShell wide>
       <div className="space-y-5">
         {/* ── Profile ── */}
-        <Card>
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <span
-              dir="ltr"
-              className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-teal-600 to-[#0B1F3A] text-xl font-bold text-white"
-            >
-              {initials(student.name)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-teal-700">{t.dashboard.welcome}</p>
-              <h1 className="text-2xl font-bold text-slate-900" dir="auto">
-                {student.name}
-                {student.nameNative && <span className="ms-2 text-lg font-semibold text-slate-500">{student.nameNative}</span>}
-              </h1>
-              <p className="text-sm text-slate-500" dir="ltr">
-                {student.email}
-              </p>
-              <dl className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-                {facts.map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-xs text-slate-500">{label}</dt>
-                    <dd className="text-sm font-semibold text-slate-900" dir="auto">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {canChange && !editing && student.level && (
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="mt-3 text-sm font-semibold text-teal-700 underline-offset-4 hover:underline"
-                >
-                  {t.dashboard.change}
-                </button>
-              )}
+        <section className="kq-shadow overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
+          <div className="relative isolate overflow-hidden bg-[#0B1F3A] px-5 py-6 text-white sm:px-8 sm:py-7">
+            <div
+              className="absolute inset-0 -z-10 rtl:-scale-x-100"
+              style={{
+                backgroundImage:
+                  "radial-gradient(34rem 20rem at 100% 0%, rgba(20,184,166,.34), transparent 62%), radial-gradient(26rem 18rem at 0% 120%, rgba(224,168,46,.18), transparent 60%)",
+              }}
+              aria-hidden
+            />
+            <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.06]" aria-hidden />
+            <div className="flex items-center gap-4">
+              <span dir="ltr" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-xl font-bold text-white ring-1 ring-white/20 sm:h-16 sm:w-16">
+                {initials(student.name)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-teal-200">{t.dashboard.welcome}</p>
+                <h1 className="truncate text-xl font-bold text-white sm:text-2xl" dir="auto">
+                  {student.name}
+                  {student.nameNative && <span className="ms-2 text-base font-semibold text-slate-300 sm:text-lg">{student.nameNative}</span>}
+                </h1>
+                <p className="truncate text-sm text-slate-300" dir="ltr">
+                  {student.email}
+                </p>
+              </div>
             </div>
           </div>
-          <div className="mt-6 border-t border-slate-100 pt-6">
-            <Timeline stage={state.stage} />
-          </div>
-          {editing && canChange && (
+          <div className="p-5 sm:p-8">
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              {facts.map(([label, value]) => (
+                <div key={label} className="rounded-2xl bg-[#F7F9FC] px-4 py-3">
+                  <dt className="text-xs text-slate-500">{label}</dt>
+                  <dd className="mt-0.5 text-sm font-bold text-slate-900" dir="auto">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {canChange && !editing && student.level && (
+              <button type="button" onClick={() => setEditing(true)} className="kq-link mt-4 text-sm">
+                {t.dashboard.change}
+              </button>
+            )}
             <div className="mt-6 border-t border-slate-100 pt-6">
-              <ExamChooser data={data} onDone={choiceDone} onCancel={() => setEditing(false)} />
+              <p className="mb-4 text-xs font-bold text-slate-500">{t.dashboard.progress}</p>
+              <Timeline stage={state.stage} />
             </div>
-          )}
-        </Card>
+            {editing && canChange && (
+              <div className="mt-6 border-t border-slate-100 pt-6">
+                <ExamChooser data={data} onDone={choiceDone} onCancel={() => setEditing(false)} />
+              </div>
+            )}
+          </div>
+        </section>
 
         {state.stage === "payment" && <PaymentSection data={data} onDone={load} />}
 
@@ -462,7 +471,7 @@ export default function StudentDashboard() {
               </div>
             ) : (
               <>
-                <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-teal-50">
+                <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-teal-50 ring-1 ring-teal-600/10">
                   <PlayCircle className="h-8 w-8 text-teal-700" />
                 </span>
                 <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-700">
@@ -483,7 +492,7 @@ export default function StudentDashboard() {
                 <div className="mt-6">
                   <Link
                     href={href("/test")}
-                    className="inline-flex min-h-16 items-center justify-center gap-3 rounded-3xl bg-teal-700 px-10 py-4 text-xl font-bold text-white shadow-lg shadow-teal-900/20 transition hover:bg-teal-800"
+                    className="kq-btn-brand inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full px-10 py-4 text-xl font-bold text-white sm:w-auto"
                   >
                     <PlayCircle className="h-7 w-7" />
                     {state.stage === "in_progress" ? t.dashboard.continueButton : t.dashboard.startButton}

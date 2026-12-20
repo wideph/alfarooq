@@ -1,6 +1,6 @@
 import type { AiTestCertificate, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { pickName, readI18n } from "@/lib/ai-test/content";
+import { pickName, readI18n, readProgramField, withProgramField } from "@/lib/ai-test/content";
 import { generateCertificateCode } from "@/lib/ai-test/certificate-code";
 import { LOCALES, type Locale } from "@/lib/ai-test/i18n";
 import { getLevel, levelNames } from "@/lib/ai-test/levels";
@@ -24,6 +24,8 @@ export type CertificateView = {
   fatherNameNative: string;
   level: number | null;
   texts: CertificateTexts;
+  // Medical / sehat ke shobe ka certificate — is par "ye license nahi" wali line chhapti hai.
+  medical: boolean;
   verifyUrl: string;
   // Home page ka namoona (asal certificate nahi) — "SAMPLE" ki mohr.
   sample?: boolean;
@@ -61,6 +63,7 @@ export function certificateView(row: AiTestCertificate, portalUrl: string): Cert
       technology: row.technologyName,
       level: row.level ? `Level ${row.level}` : "",
     }),
+    medical: readProgramField(row.i18n) === "medical",
     verifyUrl: `${portalUrl}/verify/${row.code}`,
   };
 }
@@ -100,7 +103,8 @@ async function buildSnapshot(attempt: {
     diplomaTypeName: student.diplomaType?.name || attempt.diplomaTypeName,
     technologyName: student.technology?.name || attempt.technologyName,
     level: attempt.level,
-    i18n: texts as unknown as Prisma.InputJsonValue,
+    // Diploma ka shoba (medical / technical) bhi snapshot mein — baad mein diploma badle to certificate wahi rahe.
+    i18n: withProgramField(texts, readProgramField(student.diplomaType?.i18n)) as unknown as Prisma.InputJsonValue,
   };
 }
 

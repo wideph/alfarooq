@@ -13,7 +13,7 @@ npx prisma migrate deploy
 node scripts/ai-test-e2e/setup.cjs "$(pwd)"          # bot AI settings + local admin
 npx next build
 AI_TEST_LOCAL_STORAGE_DIR=<scratch>/storage npx next start -p 3917   # port 3000 par doosra project chalta hai
-node scripts/ai-test-e2e/e2e.mjs                    # 139 checks, ~2 min (AI jaiza ki wajah se) (asal AI: level 2 Arabic, level 5 = 8 + 15 English,
+node scripts/ai-test-e2e/e2e.mjs                    # 180 checks, ~1–2 min (AI jaiza ki wajah se) (asal AI: level 2 Arabic, level 5 = 8 + 15 English,
                                                     # AI check level 4 + Arabic, auto-translate; certificate → verify → revoke)
 ```
 

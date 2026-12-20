@@ -1,4 +1,4 @@
-// Kabiliq ka nishan (2026-12-22 se): gol kinaron wala navy → teal tile, safed "K",
+// Kabiliq ka nishan (2026-12-20 se): gol kinaron wala navy → teal tile, safed "K",
 // aur upar kone par sunehri "tasdeeq shuda" nishan (✓). 40 × 40 ki ikai mein — favicon
 // (public/kabiliq-icon.svg), PNG icons, share image aur certificate (canvas) sab
 // yahi paimaish istemal karte hain.
@@ -40,7 +40,7 @@ export function Wordmark({ tagline, tone = "dark" }: { tagline?: string; tone?: 
           Kabiliq
         </span>
         {tagline && (
-          <span className={`mt-1 hidden text-[0.68rem] font-medium sm:block ${tone === "light" ? "text-slate-300" : "text-slate-500"}`}>
+          <span className={`mt-1 hidden whitespace-nowrap text-[0.68rem] font-medium xl:block ${tone === "light" ? "text-slate-300" : "text-slate-500"}`}>
             {tagline}
           </span>
         )}

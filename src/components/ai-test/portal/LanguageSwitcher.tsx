@@ -7,10 +7,10 @@ import { useLocale, usePortalRawBase, useT } from "@/components/ai-test/portal/P
 import { LOCALES, LOCALE_INFO, localeCookie, type Locale } from "@/lib/ai-test/i18n";
 import { localizedPath, portalInnerPath } from "@/lib/ai-test/locale-path";
 
-// Har zaban ka apna address ("/", "/en", "/ar" + wahi page). Asal <a href> — search
-// engine bhi in par chalte hain. Click par cookie "kq_lang" pehle (warna middleware
-// purani zaban par wapas bhej deta), phir poora page naye address par.
-function useLocaleLinks() {
+// Har zaban ka apna address ("/ur", "/en", "/ar" + wahi page). Asal <a href> — search
+// engine bhi in par chalte hain. Click par cookie "kq_lang" (visitor ki khud chuni hui
+// zaban — agli dafa bina zaban ka address isi par khulta hai), phir poora page naye address par.
+export function useLocaleLinks() {
   const rawBase = usePortalRawBase();
   const inner = portalInnerPath(usePathname() || "/", rawBase);
   return {
@@ -54,7 +54,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t.common.language}
-        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-white"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
       >
         <Globe className="h-4 w-4 text-teal-700" />
         {!compact && <span className="hidden sm:inline">{LOCALE_INFO[locale].label}</span>}
@@ -63,7 +63,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
       {open && (
         <ul
           role="menu"
-          className="absolute end-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
+          className="kq-sheet absolute end-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
         >
           {LOCALES.map((item) => (
             <li key={item} role="none">

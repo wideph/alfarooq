@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import {
   PORTAL_DEFAULT_LOCALE,
+  PORTAL_GEO_LOCALE_HEADER,
   PORTAL_LOCALE_COOKIE,
   PORTAL_LOCALE_HEADER,
-  isPortalLocale,
+  isPortalIndexablePath,
+  localeForCountry,
+  pickAutoLocale,
   splitLocalePath,
 } from "@/lib/ai-test/locale-path";
 
@@ -107,15 +110,24 @@ function stripPortalPrefix(path: string) {
   return path.slice(prefix.length) || "/";
 }
 
-// Test domain par sirf home, verify form aur privacy page index ho sakte hain;
-// dashboard, test, register, login aur verify ke natije (zaati data) noindex.
-function isIndexablePortalPath(path: string) {
-  return path === "/" || path === "/verify" || path === "/privacy";
+// Test domain ki apni SEO files (src/app/ai-test/<naam>/route.ts) — warna yahan
+// main website ki robots.txt / sitemap / favicon aati. Value = portal ke andar ka raasta.
+const PORTAL_ROOT_FILES = new Map([
+  ["/robots.txt", "/robots.txt"],
+  ["/sitemap.xml", "/sitemap.xml"],
+  ["/manifest.webmanifest", "/manifest.webmanifest"],
+  ["/og-image.png", "/og-image.png"],
+  ["/favicon.ico", "/icon/48"],
+]);
+
+// Portal ki tasveerein ("/icon/192") — zaban nahi, redirect nahi, "noindex" bhi nahi:
+// Google favicon / logo sirf tab dikhata hai jab tasveer crawl aur index ho sake.
+function isPortalAsset(path: string) {
+  return hasFileExtension(path) || /^\/icon\/\d+$/.test(path);
 }
 
-// Test domain ki apni SEO files (src/app/ai-test/<naam>/route.ts) — warna yahan
-// main website ki robots.txt / sitemap aati.
-const PORTAL_ROOT_FILES = new Set(["/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/og-image.png"]);
+// Vercel har request par visitor ka mulk bhejta hai (ISO code, misal "PK").
+const COUNTRY_HEADER = "x-vercel-ip-country";
 
 // "kabiliq.com" aur "www.kabiliq.com" ek hi test domain: Vercel aksar ek ko
 // doosre par 308 karta hai (admin ne bina www likha, visitor www par pahunchta
@@ -137,28 +149,32 @@ function withNoIndex(response: NextResponse, path: string) {
   return response;
 }
 
-// Portal ka ek page: zaban URL se ("/en/...", "/ar/...", Urdu bina prefix), andar
-// /ai-test/... par rewrite. publicPrefix: "" (test domain) ya "/kabiliq" (main domain).
-//   /ur/x                → /x (308; Urdu ka ek hi address)
-//   /x + cookie en / ar  → /en/x (307; wapas aane wale ko us ki zaban — crawler ke paas cookie nahi)
-//   /en/x                → rewrite + cookie "kq_lang" (API ke paighamat bhi usi zaban mein)
+// Portal ka ek page: zaban URL mein ("/ur/...", "/en/...", "/ar/..."), andar /ai-test/...
+// par rewrite. publicPrefix: "" (test domain) ya "/kabiliq" (main domain).
+//   /x      → /<zaban>/x (307): bina zaban ka address "auto" hai — visitor ki apni pasand
+//             (cookie "kq_lang"), warna mulk (Pakistan → ur, Arab mumalik → ar, baqi → en).
+//             Certificate ke QR / verify links bhi isi tarah us mulk ki zaban mein khulte hain.
+//   /en/x   → rewrite (zaban wale address kabhi redirect nahi hote — search engine teeno ko alag parhta hai).
 function portalPage(request: NextRequest, publicPrefix: "" | typeof PUBLIC_PREFIX, inner: string) {
   const { locale: urlLocale, path: rest } = splitLocalePath(inner);
-  const isFile = hasFileExtension(rest);
+  const asset = isPortalAsset(rest);
   const suffix = rest === "/" ? "" : rest;
+  const country = request.headers.get(COUNTRY_HEADER);
 
-  if (urlLocale === PORTAL_DEFAULT_LOCALE) {
+  if (!urlLocale && !asset && (request.method === "GET" || request.method === "HEAD")) {
+    const target = pickAutoLocale({
+      cookie: request.cookies.get(PORTAL_LOCALE_COOKIE)?.value,
+      country,
+      acceptLanguage: request.headers.get("accept-language"),
+    });
     const url = request.nextUrl.clone();
-    url.pathname = `${publicPrefix}${suffix}` || "/";
-    return NextResponse.redirect(url, 308);
-  }
-
-  const cookieValue = request.cookies.get(PORTAL_LOCALE_COOKIE)?.value;
-  const cookieLocale = isPortalLocale(cookieValue) ? cookieValue : null;
-  if (!urlLocale && !isFile && request.method === "GET" && cookieLocale && cookieLocale !== PORTAL_DEFAULT_LOCALE) {
-    const url = request.nextUrl.clone();
-    url.pathname = `${publicPrefix}/${cookieLocale}${suffix}`;
-    return NextResponse.redirect(url, 307);
+    url.pathname = `${publicPrefix}/${target}${suffix}`;
+    const response = NextResponse.redirect(url, 307);
+    // Har visitor ka jawab alag (mulk / cookie) — kahin cache na ho.
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Vary", "Cookie, Accept-Language");
+    response.headers.set(PORTAL_HEADER, "1");
+    return response;
   }
 
   const url = request.nextUrl.clone();
@@ -166,15 +182,16 @@ function portalPage(request: NextRequest, publicPrefix: "" | typeof PUBLIC_PREFI
   const headers = new Headers(request.headers);
   headers.set("x-ai-test-base", publicPrefix || "root");
   headers.set(PORTAL_LOCALE_HEADER, urlLocale || PORTAL_DEFAULT_LOCALE);
+  // Layout ko: is mulk ki zaban (page kisi aur zaban mein ho to "apni zaban mein dekhein" ka mashwara).
+  const geoLocale = localeForCountry(country);
+  if (geoLocale) headers.set(PORTAL_GEO_LOCALE_HEADER, geoLocale);
+  else headers.delete(PORTAL_GEO_LOCALE_HEADER);
   const response = NextResponse.rewrite(url, { request: { headers } });
-  // Main domain ka /kabiliq kabhi index nahi (asal address test domain hai).
-  if (publicPrefix || !isIndexablePortalPath(rest)) {
+  // Main domain ka /kabiliq kabhi index nahi (asal address test domain hai). Tasveerein (icon) hamesha index ho sakti hain.
+  if (!asset && (publicPrefix || !isPortalIndexablePath(rest))) {
     response.headers.set("X-Robots-Tag", "noindex, noarchive, nosnippet");
   }
   response.headers.set(PORTAL_HEADER, "1");
-  if (urlLocale && !isFile && cookieLocale !== urlLocale) {
-    response.cookies.set(PORTAL_LOCALE_COOKIE, urlLocale, { path: "/", maxAge: 31_536_000, sameSite: "lax" });
-  }
   return response;
 }
 
@@ -186,14 +203,14 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // API / static files: test domain ka koi asar nahi (lookup bhi nahi) — siwaye
   // portal ki apni SEO files ke (robots.txt, sitemap.xml...).
-  const portalFile = PORTAL_ROOT_FILES.has(path);
+  const portalFile = PORTAL_ROOT_FILES.get(path);
   const skipTestLookup = !portalFile && (path.startsWith("/api/") || path.startsWith("/_next/") || hasFileExtension(path));
   const testHost = skipTestLookup ? "" : await getTestHost(request, event);
 
   if (isTestHost(host, testHost)) {
     if (portalFile) {
       const url = request.nextUrl.clone();
-      url.pathname = `${AI_TEST_PREFIX}${path}`;
+      url.pathname = `${AI_TEST_PREFIX}${portalFile}`;
       const headers = new Headers(request.headers);
       headers.set("x-ai-test-base", "root");
       const response = NextResponse.rewrite(url, { request: { headers } });
@@ -244,5 +261,6 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // favicon.ico bhi: test domain par Kabiliq ka nishan (main website ka nahi).
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

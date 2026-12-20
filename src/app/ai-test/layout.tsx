@@ -1,23 +1,26 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import Script from "next/script";
 import { ShieldCheck } from "lucide-react";
 import NoTranslate from "@/components/NoTranslate";
 import { CERT_FONT_VARIABLES } from "@/components/ai-test/certificate/fonts";
+import { PORTAL_CSS } from "@/components/ai-test/portal/css";
 import { PORTAL_FONT_VARIABLES } from "@/components/ai-test/portal/fonts";
 import LanguageSwitcher, { LanguageLinks } from "@/components/ai-test/portal/LanguageSwitcher";
 import { Wordmark } from "@/components/ai-test/portal/Logo";
 import { PortalProvider } from "@/components/ai-test/portal/PortalProvider";
 import PortalLogoutButton from "@/components/ai-test/portal/PortalLogoutButton";
+import { DesktopNav, HideDuringTest, LanguageSuggestion, MobileMenu, type NavItem } from "@/components/ai-test/portal/SiteNav";
 import { LOCALE_INFO, getDict } from "@/lib/ai-test/i18n";
-import { getLocale } from "@/lib/ai-test/i18n-server";
+import { getGeoLocale, getLocale } from "@/lib/ai-test/i18n-server";
 import { AI_TEST_PORTAL_ID } from "@/lib/ai-test/portal-client";
 import { getPortalBase, getPortalRawBase, portalPath } from "@/lib/ai-test/portal-server";
-import { getSeoContext } from "@/lib/ai-test/seo";
+import { analyticsId, getSeoContext } from "@/lib/ai-test/seo";
 import { getCurrentStudent } from "@/lib/ai-test/session";
 
 // Kabiliq Test portal (docs/ai-test-module/02_KABILIQ_UPGRADE.md, 03_SEO_DESIGN.md).
-// Zaban URL se (Urdu "/", English "/en", Arabic "/ar"); alag domain par bhi yahi
-// (middleware rewrite). Har page apna canonical / hreflang deta hai (lib/ai-test/seo.ts).
+// Zaban URL se ("/ur", "/en", "/ar"); alag domain par bhi yahi (middleware rewrite).
+// Har page apna canonical / hreflang deta hai (lib/ai-test/seo.ts).
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDict(await getLocale());
   const { origin, rawBase } = await getSeoContext();
@@ -30,10 +33,13 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: "Kabiliq",
     // Har page khud batata hai ke index ho ya nahi (default: nahi).
     robots: { index: false, follow: false },
+    // Google search mein nishan: SVG + 48 ke multiple PNG (crawl ho sakne wale, "noindex" ke baghair).
     icons: {
       icon: [
         { url: "/kabiliq-icon.svg", type: "image/svg+xml" },
+        { url: `${rawBase}/icon/48`, sizes: "48x48", type: "image/png" },
         { url: `${rawBase}/icon/96`, sizes: "96x96", type: "image/png" },
+        { url: `${rawBase}/icon/192`, sizes: "192x192", type: "image/png" },
       ],
       apple: [{ url: `${rawBase}/icon/180`, sizes: "180x180", type: "image/png" }],
     },
@@ -57,52 +63,8 @@ export const dynamic = "force-dynamic";
 
 const SKIP_LABEL = { ur: "اصل مواد پر جائیں", en: "Skip to content", ar: "تخطَّ إلى المحتوى" } as const;
 
-// Pas-manzar ka halka naqsh: lehron ki guth (certificate ke kinare jaisi) — do satrein, aadhi lehr ke farq se.
-const PATTERN = encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='96' viewBox='0 0 200 96'><g fill='none' stroke='#fff' stroke-width='1'><path d='M0 24C33 0 67 0 100 24S167 48 200 24'/><path d='M0 24C33 48 67 48 100 24S167 0 200 24' opacity='.6'/><path d='M-100 72C-67 48-33 48 0 72S67 96 100 72S167 48 200 72'/><path d='M-100 72C-67 96-33 96 0 72S67 48 100 72S167 96 200 72' opacity='.6'/></g></svg>"
-);
-
-// Website ke widgets (bot chat, home button) portal par nahi. Ye styles Tailwind
-// ki layers se bahar hain — is liye utilities par ghalib (kq-display ke sath
-// text-* / leading-* na lagayein).
-const PORTAL_CSS = `[data-site-chrome]{display:none!important}
-.kq-root{font-family:var(--font-inter),system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-.kq-root:is([data-locale=ur],[data-locale=ar]){font-family:var(--font-urdu-sans),var(--font-inter),system-ui,sans-serif;line-height:1.9;letter-spacing:0}
-.kq-root ::selection{background:#99f6e4;color:#0B1F3A}
-.kq-root :focus-visible{outline:2px solid #14b8a6;outline-offset:2px;border-radius:.5rem}
-.kq-root [id]{scroll-margin-top:5.5rem}
-.kq-display{font-weight:700;letter-spacing:-.028em;line-height:1.12;text-wrap:balance}
-.kq-root[data-locale=ar] .kq-display{font-family:var(--font-kq-kufi),var(--font-urdu-sans),sans-serif;letter-spacing:0;line-height:1.5}
-.kq-root[data-locale=ur] .kq-display{font-family:var(--font-kq-nastaliq),var(--font-urdu-nastaliq),serif;font-weight:700;letter-spacing:0;line-height:2}
-.kq-h1{font-size:clamp(2.2rem,3.4vw + 1.2rem,4rem)}
-.kq-h2{font-size:clamp(1.7rem,1.8vw + 1.1rem,2.7rem)}
-.kq-h3{font-size:clamp(1.25rem,.7vw + 1.05rem,1.6rem)}
-.kq-root[data-locale=ur] .kq-h1{font-size:clamp(2rem,3vw + 1.15rem,3.6rem)}
-.kq-root[data-locale=ur] .kq-h2{font-size:clamp(1.6rem,1.6vw + 1.05rem,2.45rem)}
-.kq-root[data-locale=ur] .kq-h3{font-size:clamp(1.2rem,.45vw + 1.05rem,1.42rem);font-weight:600}
-.kq-root[data-locale=ar] .kq-h1{font-size:clamp(2rem,3vw + 1.15rem,3.5rem)}
-.kq-lead{font-size:clamp(1.05rem,.45vw + .95rem,1.22rem);line-height:1.75;text-wrap:pretty}
-.kq-prose{text-wrap:pretty}
-.kq-root[data-locale=ur] :is(.kq-prose,.kq-lead){font-family:var(--font-kq-nastaliq),var(--font-urdu-nastaliq),serif;line-height:2.3;word-spacing:.06em}
-.kq-root[data-locale=ur] .kq-prose{font-size:1.05em}
-.kq-root[data-locale=ar] :is(.kq-prose,.kq-lead){line-height:2.05}
-.kq-pattern{background-image:url("data:image/svg+xml,${PATTERN}");background-size:200px 96px}
-.kq-eyebrow{display:inline-flex;align-items:center;gap:.6rem;font-size:.8rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.kq-root:is([data-locale=ur],[data-locale=ar]) .kq-eyebrow{font-size:.95rem;letter-spacing:0;text-transform:none}
-.kq-eyebrow::before{content:"";width:1.75rem;height:2px;border-radius:2px;background:currentColor;opacity:.7}
-@keyframes kq-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-@keyframes kq-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-.kq-rise{animation:kq-rise .8s cubic-bezier(.2,.7,.2,1) both}
-.kq-delay-1{animation-delay:.08s}.kq-delay-2{animation-delay:.16s}.kq-delay-3{animation-delay:.24s}.kq-delay-4{animation-delay:.34s}
-.kq-float{animation:kq-float 7s ease-in-out infinite}
-.kq-float-slow{animation:kq-float 9s ease-in-out -3s infinite}
-@supports (animation-timeline:view()){.kq-reveal{animation:kq-rise linear both;animation-timeline:view();animation-range:entry 0% entry 32%}}
-@media (prefers-reduced-motion:reduce){.kq-rise,.kq-reveal,.kq-float,.kq-float-slow{animation:none!important}}
-.kq-faq summary{list-style:none;cursor:pointer}
-.kq-faq summary::-webkit-details-marker{display:none}`;
-
 export default async function KabiliqLayout({ children }: { children: React.ReactNode }) {
-  const [base, rawBase, locale] = await Promise.all([getPortalBase(), getPortalRawBase(), getLocale()]);
+  const [base, rawBase, locale, geoLocale] = await Promise.all([getPortalBase(), getPortalRawBase(), getLocale(), getGeoLocale()]);
   const t = getDict(locale);
   const info = LOCALE_INFO[locale];
   let loggedIn = false;
@@ -113,21 +75,36 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
   }
   const year = new Date().getFullYear();
   const home = portalPath(base, "/");
-  const anchor = (id: string) => `${home}#${id}`;
-  const navLink = "rounded-full px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-[#0B1F3A]";
+  const to = (path: string) => portalPath(base, path);
+  const navItems: NavItem[] = [
+    { href: `${home}#how`, label: t.nav.how },
+    { href: to("/programs"), label: t.nav.programs, match: "/programs" },
+    { href: to("/certificate"), label: t.nav.certificate, match: "/certificate" },
+    { href: to("/faq"), label: t.nav.faq, match: "/faq" },
+  ];
   const footLink = "text-slate-300 transition hover:text-white";
+  // Google Analytics: sirf asal (test) domain par aur sirf tab jab Vercel mein KABILIQ_GA_ID set ho.
+  const gaId = analyticsId(rawBase);
 
   return (
     <NoTranslate>
       <style dangerouslySetInnerHTML={{ __html: PORTAL_CSS }} />
       {/* <html lang> main website ka hai — portal ki zaban yahan se (screen reader / search engine). */}
       <script dangerouslySetInnerHTML={{ __html: `document.documentElement.lang=${JSON.stringify(info.htmlLang)}` }} />
+      {gaId && (
+        <>
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
+          <Script id="kq-ga" strategy="afterInteractive">
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`}
+          </Script>
+        </>
+      )}
       <div
         id={AI_TEST_PORTAL_ID}
         dir={info.dir}
         lang={info.htmlLang}
         data-locale={locale}
-        className={`kq-root ${CERT_FONT_VARIABLES} ${PORTAL_FONT_VARIABLES} flex min-h-screen flex-col bg-[#F5F7FA] text-slate-900`}
+        className={`kq-root ${CERT_FONT_VARIABLES} ${PORTAL_FONT_VARIABLES} flex min-h-screen flex-col bg-[#F4F7FB] text-slate-900`}
       >
         <PortalProvider rawBase={rawBase} locale={locale}>
           <a
@@ -136,60 +113,58 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
           >
             {SKIP_LABEL[locale]}
           </a>
-          <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-md">
-            <div className="mx-auto flex h-[4.25rem] max-w-6xl items-center gap-3 px-4 sm:px-6">
+          <LanguageSuggestion suggested={geoLocale} />
+          <header className="kq-header sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+            <div className="mx-auto flex h-[4.25rem] max-w-[76rem] items-center gap-2 px-4 sm:px-8">
               <Link href={home} aria-label={t.nav.home} className="shrink-0">
                 <Wordmark tagline={t.common.tagline} />
               </Link>
-              <nav className="ms-5 hidden items-center lg:flex" aria-label={t.nav.home}>
-                <Link href={anchor("how")} className={navLink}>
-                  {t.nav.how}
-                </Link>
-                <Link href={anchor("levels")} className={navLink}>
-                  {t.nav.levels}
-                </Link>
-                <Link href={anchor("certificate")} className={navLink}>
-                  {t.nav.certificate}
-                </Link>
-                <Link href={anchor("faq")} className={navLink}>
-                  {t.nav.faq}
-                </Link>
-              </nav>
+              <DesktopNav items={navItems} label={t.nav.menu} />
               <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
-                <Link
-                  href={portalPath(base, "/verify")}
-                  className="hidden h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 md:inline-flex"
-                >
-                  <ShieldCheck className="h-4 w-4 text-teal-700" />
-                  {t.nav.verify}
-                </Link>
+                <HideDuringTest>
+                  <Link
+                    href={to("/verify")}
+                    aria-label={t.nav.verify}
+                    title={t.nav.verify}
+                    className="hidden h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 lg:inline-flex"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-teal-700" />
+                    {/* 1024–1279px par sirf nishan (jagah kam), us se bari screen par matn bhi. */}
+                    <span className="hidden xl:inline">{t.nav.verify}</span>
+                  </Link>
+                </HideDuringTest>
                 <LanguageSwitcher />
-                {loggedIn ? (
-                  <>
-                    <Link
-                      href={portalPath(base, "/dashboard")}
-                      className="inline-flex h-10 items-center rounded-full bg-[#0B1F3A] px-4 text-sm font-semibold text-white transition hover:bg-[#12305a]"
-                    >
-                      {t.nav.account}
-                    </Link>
-                    <PortalLogoutButton />
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href={portalPath(base, "/login")}
-                      className="inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-100"
-                    >
-                      {t.nav.login}
-                    </Link>
-                    <Link
-                      href={portalPath(base, "/register")}
-                      className="hidden h-10 items-center rounded-full bg-[#0B1F3A] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#12305a] sm:inline-flex"
-                    >
-                      {t.nav.register}
-                    </Link>
-                  </>
-                )}
+                <HideDuringTest>
+                  {loggedIn ? (
+                    <>
+                      <Link
+                        href={to("/dashboard")}
+                        className="kq-btn-brand hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-white sm:inline-flex"
+                      >
+                        {t.nav.account}
+                      </Link>
+                      <PortalLogoutButton />
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href={to("/login")}
+                        className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-100 max-[399px]:hidden sm:px-3.5"
+                      >
+                        {t.nav.login}
+                      </Link>
+                      <Link href={to("/register")} className="kq-btn-brand hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-white sm:inline-flex">
+                        {t.nav.register}
+                      </Link>
+                    </>
+                  )}
+                </HideDuringTest>
+                <MobileMenu
+                  items={navItems}
+                  verifyHref={to("/verify")}
+                  primary={loggedIn ? { href: to("/dashboard"), label: t.nav.account } : { href: to("/register"), label: t.nav.register }}
+                  secondary={loggedIn ? undefined : { href: to("/login"), label: t.nav.login }}
+                />
               </div>
             </div>
           </header>
@@ -198,90 +173,92 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
             {children}
           </main>
 
-          <footer className="relative overflow-hidden bg-[#081729] text-slate-300">
-            <div className="kq-pattern absolute inset-0 opacity-[0.04]" aria-hidden />
-            <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
-              <div className="space-y-4">
-                <Wordmark tone="light" />
-                <p className="kq-prose max-w-sm text-sm text-slate-300">{t.footer.about}</p>
-                <p className="flex items-center gap-2 text-xs text-teal-200/90">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  {t.footer.secure}
-                </p>
-              </div>
-              <div>
-                <p className="mb-4 text-sm font-bold text-white">{t.footer.candidates}</p>
-                <ul className="space-y-2.5 text-sm">
-                  <li>
-                    <Link href={portalPath(base, loggedIn ? "/dashboard" : "/register")} className={footLink}>
-                      {loggedIn ? t.nav.account : t.nav.register}
-                    </Link>
-                  </li>
-                  {!loggedIn && (
+          <HideDuringTest>
+            <footer className="kq-footer relative overflow-hidden bg-[#081729] text-slate-300">
+              <div className="kq-pattern absolute inset-0 opacity-[0.04]" aria-hidden />
+              <div className="relative mx-auto grid max-w-[76rem] gap-10 px-5 py-14 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
+                <div className="space-y-4">
+                  <Wordmark tone="light" />
+                  <p className="kq-prose max-w-sm text-sm text-slate-300">{t.footer.about}</p>
+                  <p className="flex items-center gap-2 text-xs text-teal-200/90">
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    {t.footer.secure}
+                  </p>
+                </div>
+                <div>
+                  <p className="mb-4 text-sm font-bold text-white">{t.footer.candidates}</p>
+                  <ul className="space-y-2.5 text-sm">
                     <li>
-                      <Link href={portalPath(base, "/login")} className={footLink}>
-                        {t.nav.login}
+                      <Link href={to(loggedIn ? "/dashboard" : "/register")} className={footLink}>
+                        {loggedIn ? t.nav.account : t.nav.register}
                       </Link>
                     </li>
-                  )}
-                  <li>
-                    <Link href={anchor("guidelines")} className={footLink}>
-                      {t.footer.guidelines}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={anchor("levels")} className={footLink}>
-                      {t.nav.levels}
-                    </Link>
-                  </li>
-                </ul>
+                    {!loggedIn && (
+                      <li>
+                        <Link href={to("/login")} className={footLink}>
+                          {t.nav.login}
+                        </Link>
+                      </li>
+                    )}
+                    <li>
+                      <Link href={to("/guidelines")} className={footLink}>
+                        {t.footer.guidelines}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={to("/programs")} className={footLink}>
+                        {t.pages.programs.eyebrow}
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <p className="mb-4 text-sm font-bold text-white">{t.footer.employers}</p>
+                  <ul className="space-y-2.5 text-sm">
+                    <li>
+                      <Link href={to("/verify")} className={footLink}>
+                        {t.nav.verify}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={to("/certificate")} className={footLink}>
+                        {t.nav.certificate}
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <p className="mb-4 text-sm font-bold text-white">{t.footer.information}</p>
+                  <ul className="space-y-2.5 text-sm">
+                    <li>
+                      <Link href={`${home}#how`} className={footLink}>
+                        {t.nav.how}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={to("/faq")} className={footLink}>
+                        {t.nav.faq}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={to("/privacy")} className={footLink}>
+                        {t.footer.privacy}
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
               </div>
-              <div>
-                <p className="mb-4 text-sm font-bold text-white">{t.footer.employers}</p>
-                <ul className="space-y-2.5 text-sm">
-                  <li>
-                    <Link href={portalPath(base, "/verify")} className={footLink}>
-                      {t.nav.verify}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={anchor("certificate")} className={footLink}>
-                      {t.nav.certificate}
-                    </Link>
-                  </li>
-                </ul>
+              <div className="relative border-t border-white/10">
+                <p className="mx-auto max-w-[76rem] px-5 py-4 text-xs leading-6 text-slate-400 sm:px-8">{t.footer.disclaimer}</p>
               </div>
-              <div>
-                <p className="mb-4 text-sm font-bold text-white">{t.footer.information}</p>
-                <ul className="space-y-2.5 text-sm">
-                  <li>
-                    <Link href={anchor("how")} className={footLink}>
-                      {t.nav.how}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={anchor("faq")} className={footLink}>
-                      {t.nav.faq}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={portalPath(base, "/privacy")} className={footLink}>
-                      {t.footer.privacy}
-                    </Link>
-                  </li>
-                </ul>
+              <div className="relative border-t border-white/10">
+                <div className="mx-auto flex max-w-[76rem] flex-col items-center justify-between gap-4 px-5 py-5 sm:flex-row sm:px-8">
+                  <p className="text-xs text-slate-400">{t.footer.rights(year)}</p>
+                  <LanguageLinks dark />
+                </div>
               </div>
-            </div>
-            <div className="relative border-t border-white/10">
-              <p className="mx-auto max-w-6xl px-4 py-4 text-xs leading-6 text-slate-400 sm:px-6">{t.footer.disclaimer}</p>
-            </div>
-            <div className="relative border-t border-white/10">
-              <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-5 sm:flex-row sm:px-6">
-                <p className="text-xs text-slate-400">{t.footer.rights(year)}</p>
-                <LanguageLinks dark />
-              </div>
-            </div>
-          </footer>
+            </footer>
+          </HideDuringTest>
         </PortalProvider>
       </div>
     </NoTranslate>

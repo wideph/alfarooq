@@ -15,10 +15,10 @@ import { guardAiTestAdmin, int, jsonError, readJson, serverError, str } from "@/
 
 export const preferredRegion = ["sin1"];
 
-const FIELDS = ["name", "studentNote", "difficulty", "shortCount", "mcqCount"] as const;
+const FIELDS = ["name", "difficulty", "shortCount", "mcqCount"] as const;
 
 // Ek level save. { reset: true } → default; sirf { isActive } → baqi kuch nahi
-// badalta. Naam / AI hidayat khali = default. i18n = { en: { name, studentNote }, ar: {...} }.
+// badalta. Naam / AI hidayat khali = default. i18n = { en: { name }, ar: { name } }.
 export async function PATCH(request: Request, { params }: { params: Promise<{ level: string }> }) {
   const { denied } = await guardAiTestAdmin("aiTest:write");
   if (denied) return denied;
@@ -32,7 +32,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ le
     const row = await prisma.aiTestLevel.findUnique({ where: { level }, select: { i18n: true } });
     let fields: {
       name?: string;
-      studentNote?: string;
       difficulty?: string;
       shortCount?: number;
       mcqCount?: number;
@@ -41,7 +40,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ le
     if (body.reset) {
       fields = {
         name: base.name,
-        studentNote: base.studentNote,
         difficulty: base.difficulty,
         shortCount: base.shortCount,
         mcqCount: base.mcqCount,
@@ -51,7 +49,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ le
     } else if (FIELDS.some((key) => body[key] !== undefined)) {
       fields = {
         name: str(body.name, 80) || base.name,
-        studentNote: str(body.studentNote, 300),
         difficulty: str(body.difficulty, 2000) || base.difficulty,
         shortCount: int(body.shortCount, current.shortCount, 1, LEVEL_SHORT_MAX),
         mcqCount: int(body.mcqCount, current.mcqCount, 1, LEVEL_MCQ_MAX),
@@ -73,7 +70,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ le
       create: {
         level,
         name: current.name,
-        studentNote: current.studentNote,
         difficulty: current.difficulty,
         shortCount: current.shortCount,
         mcqCount: current.mcqCount,

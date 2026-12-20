@@ -19,7 +19,6 @@ import {
 type Level = {
   level: number;
   name: string;
-  studentNote: string;
   difficulty: string;
   shortCount: number;
   mcqCount: number;
@@ -28,16 +27,13 @@ type Level = {
   students: number;
   attempts: number;
 };
-type Draft = Pick<Level, "name" | "studentNote" | "difficulty" | "shortCount" | "mcqCount"> & { i18n: LangMap };
+type Draft = Pick<Level, "name" | "difficulty" | "shortCount" | "mcqCount"> & { i18n: LangMap };
 
-const LEVEL_TEXT_FIELDS = [
-  { key: "name", label: "Naam" },
-  { key: "studentNote", label: "Student ke liye wazahat", multiline: true },
-];
+const LEVEL_TEXT_FIELDS = [{ key: "name", label: "Naam" }];
 
-// Sirf en / ar ke name + studentNote (save aur muqabla dono isi se).
+// Sirf en / ar ka naam (save aur muqabla dono isi se).
 function i18nBody(map: LangMap) {
-  const pick = (locale: "en" | "ar") => ({ name: map[locale]?.name || "", studentNote: map[locale]?.studentNote || "" });
+  const pick = (locale: "en" | "ar") => ({ name: map[locale]?.name || "" });
   return { en: pick("en"), ar: pick("ar") };
 }
 type LevelsResponse = { levels: Level[]; limits: { shortMax: number; mcqMax: number } };
@@ -47,7 +43,6 @@ const TONES = ["green", "green", "blue", "amber", "red"] as const;
 function toDraft(level: Level): Draft {
   return {
     name: level.name,
-    studentNote: level.studentNote,
     difficulty: level.difficulty,
     shortCount: level.shortCount,
     mcqCount: level.mcqCount,
@@ -56,7 +51,7 @@ function toDraft(level: Level): Draft {
 }
 
 function sameDraft(a: Draft, b: Draft) {
-  const keys = ["name", "studentNote", "difficulty", "shortCount", "mcqCount"] as const;
+  const keys = ["name", "difficulty", "shortCount", "mcqCount"] as const;
   return (
     keys.every((key) => String(a[key]).trim() === String(b[key]).trim()) &&
     JSON.stringify(i18nBody(a.i18n)) === JSON.stringify(i18nBody(b.i18n))
@@ -198,17 +193,7 @@ export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; not
                   <div className="rounded-xl bg-slate-100 px-3 py-2 font-bold text-slate-800">{total}</div>
                 </div>
               </div>
-              <label className="block text-sm">
-                <span className="mb-1 block font-semibold text-slate-700">Student ke liye wazahat (kis qabiliyat wale ye level chunein)</span>
-                <textarea
-                  className={`${input} urdu-text min-h-20`}
-                  dir="rtl"
-                  value={draft.studentNote}
-                  disabled={!canWrite}
-                  onChange={(event) => setDraft(level.level, { studentNote: event.target.value })}
-                />
-              </label>
-              <label className="block text-sm">
+              <label className="block text-sm lg:col-span-2">
                 <span className="mb-1 block font-semibold text-slate-700">AI ke liye mushkil ki hidayat (English behtar)</span>
                 <textarea
                   className={`${input} min-h-20`}
@@ -223,7 +208,7 @@ export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; not
             <div className="mt-3">
               <TranslationEditor
                 fields={LEVEL_TEXT_FIELDS}
-                source={{ name: draft.name, studentNote: draft.studentNote }}
+                source={{ name: draft.name }}
                 value={draft.i18n}
                 onChange={(next) => setDraft(level.level, { i18n: next })}
                 disabled={!canWrite}
@@ -257,7 +242,7 @@ export default function LevelsTab({ canWrite, notify }: { canWrite: boolean; not
         <ConfirmBox
           text={
             <>
-              <b>Level {resetting.level}</b> ka naam, wazahat (teeno zabanon mein), AI hidayat aur sawalon ki tadaad default par wapas? (Band / chalu wesa hi
+              <b>Level {resetting.level}</b> ka naam (teeno zabanon mein), AI hidayat aur sawalon ki tadaad default par wapas? (Band / chalu wesa hi
               rahega.)
             </>
           }

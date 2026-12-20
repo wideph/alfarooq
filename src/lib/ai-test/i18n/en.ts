@@ -19,6 +19,8 @@ export const en = {
     language: "Language",
     rupees: (amount: string) => `Rs ${amount}`,
     reason: "Reason:",
+    // Mulk ki zaban ka mashwara (us zaban mein jis ki taraf bulaya ja raha hai).
+    viewInLanguage: "View this website in English",
   },
   nav: {
     home: "Home",
@@ -31,6 +33,9 @@ export const en = {
     levels: "Levels",
     certificate: "Certificate",
     faq: "FAQ",
+    programs: "Programs",
+    menu: "Menu",
+    close: "Close",
   },
   footer: {
     about:
@@ -42,7 +47,7 @@ export const en = {
     information: "Information",
     guidelines: "Guidelines",
     privacy: "Privacy & recording",
-    disclaimer: "Kabiliq certificates assess competency only. They are not a licence or legal permission to practise — including in medical fields.",
+    disclaimer: "Certificates in medical and health-related fields record a competency assessment only. They are not a licence, registration or legal permission to practise.",
   },
   home: {
     eyebrow: "Technical & medical skills assessment",
@@ -55,9 +60,10 @@ export const en = {
     features: [
       { title: "5 levels", body: "From beginner to expert" },
       { title: "3 languages", body: "Urdu · English · Arabic" },
-      { title: "Proctored", body: "Camera-recorded and reviewed" },
-      { title: "Verifiable", body: "Certificate with QR verification" },
+      { title: "On camera", body: "Recorded and examiner-reviewed" },
+      { title: "QR verified", body: "Checked online in seconds" },
     ],
+    loginPrompt: "Already registered?",
     howTitle: "How it works",
     steps: [
       { title: "Register", body: "Create your account and choose your program, trade, level and test language." },
@@ -106,6 +112,7 @@ export const en = {
     haveAccount: "Already have an account? Log in",
     notOpen: "Registration is not open yet. Please check back later.",
     keepPassword: "Keep your password safe.",
+    nextTitle: "After you register",
   },
   login: {
     title: "Log in",
@@ -123,6 +130,7 @@ export const en = {
   dashboard: {
     idReminder: "Keep your original ID card (CNIC) with you. You must show it to the camera before the questions begin.",
     welcome: "Welcome",
+    progress: "Your progress",
     candidate: "Candidate",
     fatherName: "Father's name",
     program: "Program",
@@ -261,7 +269,8 @@ export const en = {
     howTo: "The certificate number is printed at the bottom of the certificate. You can also scan its QR code.",
   },
   cert: {
-    disclaimer: "This certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise — including in any medical or health field.",
+    // Sirf medical / sehat ke shobe ke certificate par (technical diploma par nahi).
+    disclaimer: "This certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise in any medical or health field.",
     title: "Certificate of Competency",
     certify: "This is to certify that",
     fatherLine: (name: string) => `Father's name: ${name}`,
@@ -283,12 +292,25 @@ export const en = {
     revokedStamp: "REVOKED",
   },
   seo: {
-    homeTitle: "Kabiliq Test — Skills Assessment & Verifiable Certificates",
+    // Google ke natije mein yahi nazar aata hai: title ≤ 65 huroof, description ≤ 200 (test mein check).
+    homeTitle: "Kabiliq — Prove Your Skills Online, Earn a Verified Certificate",
     homeDescription:
-      "Proctored skills assessment for technical, vocational and medical fields. Take the test at your own level in Urdu, English or Arabic and earn a certificate anyone can verify online.",
-    verifyTitle: "Verify a Kabiliq Certificate",
+      "Take a proctored skills test in your technical or medical field, from your phone, in Urdu, English or Arabic. Pass and earn a QR-verified certificate employers can check in seconds.",
+    verifyTitle: "Verify a Kabiliq Certificate — Instant Online Check",
     verifyDescription:
-      "Check whether a Kabiliq certificate is genuine. Enter the certificate number or scan its QR code to see the holder, program, level and issue date.",
+      "Is a Kabiliq certificate genuine? Enter the certificate number or scan its QR code to instantly see the holder's name, field, level and date of issue.",
+    programsTitle: "Programs & Levels — Technical and Medical Skills Tests",
+    programsDescription:
+      "See the technical and medical programs and trades you can be tested in, and the five levels from beginner to expert. Pick your field and your level.",
+    certificateTitle: "The Kabiliq Certificate — QR-Verified, in Three Languages",
+    certificateDescription:
+      "One certificate, one number, three languages. See a sample Kabiliq certificate and how employers verify it online by number or QR code.",
+    guidelinesTitle: "Test Guidelines — Read Before You Register",
+    guidelinesDescription:
+      "What you need on test day, how the ID check on camera works, and the rules of the Kabiliq skills assessment. Read them, then create your account.",
+    faqTitle: "Kabiliq FAQ — Fee, Test Format, Certificate and Recording",
+    faqDescription:
+      "Short answers about the Kabiliq skills test: who can take it, how it works, languages, the fee, retakes, certificate verification and your recording.",
     privacyDescription:
       "What information Kabiliq collects, how assessment recordings are used and deleted, and what a certificate verification page shows.",
   },
@@ -326,13 +348,26 @@ export const en = {
     howEyebrow: "The process",
     howSubtitle: "Four simple steps from registration to certificate.",
     stepLabel: (step: number) => `Step ${step}`,
+    needTitle: "What you need on test day",
+    need: [
+      "Your original ID card (CNIC)",
+      "A phone or computer with a camera and microphone",
+      "A stable internet connection",
+      "A bright, quiet place where you sit alone",
+    ],
+    startCta: "Read the guidelines and start",
     levelsEyebrow: "Competency levels",
     levelsTitle: "Five levels, one clear standard",
     levelsSubtitle: "Choose the level that matches your real ability. The higher the level, the more — and harder — the questions.",
     levelQuestions: (short: number, mcq: number) => `${short} spoken · ${mcq} multiple-choice`,
+    levelLegend: "Questions in each level: spoken + multiple-choice",
     programsEyebrow: "Programs",
-    programsTitle: "Programs and trades",
+    programsTitle: "Technical and medical programs",
     programsSubtitle: "Assessments are currently offered in these programs and trades.",
+    programsAll: "See all programs and levels",
+    fieldTechnical: "Technical",
+    fieldMedical: "Medical",
+    moreTrades: (count: number) => `+${count} more`,
     certEyebrow: "The certificate",
     certTitle: "A certificate employers can check in seconds",
     certSubtitle: "When you pass, your certificate is issued in your name and can be verified on this website.",
@@ -342,6 +377,7 @@ export const en = {
       "Print-ready PDF download",
       "Checked online by anyone, at any time",
     ],
+    certMore: "More about the certificate",
     certSample: "Sample",
     certVerified: "Verified",
     idTitle: "Identity check on camera",
@@ -349,6 +385,7 @@ export const en = {
     guidelinesEyebrow: "Before you begin",
     faqEyebrow: "Questions",
     faqTitle: "Frequently asked questions",
+    faqAll: "See all questions",
     faq: [
       {
         q: "What is the Kabiliq Test?",
@@ -356,7 +393,7 @@ export const en = {
       },
       {
         q: "Who can take it?",
-        a: "Students and working professionals of the programs and trades listed on this page. You choose the level that matches your ability — from a short-course beginner to an experienced professional.",
+        a: "Students and working professionals of the programs and trades listed on the Programs page. You choose the level that matches your ability — from a short-course beginner to an experienced professional.",
       },
       {
         q: "How does the assessment work?",
@@ -387,14 +424,57 @@ export const en = {
         a: "Your recording is used only to review your assessment, and it is deleted after your result is declared.",
       },
       {
-        q: "Is a Kabiliq certificate a licence to practise?",
-        a: "A Kabiliq certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise in any field — and a certificate in a medical or health-related field cannot be used anywhere as a licence or for legal practice.",
+        q: "Is a Kabiliq medical certificate a licence to practise?",
+        a: "No. A certificate in a medical or health-related field records the result of a competency assessment only. It cannot be used anywhere as a licence, registration or permission for legal practice.",
       },
     ],
-    disclaimerTitle: "Important: not a licence",
-    disclaimer: "A Kabiliq certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise in any field — and a certificate in a medical or health-related field cannot be used anywhere as a licence or for legal practice.",
+    disclaimerTitle: "A medical certificate is not a licence",
+    disclaimer: "A Kabiliq certificate in a medical or health-related field records the result of a competency assessment only. It cannot be used anywhere as a licence, registration or permission for legal practice.",
     finalTitle: "Ready to prove your skills?",
     finalBody: "Create your account in two minutes and take the assessment when you are ready.",
+  },
+  pages: {
+    programs: {
+      eyebrow: "Programs & levels",
+      title: "Find your field. Choose your level.",
+      subtitle: "Assessments are offered in the technical and medical programs below. Pick your trade, then the level that matches your real ability.",
+      technicalTitle: "Technical programs",
+      medicalTitle: "Medical and health programs",
+      empty: "Programs will be listed here soon.",
+    },
+    certificate: {
+      eyebrow: "The certificate",
+      title: "One certificate. Three languages. Verified in seconds.",
+      subtitle: "Every Kabiliq certificate carries a unique number and a QR code, so any employer or institution can confirm it on this website at any time.",
+      sampleTitle: "See a sample",
+      sampleHint: "This is a sample. Your certificate is issued in your own name, with its own number.",
+      partsTitle: "What is on the certificate",
+      parts: [
+        { title: "Your name and father's name", body: "Printed exactly as you registered them: in English letters, and in Urdu or Arabic script if you add them." },
+        { title: "Field, program and level", body: "The trade you were assessed in, its program, and the level you passed." },
+        { title: "A unique number and QR code", body: "One number for all three languages. Scanning the QR code opens the verification page." },
+        { title: "Date and seal of issue", body: "The date the certificate was issued, with Kabiliq's seal." },
+      ],
+      verifyTitle: "How an employer checks it",
+      verifySubtitle: "No account is needed. It takes a few seconds.",
+      verifySteps: [
+        { title: "Scan or type", body: "Scan the QR code on the certificate, or type its number on the Verify page." },
+        { title: "See the record", body: "The page shows the holder's name, field, level and date of issue." },
+        { title: "Check the status", body: "It says clearly whether the certificate is valid or has been revoked." },
+      ],
+      downloadTitle: "Download and print",
+      downloadBody: "After you pass, download the PDF from your account in Urdu, English or Arabic — or all three in one file. It is ready to print on A4.",
+    },
+    guidelines: {
+      rulesTitle: "Rules and guidelines",
+      confirmNote: "By continuing you confirm that you have read and understood these guidelines.",
+    },
+    faq: {
+      eyebrow: "Help",
+      subtitle: "Short answers about the assessment, the fee, the certificate and your recording.",
+      contactTitle: "Still have a question?",
+      contactBody: "Write to us and we will help:",
+    },
   },
   privacy: {
     title: "Privacy and recording",
@@ -415,7 +495,7 @@ export const en = {
       },
       {
         title: "Cookies",
-        body: "The portal uses two essential cookies: one keeps you signed in, and one remembers your language. It does not use advertising or tracking cookies.",
+        body: "The portal uses two essential cookies: one keeps you signed in, and one remembers the language you choose.",
       },
       {
         title: "Who can see your information",
@@ -426,6 +506,10 @@ export const en = {
         body: "If your name is wrong, or you want your account deleted, write to us at the email address below. A certificate that has already been issued remains verifiable unless it is revoked.",
       },
     ],
+    // Cookies wale hisse ke aakhir mein: Analytics band ho to pehla jumla, chalu ho to doosra.
+    noTracking: "It does not use advertising or tracking cookies.",
+    analytics:
+      "To count visits and see which pages are useful, the portal also uses Google Analytics, which sets its own cookies. It is never given your name, your payment details or your recording. No advertising cookies are used.",
     contactTitle: "Contact",
     contactBody: "Questions about your information? Write to us at:",
   },

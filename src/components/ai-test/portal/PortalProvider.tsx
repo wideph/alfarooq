@@ -13,7 +13,7 @@ export function PortalProvider({ rawBase, locale, children }: { rawBase: string;
   return <PortalBaseContext.Provider value={{ rawBase, locale }}>{children}</PortalBaseContext.Provider>;
 }
 
-// "/register" → "/register" (test domain, Urdu), "/en/register" (English),
+// "/register" → "/ur/register" (test domain, Urdu), "/en/register" (English),
 // "/kabiliq/ar/register" (main domain, Arabic).
 export function usePortalHref() {
   const { rawBase, locale } = useContext(PortalBaseContext);
