@@ -41,7 +41,7 @@ import { LOCALES, LOCALE_INFO, formatDate, getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
 import { getAllLevels, publicLevels } from "@/lib/ai-test/levels";
 import { getPortalBase, getPublicPortalUrl, portalPath } from "@/lib/ai-test/portal-server";
-import { SITE_NAME, absoluteUrl, getSeoContext, jsonLd, portalMetadata } from "@/lib/ai-test/seo";
+import { SITE_NAME, getSeoContext, jsonLd, portalMetadata } from "@/lib/ai-test/seo";
 import { getCurrentStudent } from "@/lib/ai-test/session";
 import { getResolvedAiTestSettings, localizedSettingsTexts } from "@/lib/ai-test/settings";
 
@@ -145,6 +145,7 @@ export default async function KabiliqHomePage() {
   let levels: ReturnType<typeof publicLevels> = [];
   let programs: ProgramView[] = [];
   let sample: CertificateView | null = null;
+  let supportEmail = "";
   try {
     const [settings, student, allLevels, diplomas] = await Promise.all([
       getResolvedAiTestSettings(),
@@ -153,6 +154,7 @@ export default async function KabiliqHomePage() {
       getActiveDiplomas(),
     ]);
     headline = localizedSettingsTexts(settings, locale).portalTitle;
+    supportEmail = settings.resetEmail;
     loggedIn = Boolean(student);
     levels = publicLevels(allLevels, locale);
     programs = toProgramViews(diplomas, locale);
@@ -170,11 +172,25 @@ export default async function KabiliqHomePage() {
       "@type": "Organization",
       "@id": `${rootUrl}#organization`,
       name: SITE_NAME,
+      alternateName: "Kabiliq Test",
       url: rootUrl,
       // Google search mein nishan: chaukor PNG (512 × 512), crawl / index ho sakne wala.
-      logo: { "@type": "ImageObject", url: logoUrl, width: 512, height: 512 },
+      logo: logoUrl,
       image: logoUrl,
       description: getDict("en").seo.homeDescription,
+      // Rabte ki maloomat ke baghair Google is "Organization" ko nahi ginta (Rich Results Test se
+      // tasdeeq shuda, 2026-12-20). Email wahi jo privacy / FAQ page par pehle se nazar aata hai.
+      ...(supportEmail
+        ? {
+            email: supportEmail,
+            contactPoint: {
+              "@type": "ContactPoint",
+              contactType: "customer support",
+              email: supportEmail,
+              availableLanguage: ["Urdu", "English", "Arabic"],
+            },
+          }
+        : {}),
     },
     {
       "@context": "https://schema.org",
@@ -185,18 +201,6 @@ export default async function KabiliqHomePage() {
       url: rootUrl,
       inLanguage: LOCALES.map((item) => LOCALE_INFO[item].htmlLang),
       publisher: { "@id": `${rootUrl}#organization` },
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "WebPage",
-      "@id": `${absoluteUrl(seo, locale, "/")}#webpage`,
-      url: absoluteUrl(seo, locale, "/"),
-      name: t.seo.homeTitle,
-      description: t.seo.homeDescription,
-      inLanguage: LOCALE_INFO[locale].htmlLang,
-      isPartOf: { "@id": `${rootUrl}#website` },
-      about: { "@id": `${rootUrl}#organization` },
-      primaryImageOfPage: { "@type": "ImageObject", url: `${seo.origin}${seo.rawBase}/og-image.png` },
     },
   ];
 

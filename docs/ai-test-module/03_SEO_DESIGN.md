@@ -15,7 +15,7 @@ chahiye" (jawab: §4). Pehle ke faisle: `02_KABILIQ_UPGRADE.md`.
 | robots.txt / sitemap.xml | Test domain ki apni (pehle main website ki aati thi). Sitemap: 7 pages × 3 zabanen (21) + hreflang. | `src/app/ai-test/robots.txt/route.ts`, `sitemap.xml/route.ts`, middleware `PORTAL_ROOT_FILES` |
 | Title / description | Har zaban ka alag (`t.seo.*`); title ≤ 65, description ≤ 200 huroof (test mein check). | `i18n/{en,ur,ar}.ts` |
 | Share card | Open Graph + Twitter `summary_large_image`; tasveer `/og-image.png` (1200×630, `next/og`, sirf Latin huroof). | `src/app/ai-test/og-image.png/route.tsx` |
-| Structured data | Home: `Organization` (+ logo), `WebSite`, `WebPage`. `/faq`: `FAQPage`. Andar ke pages: `BreadcrumbList`. | `page.tsx`, `faq/page.tsx`, `seo.ts` (`breadcrumbLd`) |
+| Structured data | Home: `Organization` (+ logo, rabte ka email / `ContactPoint`), `WebSite`. `/faq`: `FAQPage`. Andar ke pages: `BreadcrumbList`. | `page.tsx`, `faq/page.tsx`, `seo.ts` (`breadcrumbLd`) |
 | Icons / manifest | SVG icon + PNG `/icon/{48,96,180,192,512}` + `/manifest.webmanifest`, theme colour navy. | `icon/[size]/route.tsx`, `manifest.webmanifest/route.ts` |
 | `<html lang>` | Root layout ka `lang="ur"`; portal ek chhoti script se apni zaban lagata hai. | `src/app/ai-test/layout.tsx` |
 | Search Console | DNS (TXT) tasdeeq behtar. Meta tag chahiye to Vercel env: `KABILIQ_GOOGLE_SITE_VERIFICATION`, `KABILIQ_BING_SITE_VERIFICATION`. | layout `generateMetadata` |
@@ -153,10 +153,15 @@ footer chhup jate hain (`HideDuringTest`).
 
 ### 6.4 Google mein nishan aur dilkash natije
 
-- Nishan: `<link rel="icon">` SVG + 48 / 96 / 192 PNG; `/favicon.ico` test domain par Kabiliq ka (pehle main website
-  ka aata tha); `/icon/<size>` par ab zaban ka redirect ya `noindex` nahi (Google sirf crawl / index ho sakne wali
-  tasveer dikhata hai); `Organization` JSON-LD mein `logo` (512 × 512). Google ko naya nishan dikhane mein chand din
-  se chand hafte lagte hain.
+- Nishan: `<link rel="icon">` pehle 48 / 96 / 192 PNG, aakhir mein SVG (Google ki favicon fehrist mein SVG nahi);
+  `/favicon.ico` test domain par Kabiliq ka (pehle main website ka aata tha); `/icon/<size>` par ab zaban ka redirect
+  ya `noindex` nahi (Google sirf crawl / index ho sakne wali tasveer dikhata hai). Google ki hidayat: home page
+  redirect kare to woh redirect ke peeche wale page ka nishan leta hai; dikhne mein "chand din se chand hafte".
+- `Organization` JSON-LD (home): `logo` (512 × 512 PNG ka address), `alternateName`, aur **rabte ka email +
+  `ContactPoint`** (Settings ka reset email — wahi jo privacy / FAQ par dikhta hai). Google ke Rich Results Test se
+  tasdeeq: rabte ki maloomat ke baghair woh is item ko ginta hi nahi ("No items detected"); in ke saath
+  "Organization — 1 valid item". `/faq` par test "Breadcrumbs — 1 valid" dikhata hai (FAQ ke rich results Google
+  ab sirf sarkari / sehat ki sites ko deta hai — markup phir bhi durust hai).
 - Title / description teeno zabanon mein naye (`i18n/*.ts` → `seo`): har page ka apna, title ≤ 65, description ≤ 200
   huroof (logic test). Kaun si zaban ka natija dikhe — ye Google khud hreflang se karta hai (Urdu / Arabic / English).
 - Andar ke pages par `BreadcrumbList`, `/faq` par `FAQPage`.

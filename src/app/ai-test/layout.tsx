@@ -33,13 +33,14 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: "Kabiliq",
     // Har page khud batata hai ke index ho ya nahi (default: nahi).
     robots: { index: false, follow: false },
-    // Google search mein nishan: SVG + 48 ke multiple PNG (crawl ho sakne wale, "noindex" ke baghair).
+    // Google search mein nishan: pehle PNG (Google ki fehrist mein SVG nahi — pehla link PNG ho),
+    // aakhir mein SVG (browser aakhri munasib nishan leta hai). Sab crawl ho sakne wale, "noindex" ke baghair.
     icons: {
       icon: [
-        { url: "/kabiliq-icon.svg", type: "image/svg+xml" },
         { url: `${rawBase}/icon/48`, sizes: "48x48", type: "image/png" },
         { url: `${rawBase}/icon/96`, sizes: "96x96", type: "image/png" },
         { url: `${rawBase}/icon/192`, sizes: "192x192", type: "image/png" },
+        { url: "/kabiliq-icon.svg", type: "image/svg+xml", sizes: "any" },
       ],
       apple: [{ url: `${rawBase}/icon/180`, sizes: "180x180", type: "image/png" }],
     },

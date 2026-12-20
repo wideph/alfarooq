@@ -133,7 +133,7 @@ ok(
   head.match(/<link rel="(canonical|alternate)"[^>]*>/g)
 );
 ok("home: index + Open Graph + Twitter card + share image", head.includes('<meta name="robots" content="index, follow"') && head.includes('property="og:image"') && head.includes("/og-image.png") && head.includes('name="twitter:card" content="summary_large_image"'));
-ok("home: JSON-LD (Organization + logo, WebSite, WebPage)", ["Organization", "WebSite", "WebPage", "ImageObject"].every((type) => head.includes(`"@type":"${type}"`)) && head.includes("/icon/512"));
+ok("home: JSON-LD (Organization + logo + rabta, WebSite)", ["Organization", "WebSite", "ContactPoint"].every((type) => head.includes(`"@type":"${type}"`)) && /"logo":"http:\/\/127\.0\.0\.1:\d+\/icon\/512"/.test(head) && head.includes('"email":"wideph6@mail.com"'));
 ok("home: favicon (SVG + 48 / 96 / 192 PNG)", head.includes('href="/kabiliq-icon.svg"') && ["/icon/48", "/icon/96", "/icon/192"].every((icon) => head.includes(`href="${icon}"`)));
 ok(
   "home: hisse + naye pages ke links",
