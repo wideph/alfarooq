@@ -251,3 +251,18 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   zikr home (ur / en / ar), register, privacy mein maujood. GSC: sitemap "Success", 9 pages discovered.
 - **Next step (owner)**: ek asli test de kar ID wala marhala + naya certificate dekh lein; Settings →
   "AI ke liye mazeed hidayat" se "beginner" hata dein; GSC mein 1–3 din baad Pages / Sitemaps dekhein.
+
+## Entry 13 — 2026-12-22 — Naya logo, sitaron ki jagah lehrein, certificate v3, mobile, technical + medical
+
+- **Owner**: chhe-kona logo pasand nahi (favicon bhi badlo); certificate behtar hua magar international standard
+  nahi; hero ka certificate behtar karo; mobile friendly (tamam devices / zabanen) + mobile se test; sitaron wala
+  watermark har jagah se badlo; website technical **aur medical** dono ke test leti hai — har jagah zikr; medical
+  certificate license / qanooni practice ke liye nahi — disclaimer; design par mazeed nazar.
+- **Bana**: tafseel `03_SEO_DESIGN.md` §5 — naya nishan (4 jagah), `.kq-pattern` lehrein, certificate v3 (guilloche
+  frame, serial, mohr, bareek ibarat), hero ka HTML certificate, medical wording + disclaimer (6 jagah) + AI
+  prompts, TestRunner mobile patti + wake lock.
+- **Test**: tsc / lint saaf, logic 153/153, `next build` 0, e2e 139/139. Browser: hero (en), certificate (en),
+  390px par home ur / en, dashboard, verify, register ar.
+- **Live**: koi migration nahi. Commit + push (neeche).
+- **Next step (owner)**: asli phone se ek test de kar dekh lein (camera / ID / sawal); medical programs
+  Diploma / Technology tab mein add karein aur "AI check" se sawal dekh lein.

@@ -20,6 +20,7 @@ import {
   MonitorSmartphone,
   QrCode,
   Receipt,
+  Scale,
   ScanFace,
   ShieldCheck,
   UserPlus,
@@ -32,7 +33,7 @@ import SetupMissing from "@/components/ai-test/portal/SetupMissing";
 import { heroPrimaryLinkClass, primaryLinkClass } from "@/components/ai-test/portal/styles";
 import type { CertificateView } from "@/lib/ai-test/certificates";
 import { hasArabicScript, pickName, pickText } from "@/lib/ai-test/content";
-import { LOCALES, LOCALE_INFO, getDict } from "@/lib/ai-test/i18n";
+import { LOCALES, LOCALE_INFO, formatDate, getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
 import { getAllLevels, levelNames, publicLevels } from "@/lib/ai-test/levels";
 import { getPortalBase, getPublicPortalUrl, portalPath } from "@/lib/ai-test/portal-server";
@@ -83,75 +84,129 @@ function SectionHeading({
   );
 }
 
-// Hero ki certificate jhalak (HTML — foran dikhti hai; asal namoona neeche canvas par).
+// Hero ka certificate (HTML — foran dikhta hai; asal design ki choti shakl: gehri patti,
+// sunehri mohr, QR, unwan, naam). Size container ke mutabiq (cqw) — mobile par bhi wahi tanasub.
 function HeroCertificate({
+  locale,
   title,
   certify,
+  name,
+  trade,
   level,
   verified,
+  issued,
+  issuedLabel,
+  numberLabel,
 }: {
+  locale: "ur" | "en" | "ar";
   title: string;
   certify: string;
+  name: string;
+  trade: string;
   level: string;
   verified: string;
+  issued: string;
+  issuedLabel: string;
+  numberLabel: string;
 }) {
+  const english = locale === "en";
+  const [first, ...rest] = title.toUpperCase().split(" ");
+  const serif = "font-[family-name:var(--font-cert-serif)]";
+  const display = "font-[family-name:var(--font-cert-display)]";
   return (
-    <div className="kq-rise kq-delay-3 relative mx-auto hidden w-full max-w-[29rem] lg:block" aria-hidden>
-      <div className="absolute -inset-8 rounded-[3rem] bg-teal-400/15 blur-3xl" />
+    <div className="kq-rise kq-delay-3 relative mx-auto w-full max-w-[36rem] px-2 sm:px-0" aria-hidden>
+      <div className="absolute -inset-6 rounded-[3rem] bg-teal-400/15 blur-3xl" />
       <div className="kq-float relative">
-        <div className="absolute inset-0 translate-x-5 translate-y-6 rotate-[4deg] rounded-2xl bg-white/10 ring-1 ring-white/15" />
-        <div className="relative -rotate-[1.5deg] rounded-2xl bg-[#FFFDF7] p-2.5 shadow-2xl shadow-black/50">
-          <div className="rounded-xl border-[3px] border-[#0B1F3A] p-1">
-            <div className="flex flex-col items-center rounded-lg border border-[#B8892B] bg-[radial-gradient(circle_at_50%_40%,#fff_0%,#FDF8EA_100%)] px-7 pb-6 pt-7 text-center">
-              <Logo className="h-11 w-11" />
-              <p className="mt-2 font-[family-name:var(--font-cert-display)] text-[0.8rem] font-bold tracking-[0.38em] text-[#0B1F3A]" dir="ltr">
+        <div className="absolute inset-0 translate-x-3 translate-y-4 rotate-[3deg] rounded-xl bg-white/10 ring-1 ring-white/15 sm:translate-x-5 sm:translate-y-6" />
+        <div className="relative flex aspect-[1754/1240] -rotate-[1.5deg] overflow-hidden rounded-xl bg-[#FFFEFA] shadow-2xl shadow-black/50 ring-1 ring-[#B8892B]/70 [container-type:inline-size]">
+          {/* Gehri patti */}
+          <div className="relative flex w-[24.5%] shrink-0 flex-col items-center justify-between bg-gradient-to-b from-[#0B1F3A] via-[#0A2742] to-[#081A31] py-[5cqw] text-white">
+            <div className="kq-pattern absolute inset-0 opacity-[0.14]" />
+            <div className="relative flex flex-col items-center gap-[1cqw]">
+              <Logo className="h-[6.4cqw] w-[6.4cqw]" />
+              <span className={`${display} text-[2.1cqw] font-bold tracking-[0.32em] text-white`} dir="ltr">
                 KABILIQ
-              </p>
-              <p className="kq-display mt-3 text-[1.35rem] text-[#0B1F3A]">{title}</p>
-              <div className="mt-2 flex w-44 items-center gap-2 text-[#B8892B]">
-                <span className="h-px flex-1 bg-current" />
-                <span className="h-1.5 w-1.5 rotate-45 bg-current" />
-                <span className="h-px flex-1 bg-current" />
-              </div>
-              <p className="mt-3 text-[0.7rem] italic text-slate-500">{certify}</p>
-              <div className="mt-2.5 h-3.5 w-56 rounded-full bg-[#0B1F3A]" />
-              <div className="mt-1.5 h-px w-64 bg-[#B8892B]/70" />
-              <div className="mt-3 h-2 w-40 rounded-full bg-slate-300" />
-              <div className="mt-2.5 h-3 w-48 rounded-full bg-teal-700" />
-              <span className="mt-3 rounded-full border border-[#B8892B] bg-[#B8892B]/10 px-3 py-0.5 text-[0.68rem] font-bold text-[#7A5512]">
-                {level}
               </span>
-              <div className="mt-4 flex w-full items-end justify-between">
-                <div className="space-y-1.5">
-                  <div className="h-1.5 w-20 rounded bg-slate-300" />
-                  <div className="h-2 w-24 rounded bg-[#0B1F3A]/80" />
-                </div>
-                <div className="relative grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-[#F0D58A] via-[#C99A36] to-[#9C7420] shadow-lg ring-2 ring-white/70">
-                  <span className="absolute inset-1.5 rounded-full border border-dashed border-white/70" />
-                  <Check className="h-7 w-7 text-white" strokeWidth={3} />
-                </div>
-                <div className="grid h-14 w-14 grid-cols-5 gap-px rounded bg-white p-1 ring-1 ring-[#B8892B]/60">
-                  {Array.from({ length: 25 }).map((_, index) => (
-                    <span key={index} className={(index * 7 + (index % 5)) % 3 === 0 || index % 6 === 0 ? "bg-[#0B1F3A]" : "bg-transparent"} />
-                  ))}
-                </div>
+            </div>
+            <div className="relative grid h-[13.5cqw] w-[13.5cqw] place-items-center rounded-full bg-gradient-to-br from-[#F0D58A] via-[#C99A36] to-[#8A6118] shadow-lg shadow-black/40">
+              <span className="grid h-[84%] w-[84%] place-items-center rounded-full bg-[#0A2038] ring-1 ring-[#E9C46A]">
+                <span className="grid h-[68%] w-[68%] place-items-center rounded-full bg-gradient-to-br from-[#F7E3A1] via-[#C99A36] to-[#8A6118]">
+                  <Check className="h-[58%] w-[58%] text-white" strokeWidth={3.5} />
+                </span>
+              </span>
+            </div>
+            <div className="relative grid h-[11cqw] w-[11cqw] grid-cols-7 gap-px rounded-[1cqw] bg-white p-[1cqw] shadow-lg shadow-black/40">
+              {Array.from({ length: 49 }).map((_, index) => {
+                const row = Math.floor(index / 7);
+                const col = index % 7;
+                const corner = (row < 2 && col < 2) || (row < 2 && col > 4) || (row > 4 && col < 2);
+                return <span key={index} className={corner || (index * 7 + row) % 3 === 0 ? "bg-[#0B1F3A]" : "bg-transparent"} />;
+              })}
+            </div>
+          </div>
+          {/* Kaghaz */}
+          <div className="relative flex flex-1 flex-col items-center px-[5cqw] pb-[4.5cqw] pt-[5.5cqw] text-center">
+            <div className="pointer-events-none absolute inset-[3.2cqw] rounded-[0.4cqw] border border-[#0B1F3A]/70" />
+            <div className="pointer-events-none absolute inset-[4.4cqw] rounded-[0.3cqw] border border-[#B8892B]/70" />
+            {english ? (
+              <>
+                <p className={`${display} text-[6.3cqw] font-bold leading-none tracking-[0.1em] text-[#0B1F3A]`}>{first}</p>
+                <p className={`${display} mt-[1cqw] text-[2.1cqw] font-bold leading-none tracking-[0.42em] text-[#9C6F1E]`}>{rest.join(" ")}</p>
+              </>
+            ) : (
+              <p className="kq-display text-[5.4cqw] text-[#0B1F3A]" style={{ lineHeight: 1.5 }}>
+                {title}
+              </p>
+            )}
+            <div className="mt-[1.6cqw] flex w-[38%] items-center gap-[1cqw] text-[#B8892B]">
+              <span className="h-px flex-1 bg-current" />
+              <span className="h-[1cqw] w-[1cqw] rotate-45 bg-current" />
+              <span className="h-px flex-1 bg-current" />
+            </div>
+            <p className={`mt-[1.6cqw] text-[2cqw] italic text-slate-600 ${english ? serif : ""}`}>{certify}</p>
+            <p
+              className={english ? `${serif} mt-[0.4cqw] text-[7cqw] font-bold italic leading-tight text-[#0B1F3A]` : "kq-display mt-[0.4cqw] text-[6.2cqw] text-[#0B1F3A]"}
+              style={english ? undefined : { lineHeight: 1.55 }}
+            >
+              {name}
+            </p>
+            <div className="h-[0.3cqw] w-[46%] rounded-full bg-gradient-to-r from-transparent via-[#B8892B] to-transparent" />
+            <p
+              className={english ? `${serif} mt-[2cqw] text-[3.7cqw] font-bold leading-tight text-[#0F5F59]` : "kq-display mt-[1.4cqw] text-[3.4cqw] text-[#0F5F59]"}
+              style={english ? undefined : { lineHeight: 1.6 }}
+            >
+              {trade}
+            </p>
+            <span className="mt-[1.4cqw] rounded-full bg-[#0B1F3A] px-[2.4cqw] py-[0.6cqw] text-[1.7cqw] font-bold text-[#F7E3A1] ring-1 ring-inset ring-[#E9C46A]/70">
+              {level}
+            </span>
+            <div className="mt-auto flex w-full items-end justify-between gap-[2cqw] px-[1cqw]">
+              <div className="w-[30%]">
+                <p className="text-[1.9cqw] font-bold text-[#0B1F3A]">{issued}</p>
+                <div className="my-[0.5cqw] h-px bg-[#0B1F3A]/50" />
+                <p className="text-[1.25cqw] font-semibold uppercase tracking-wider text-slate-500 rtl:tracking-normal">{issuedLabel}</p>
+              </div>
+              <div className="grid h-[8.5cqw] w-[8.5cqw] -rotate-6 place-items-center rounded-full border-[0.35cqw] border-[#0B1F3A]/85">
+                <span className="grid h-[82%] w-[82%] place-items-center rounded-full border border-[#0B1F3A]/70 font-[family-name:var(--font-inter)] text-[3.2cqw] font-black leading-none text-[#0B1F3A]">
+                  K
+                </span>
+              </div>
+              <div className="w-[30%]">
+                <p className="font-mono text-[1.55cqw] font-bold text-[#0B1F3A]" dir="ltr">
+                  KQ-7F3K-9M2P-4XQA
+                </p>
+                <div className="my-[0.5cqw] h-px bg-[#0B1F3A]/50" />
+                <p className="text-[1.25cqw] font-semibold uppercase tracking-wider text-slate-500 rtl:tracking-normal">{numberLabel}</p>
               </div>
             </div>
           </div>
         </div>
       </div>
-      <div className="kq-float-slow absolute -start-8 top-10 flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 text-sm font-bold text-[#0B1F3A] shadow-xl shadow-black/30">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-500 text-white">
+      <div className="kq-float-slow absolute -end-1 -top-4 flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-xs font-bold text-[#0B1F3A] shadow-xl shadow-black/30 sm:-end-6 sm:-top-5 sm:px-3.5 sm:py-2.5 sm:text-sm">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-white sm:h-7 sm:w-7">
           <Check className="h-4 w-4" strokeWidth={3} />
         </span>
         {verified}
-      </div>
-      <div
-        className="kq-float-slow absolute -end-6 bottom-8 flex items-center gap-2 rounded-2xl border border-white/15 bg-[#0B1F3A]/90 px-3.5 py-2.5 font-mono text-xs font-semibold text-teal-100 shadow-xl shadow-black/40 backdrop-blur"
-        dir="ltr"
-      >
-        <QrCode className="h-4 w-4 text-teal-300" />
-        KQ-7F3K-9M2P-4XQA
       </div>
     </div>
   );
@@ -299,8 +354,8 @@ export default async function KabiliqHomePage() {
           <div>
             <span className="kq-rise inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-teal-100 backdrop-blur sm:text-sm">
               <ShieldCheck className="h-4 w-4 text-teal-300" />
-              <span>{t.common.testName}</span>
-              <span className="h-1 w-1 rounded-full bg-teal-300/70" />
+              <span className="max-sm:hidden">{t.common.testName}</span>
+              <span className="h-1 w-1 rounded-full bg-teal-300/70 max-sm:hidden" />
               {t.home.eyebrow}
             </span>
             <h1 className="kq-display kq-h1 kq-rise kq-delay-1 mt-6 text-white">{headline}</h1>
@@ -330,10 +385,16 @@ export default async function KabiliqHomePage() {
             </ul>
           </div>
           <HeroCertificate
+            locale={locale}
             title={t.home.certPreviewTitle}
             certify={t.cert.certify}
+            name={locale === "en" ? "Muhammad Ali" : "محمد علی"}
+            trade={programs[0]?.trades[0] || t.common.tagline}
             level={levels[Math.floor((levels.length - 1) / 2)]?.name || t.cert.level}
             verified={l.certVerified}
+            issued={formatDate(new Date(), locale)}
+            issuedLabel={t.cert.issued}
+            numberLabel={t.cert.number}
           />
         </div>
       </section>
@@ -482,7 +543,7 @@ export default async function KabiliqHomePage() {
           aria-hidden
         />
         <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.05]" aria-hidden />
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-12 pt-20 sm:px-6 sm:pt-24 lg:grid-cols-2">
           <div>
             <SectionHeading eyebrow={l.certEyebrow} title={l.certTitle} subtitle={l.certSubtitle} center={false} light />
             <ul className="mt-8 space-y-4">
@@ -508,6 +569,17 @@ export default async function KabiliqHomePage() {
           <div className="kq-reveal relative">
             <div className="absolute -inset-6 rounded-[2.5rem] bg-teal-400/10 blur-3xl" aria-hidden />
             <div className="relative rounded-2xl bg-white/5 p-2 ring-1 ring-white/10 sm:p-3">{sample && <SampleCertificate view={sample} />}</div>
+          </div>
+        </div>
+        <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-20">
+          <div className="kq-reveal flex gap-4 rounded-2xl border border-amber-200/30 bg-amber-100/10 p-5 sm:p-6">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-200/15 text-amber-200">
+              <Scale className="h-6 w-6" />
+            </span>
+            <div>
+              <h3 className="kq-display text-lg text-amber-100">{l.disclaimerTitle}</h3>
+              <p className="kq-prose mt-1 text-amber-50/90">{l.disclaimer}</p>
+            </div>
           </div>
         </div>
       </section>

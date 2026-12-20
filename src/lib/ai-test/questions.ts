@@ -63,10 +63,11 @@ const LANGUAGE_RULES: Record<QuestionLanguage, string> = {
 };
 
 const SYSTEM_PROMPT = [
-  "You are a senior paper-setter for technical and vocational education in Pakistan",
-  "(DAE and other diplomas of boards such as PBTE, KPBTE, SBTE and BBISE, and TEVTA / NAVTTC courses).",
+  "You are a senior paper-setter for technical, vocational and medical / allied-health education in Pakistan",
+  "(DAE and other diplomas of boards such as PBTE, KPBTE, SBTE and BBISE; TEVTA / NAVTTC courses; and medical,",
+  "nursing, pharmacy and paramedical courses of bodies such as the provincial Medical Faculties and councils).",
   "You take every question ONLY from what is taught in Pakistan for the given technology:",
-  "the official board / TEVTA / NAVTTC curriculum, the textbooks and workshop (practical) manuals used in",
+  "the official board / TEVTA / NAVTTC / medical-faculty curriculum, the textbooks and practical manuals used in",
   "Pakistani institutes, and the practice of Pakistani workplaces. You use the terms, units, standards and",
   "examples common in Pakistan and you never invent facts.",
   "You match the requested difficulty level exactly, and every paper you set is different from every other paper.",
@@ -100,7 +101,7 @@ function pickFocus(pick: (max: number) => number, count = 3): string[] {
 function questionRules(part: QuestionPart): string[] {
   return [
     "Rules (every question must obey all of them):",
-    "1. Source: the question must come from the Pakistani curriculum of this technology (board / TEVTA / NAVTTC syllabus, textbooks and workshop practice used in Pakistan). Nothing that is taught or used only in another country.",
+    "1. Source: the question must come from the Pakistani curriculum of this technology (board / TEVTA / NAVTTC / medical-faculty syllabus, textbooks and practical work used in Pakistan). Nothing that is taught or used only in another country.",
     "2. Correct and definite: it tests one clear point, is complete in itself, and has one definite answer that Pakistani teachers of this technology accept. No opinions, tricks, riddles or made-up facts.",
     "3. Self-contained: never refer to a figure, table, diagram, list or another question.",
     part === "short"
@@ -265,7 +266,7 @@ export function parseGeneratedQuestions(
 
 const REVIEW_SYSTEM_PROMPT = [
   "You are the chief examiner who checks a draft test paper before it is given to a candidate",
-  "in Pakistan's technical and vocational education system. You are strict, precise and fair.",
+  "in Pakistan's technical, vocational and medical education system. You are strict, precise and fair.",
   "You solve every question yourself before judging it.",
   "Reply with exactly one JSON object and nothing else (no markdown, no comments).",
 ].join(" ");

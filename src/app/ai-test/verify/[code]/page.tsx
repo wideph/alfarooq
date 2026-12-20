@@ -107,7 +107,8 @@ export default async function KabiliqVerifyResultPage({ params }: { params: Prom
                     </div>
                   ))}
               </dl>
-              <p className="mt-4 text-xs text-slate-400">{t.verify.checkedAt(formatDate(new Date(), locale))}</p>
+              <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">{t.cert.disclaimer}</p>
+              <p className="mt-3 text-xs text-slate-400">{t.verify.checkedAt(formatDate(new Date(), locale))}</p>
             </div>
           </div>
 

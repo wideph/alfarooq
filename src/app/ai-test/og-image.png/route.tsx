@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { LOGO_HEX_PATH, LOGO_K_PATH } from "@/components/ai-test/portal/Logo";
+import { LOGO_BADGE, LOGO_CHECK_PATH, LOGO_COLORS, LOGO_K_PATH, LOGO_TILE } from "@/components/ai-test/portal/Logo";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +9,11 @@ const GOLD = "#B8892B";
 function Mark({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40">
-      <path d={LOGO_HEX_PATH} fill="#0F766E" />
-      <path d={LOGO_K_PATH} stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="29" cy="12.5" r="2.3" fill="#F5C451" />
+      <rect x={LOGO_TILE.x} y={LOGO_TILE.y} width={LOGO_TILE.size} height={LOGO_TILE.size} rx={LOGO_TILE.radius} fill={LOGO_COLORS.to} />
+      <path d={LOGO_K_PATH} stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <circle cx={LOGO_BADGE.cx} cy={LOGO_BADGE.cy} r={LOGO_BADGE.ring} fill="#fff" />
+      <circle cx={LOGO_BADGE.cx} cy={LOGO_BADGE.cy} r={LOGO_BADGE.radius} fill={LOGO_COLORS.gold} />
+      <path d={LOGO_CHECK_PATH} stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }
@@ -62,7 +64,7 @@ export async function GET() {
             <div style={{ display: "flex", fontSize: 66, lineHeight: 1.12, letterSpacing: -2 }}>Prove your skills.</div>
             <div style={{ display: "flex", fontSize: 66, lineHeight: 1.12, letterSpacing: -2, color: "#5EEAD4" }}>Earn a verifiable certificate.</div>
             <div style={{ display: "flex", marginTop: 26, fontSize: 27, color: "#CBD5E1" }}>
-              Proctored skills assessment for technical trades
+              Proctored assessment · technical & medical fields
             </div>
           </div>
           <div style={{ display: "flex" }}>

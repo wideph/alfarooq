@@ -77,3 +77,23 @@ Search Console + Bing mein domain add aur sitemap jama; idare ki pehchan (qanoon
 rabta, About); Terms + refund policy (wakeel); test ka fanni mayaar (pass ka likha hua paimana,
 do examiner, sawalon ki jaanch); shanakht ki tasdeeq (CNIC); idaron se tasleem / MoU; apna email
 (`@kabiliq.com`); `kabiliq.com` → `www` ek hi rakhna.
+
+## 5. 2026-12-22: naya nishan, naqsh, certificate v3, mobile, technical + medical
+
+- **Nishan (logo)**: chhe-kona hata diya → gol kinaron wala navy → teal tile, safed "K", upar sunehri "✓" nishan.
+  Ek hi paimaish (`portal/Logo.tsx`: `LOGO_TILE`, `LOGO_K_PATH`, `LOGO_BADGE`, `LOGO_CHECK_PATH`) favicon
+  (`public/kabiliq-icon.svg`), PNG icons, share image aur certificate (canvas) mein.
+- **Naqsh**: 8 kona sitaron ki jagah lehron ki guth (`.kq-pattern`, layout) — hero, footer, certificate hissa,
+  CTA, verify. Certificate ki patti par bhi sitaron ki jagah behti lehrein; mohr ka kinara nokdaar nahi, lehrdar.
+- **Certificate v3** (`certificate/draw.ts`): kaghaz ke gird guilloche frame + konon ke phool, upar kone mein
+  serial ("No. KQ-…"), English naam tirchha (Cormorant italic), neeche tareekh | idare ki gol mohr
+  ("AUTHORISED ISSUE") | number, aur bareek ibarat (`cert.disclaimer`): qabiliyat ki jaanch hai, license nahi.
+- **Hero ka certificate**: asal design ki choti HTML shakl (cqw units — har screen par wahi tanasub), mobile par
+  bhi dikhta hai.
+- **Technical + medical**: tamam matn (eyebrow, subtitle, footer, SEO, Kyun Kabiliq, FAQ) aur AI ke prompts mein
+  medical / allied-health bhi; labels "Field / technology". **Disclaimer** (medical certificate license / qanooni
+  practice ke liye nahi): home (certificate hisse ke neeche box + FAQ), footer, verify natija, dashboard ka
+  certificate card, aur khud certificate par.
+- **Mobile**: test mein apni tasveer ab upar chipki hui patti (sawal nahi dhakti), screen wake-lock (test ke
+  dauran phone ki screen band nahi hoti), hero ka eyebrow chhota; 390px par ur / en / ar mein home, register,
+  dashboard, verify — koi cheez screen se bahar nahi. Recorder iPhone (mp4) aur Android (webm) dono ke liye.

@@ -34,7 +34,7 @@ export const en = {
   },
   footer: {
     about:
-      "Kabiliq is a skills assessment and certification platform for technical students and professionals, aligned with Pakistan's technical education system.",
+      "Kabiliq is a skills assessment and certification platform for technical and medical students and professionals, aligned with the curricula taught in Pakistan.",
     rights: (year: number) => `© ${year} Kabiliq. All rights reserved.`,
     secure: "Proctored assessments · Online-verifiable certificates",
     candidates: "For candidates",
@@ -42,12 +42,13 @@ export const en = {
     information: "Information",
     guidelines: "Guidelines",
     privacy: "Privacy & recording",
+    disclaimer: "Kabiliq certificates assess competency only. They are not a licence or legal permission to practise — including in medical fields.",
   },
   home: {
-    eyebrow: "Technical skills assessment",
+    eyebrow: "Technical & medical skills assessment",
     headline: "Prove your skills. Earn a verifiable certificate.",
     subtitle:
-      "Take a proctored assessment in your own trade and at your own level — in Urdu, English or Arabic — and receive a certificate that anyone can verify online.",
+      "Take a proctored assessment in your own technical or medical field and at your own level — in Urdu, English or Arabic — and receive a certificate that anyone can verify online.",
     start: "Start registration",
     haveAccount: "I already have an account",
     goAccount: "Go to my account",
@@ -88,7 +89,7 @@ export const en = {
     nativeFather: "Father's name — Urdu / Arabic script",
     nativeHint: "Used on the Urdu and Arabic versions of your certificate.",
     diplomaLabel: "Program / category",
-    techLabel: "Technology / trade",
+    techLabel: "Field / technology",
     choose: "— Select —",
     chooseDiplomaFirst: "Select a program first",
     levelLabel: "Your qualification level",
@@ -125,7 +126,7 @@ export const en = {
     candidate: "Candidate",
     fatherName: "Father's name",
     program: "Program",
-    trade: "Technology / trade",
+    trade: "Field / technology",
     level: "Level",
     testLanguage: "Test language",
     notChosen: "Not selected yet",
@@ -251,7 +252,7 @@ export const en = {
     holder: "Certificate holder",
     father: "Father's name",
     program: "Program",
-    trade: "Technology / trade",
+    trade: "Field / technology",
     level: "Level",
     issued: "Date of issue",
     number: "Certificate number",
@@ -260,6 +261,7 @@ export const en = {
     howTo: "The certificate number is printed at the bottom of the certificate. You can also scan its QR code.",
   },
   cert: {
+    disclaimer: "This certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise — including in any medical or health field.",
     title: "Certificate of Competency",
     certify: "This is to certify that",
     fatherLine: (name: string) => `Father's name: ${name}`,
@@ -283,7 +285,7 @@ export const en = {
   seo: {
     homeTitle: "Kabiliq Test — Skills Assessment & Verifiable Certificates",
     homeDescription:
-      "Proctored skills assessment for technical and vocational trades. Take the test at your own level in Urdu, English or Arabic and earn a certificate anyone can verify online.",
+      "Proctored skills assessment for technical, vocational and medical fields. Take the test at your own level in Urdu, English or Arabic and earn a certificate anyone can verify online.",
     verifyTitle: "Verify a Kabiliq Certificate",
     verifyDescription:
       "Check whether a Kabiliq certificate is genuine. Enter the certificate number or scan its QR code to see the holder, program, level and issue date.",
@@ -297,8 +299,8 @@ export const en = {
     whySubtitle: "Built for candidates, institutes and employers who need an honest measure of practical skill.",
     why: [
       {
-        title: "Aligned with the technical syllabus",
-        body: "Questions follow the syllabus and workplace practice of Pakistan's technical programs — DAE and other diplomas, TEVTA and NAVTTC courses.",
+        title: "Aligned with the taught syllabus",
+        body: "Questions follow the syllabus and workplace practice of Pakistan's technical and medical programs — DAE and other diplomas, TEVTA and NAVTTC courses, and medical / allied-health courses.",
       },
       {
         title: "An individual paper for every candidate",
@@ -350,7 +352,7 @@ export const en = {
     faq: [
       {
         q: "What is the Kabiliq Test?",
-        a: "Kabiliq is a skills assessment for technical and vocational trades. You take a proctored test in your own trade and at your own level, and when you pass you receive a certificate that can be verified online.",
+        a: "Kabiliq is a skills assessment for technical, vocational and medical fields. You take a proctored test in your own field and at your own level, and when you pass you receive a certificate that can be verified online.",
       },
       {
         q: "Who can take it?",
@@ -384,7 +386,13 @@ export const en = {
         q: "What happens to my recording?",
         a: "Your recording is used only to review your assessment, and it is deleted after your result is declared.",
       },
+      {
+        q: "Is a Kabiliq certificate a licence to practise?",
+        a: "A Kabiliq certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise in any field — and a certificate in a medical or health-related field cannot be used anywhere as a licence or for legal practice.",
+      },
     ],
+    disclaimerTitle: "Important: not a licence",
+    disclaimer: "A Kabiliq certificate records the result of a competency assessment only. It is not a licence, registration or legal permission to practise in any field — and a certificate in a medical or health-related field cannot be used anywhere as a licence or for legal practice.",
     finalTitle: "Ready to prove your skills?",
     finalBody: "Create your account in two minutes and take the assessment when you are ready.",
   },

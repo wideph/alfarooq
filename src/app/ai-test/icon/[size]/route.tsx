@@ -1,15 +1,16 @@
 import { ImageResponse } from "next/og";
-import { LOGO_K_PATH } from "@/components/ai-test/portal/Logo";
+import { LOGO_BADGE, LOGO_CHECK_PATH, LOGO_COLORS, LOGO_K_PATH } from "@/components/ai-test/portal/Logo";
 
 export const dynamic = "force-dynamic";
 
 const SIZES = [48, 96, 180, 192, 512];
 
 // PNG icon (iPhone home screen, Android, search results): /icon/180, /icon/192, /icon/512.
+// Poora chaukor bhara hua (phone khud kinare gol karta hai) — tile ke baghair wahi K + sunehri nishan.
 export async function GET(_request: Request, { params }: { params: Promise<{ size: string }> }) {
   const size = Number((await params).size);
   if (!SIZES.includes(size)) return new Response("Not found", { status: 404 });
-  const mark = Math.round(size * 0.62);
+  const mark = Math.round(size * 0.74);
   return new ImageResponse(
     (
       <div
@@ -19,12 +20,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ siz
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundImage: "linear-gradient(135deg, #0F766E 0%, #0B1F3A 100%)",
+          backgroundImage: `linear-gradient(135deg, ${LOGO_COLORS.from} 0%, ${LOGO_COLORS.to} 100%)`,
         }}
       >
         <svg width={mark} height={mark} viewBox="0 0 40 40">
           <path d={LOGO_K_PATH} stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <circle cx="29" cy="12.5" r="2.6" fill="#F5C451" />
+          <circle cx={LOGO_BADGE.cx} cy={LOGO_BADGE.cy} r={LOGO_BADGE.radius + 0.6} fill={LOGO_COLORS.gold} />
+          <path d={LOGO_CHECK_PATH} stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </svg>
       </div>
     ),

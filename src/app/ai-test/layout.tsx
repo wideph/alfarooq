@@ -57,9 +57,9 @@ export const dynamic = "force-dynamic";
 
 const SKIP_LABEL = { ur: "اصل مواد پر جائیں", en: "Skip to content", ar: "تخطَّ إلى المحتوى" } as const;
 
-// Hero ka halka handasi (geometric) naqsh — 8 kona sitara.
+// Pas-manzar ka halka naqsh: lehron ki guth (certificate ke kinare jaisi) — do satrein, aadhi lehr ke farq se.
 const PATTERN = encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'><g fill='none' stroke='#fff' stroke-width='1'><path d='M48 6 60 36 90 48 60 60 48 90 36 60 6 48 36 36Z'/><path d='M48 18 69 27 78 48 69 69 48 78 27 69 18 48 27 27Z'/><circle cx='48' cy='48' r='8'/><path d='M0 0 12 0M0 0 0 12M96 0 84 0M96 0 96 12M0 96 12 96M0 96 0 84M96 96 84 96M96 96 96 84'/></g></svg>"
+  "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='96' viewBox='0 0 200 96'><g fill='none' stroke='#fff' stroke-width='1'><path d='M0 24C33 0 67 0 100 24S167 48 200 24'/><path d='M0 24C33 48 67 48 100 24S167 0 200 24' opacity='.6'/><path d='M-100 72C-67 48-33 48 0 72S67 96 100 72S167 48 200 72'/><path d='M-100 72C-67 96-33 96 0 72S67 48 100 72S167 96 200 72' opacity='.6'/></g></svg>"
 );
 
 // Website ke widgets (bot chat, home button) portal par nahi. Ye styles Tailwind
@@ -86,7 +86,7 @@ const PORTAL_CSS = `[data-site-chrome]{display:none!important}
 .kq-root[data-locale=ur] :is(.kq-prose,.kq-lead){font-family:var(--font-kq-nastaliq),var(--font-urdu-nastaliq),serif;line-height:2.3;word-spacing:.06em}
 .kq-root[data-locale=ur] .kq-prose{font-size:1.05em}
 .kq-root[data-locale=ar] :is(.kq-prose,.kq-lead){line-height:2.05}
-.kq-pattern{background-image:url("data:image/svg+xml,${PATTERN}");background-size:96px 96px}
+.kq-pattern{background-image:url("data:image/svg+xml,${PATTERN}");background-size:200px 96px}
 .kq-eyebrow{display:inline-flex;align-items:center;gap:.6rem;font-size:.8rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .kq-root:is([data-locale=ur],[data-locale=ar]) .kq-eyebrow{font-size:.95rem;letter-spacing:0;text-transform:none}
 .kq-eyebrow::before{content:"";width:1.75rem;height:2px;border-radius:2px;background:currentColor;opacity:.7}
@@ -271,6 +271,9 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                   </li>
                 </ul>
               </div>
+            </div>
+            <div className="relative border-t border-white/10">
+              <p className="mx-auto max-w-6xl px-4 py-4 text-xs leading-6 text-slate-400 sm:px-6">{t.footer.disclaimer}</p>
             </div>
             <div className="relative border-t border-white/10">
               <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-5 sm:flex-row sm:px-6">

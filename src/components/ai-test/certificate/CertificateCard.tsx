@@ -164,6 +164,7 @@ export default function CertificateCard({ view, locale }: { view: CertificateVie
           <CertificateDownloads view={view} locale={locale} />
         </div>
       )}
+      <p className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">{t.disclaimer}</p>
     </div>
   );
 }

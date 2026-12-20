@@ -419,19 +419,55 @@ export default function TestRunner() {
   // ── UI ────────────────────────────────────────────────────────────────
   const recording = ["warning", "idcheck", "question", "confirm", "finishing"].includes(phase) && Boolean(stream);
   // Card dikhate waqt bari tasveer neeche hai — chhoti nahi.
+  // Mobile: test ke dauran screen khud band na ho (band hui to camera / recording ruk jati hai).
+  useEffect(() => {
+    if (!recording) return;
+    type Sentinel = { release: () => Promise<void> };
+    const wake = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<Sentinel> } }).wakeLock;
+    if (!wake) return;
+    let sentinel: Sentinel | null = null;
+    let cancelled = false;
+    const acquire = () => {
+      wake
+        .request("screen")
+        .then((lock) => {
+          if (cancelled) void lock.release().catch(() => undefined);
+          else sentinel = lock;
+        })
+        .catch(() => undefined);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") acquire();
+    };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void (sentinel as Sentinel | null)?.release().catch(() => undefined);
+    };
+  }, [recording]);
+
+  // Apni tasveer: mobile par upar chipki hui patti (sawal nahi dhakti), bari screen par kone mein tairti hui.
   const selfView = recording && phase !== "idcheck" ? (
-    <div className="fixed start-3 top-20 z-50 w-28 overflow-hidden rounded-2xl border-2 border-white bg-black shadow-xl sm:w-40">
-      <video ref={videoRef} autoPlay muted playsInline className="aspect-[3/4] w-full -scale-x-100 object-cover" />
+    <div className="z-40 mb-4 flex items-center gap-3 rounded-2xl bg-[#0B1F3A] p-2 text-white shadow-lg max-sm:sticky max-sm:top-[4.75rem] sm:fixed sm:start-3 sm:top-20 sm:z-50 sm:mb-0 sm:block sm:w-40 sm:overflow-hidden sm:border-2 sm:border-white sm:bg-black sm:p-0 sm:shadow-xl">
+      <video
+        ref={videoRef}
+        autoPlay
+        muted
+        playsInline
+        className="h-16 w-12 shrink-0 -scale-x-100 rounded-xl object-cover sm:aspect-[3/4] sm:h-auto sm:w-full sm:rounded-none"
+      />
       <div
-        className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white"
+        className="flex shrink-0 items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white sm:absolute sm:right-1.5 sm:top-1.5"
         dir="ltr"
       >
         <span className={`h-2 w-2 rounded-full ${attempt ? "animate-pulse bg-red-500" : "bg-slate-400"}`} />
         {t.test.rec}
       </div>
-      <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1" dir="ltr">
-        <Mic className="h-3 w-3 text-white" />
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/30">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:absolute sm:inset-x-1.5 sm:bottom-1.5 sm:gap-1" dir="ltr">
+        <Mic className="h-4 w-4 shrink-0 text-white sm:h-3 sm:w-3" />
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/30 sm:h-1.5">
           <div className="h-full bg-emerald-400 transition-all" style={{ width: `${Math.round(level * 100)}%` }} />
         </div>
       </div>
