@@ -31,7 +31,7 @@ import {
   splitLevelName,
   withProgramField,
 } from "../src/lib/ai-test/content";
-import { analyticsPagePath } from "../src/lib/ai-test/analytics";
+import { analyticsPageFields, analyticsPagePath, analyticsReferrer } from "../src/lib/ai-test/analytics";
 import { buildFinderIndex, countFinder, normalizeSearch, searchFinder, type FinderTrade } from "../src/lib/ai-test/search";
 import { programIcon } from "../src/components/ai-test/portal/program-icons";
 import { guillocheSvg, guillocheUrl } from "../src/components/ai-test/portal/guilloche-paths";
@@ -835,6 +835,20 @@ async function main() {
     programIcon({ en: "Post DAE Diploma", field: "technical" }) !== programIcon({ en: "Diploma of Associate Engineer (DAE)", field: "technical" }) &&
       programIcon({ en: "Medical Diploma (One Year)", field: "medical" }) !== programIcon({ en: "Medical Diploma (Two Years)", field: "medical" }) &&
       Boolean(programIcon({ en: "کوئی نیا پروگرام", field: "technical" }))
+  );
+
+  check(
+    "analytics: referrer — apni site ka number nikal kar, bahar ka sirf domain + raasta, ghalat → khali",
+    analyticsReferrer("https://www.kabiliq.com/ur/verify/KQ-1234?x=1", "https://www.kabiliq.com") === "https://www.kabiliq.com/ur/verify/result" &&
+      analyticsReferrer("https://www.google.com/search?q=naam", "https://www.kabiliq.com") === "https://www.google.com/search" &&
+      analyticsReferrer("nahi", "https://www.kabiliq.com") === "" &&
+      analyticsReferrer("", "https://www.kabiliq.com") === ""
+  );
+  const gaFields = analyticsPageFields({ origin: "https://www.kabiliq.com", pathname: "/ar/verify/KQ-7F3K-9M2P-4XQA" }, "");
+  check(
+    "analytics: har hit ke khane (set) mein number nahi",
+    gaFields.page_location === "https://www.kabiliq.com/ar/verify/result" && gaFields.page_path === "/ar/verify/result" && !JSON.stringify(gaFields).includes("KQ-"),
+    gaFields
   );
 
   // ── AI se zyada sawal mange, kam aaye: minimum tak qubool, us se kam par error ──────────────
