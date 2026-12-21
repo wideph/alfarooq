@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, IdCard } from "lucide-react";
+import { AlertTriangle, Check, IdCard, Search, Stethoscope, Wrench, X } from "lucide-react";
 import { RegisterAside } from "@/components/ai-test/portal/AuthAside";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
@@ -23,8 +23,16 @@ import {
 import { LOCALE_INFO, type Locale } from "@/lib/ai-test/i18n";
 import type { PublicLevel } from "@/lib/ai-test/levels";
 import { cleanName, isLatinName, isNativeName } from "@/lib/ai-test/names";
+import { buildFinderIndex, searchFinder } from "@/lib/ai-test/search";
 
-type Diploma = { id: string; name: string; technologies: Array<{ id: string; name: string }> };
+// en: English naam (talash ke liye — Urdu / Arabic page par bhi "civil" likh kar mil jaye); group: board ki zeli taqseem.
+type Diploma = {
+  id: string;
+  name: string;
+  en: string;
+  medical: boolean;
+  technologies: Array<{ id: string; name: string; en: string; group: string }>;
+};
 
 const MIN_PASSWORD = 6;
 
@@ -46,7 +54,7 @@ function Stepper({ step, labels }: { step: number; labels: string[] }) {
             >
               <span
                 className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[0.65rem] ${
-                  done ? "bg-teal-600 text-white" : active ? "bg-teal-100 text-teal-800" : "bg-slate-100 text-slate-500"
+                  done ? "bg-teal-600 text-white" : active ? "bg-teal-100 text-teal-800" : "bg-[#F2EDE1] text-slate-500"
                 }`}
               >
                 {done ? <Check className="h-3 w-3" /> : number}
@@ -65,11 +73,14 @@ export default function RegisterForm({
   levels,
   dataDisclaimer,
   resetEmail,
+  initialTradeId = "",
 }: {
   diplomas: Diploma[];
   levels: PublicLevel[];
   dataDisclaimer: string;
   resetEmail: string;
+  // Home / programs par chuna hua shoba ("?trade=") — pehle se chuna hua milta hai.
+  initialTradeId?: string;
 }) {
   const router = useRouter();
   const href = usePortalHref();
@@ -82,8 +93,10 @@ export default function RegisterForm({
   const [nameNative, setNameNative] = useState("");
   const [fatherNameNative, setFatherNameNative] = useState("");
   const [checked, setChecked] = useState(false);
-  const [diplomaTypeId, setDiplomaTypeId] = useState("");
-  const [technologyId, setTechnologyId] = useState("");
+  const initialDiploma = initialTradeId ? diplomas.find((item) => item.technologies.some((tech) => tech.id === initialTradeId)) : undefined;
+  const [diplomaTypeId, setDiplomaTypeId] = useState(initialDiploma?.id || "");
+  const [technologyId, setTechnologyId] = useState(initialDiploma ? initialTradeId : "");
+  const [search, setSearch] = useState("");
   const [level, setLevel] = useState<number | null>(null);
   const [testLanguage, setTestLanguage] = useState<Locale | null>(locale);
   const [email, setEmail] = useState("");
@@ -95,6 +108,26 @@ export default function RegisterForm({
   const diploma = useMemo(() => diplomas.find((item) => item.id === diplomaTypeId) || null, [diplomas, diplomaTypeId]);
   const technology = diploma?.technologies.find((item) => item.id === technologyId) || null;
   const chosenLevel = levels.find((item) => item.level === level) || null;
+  // Tamam programs ki technologies mein talash (fehrist pehle se page ke saath aayi hui hai).
+  const finder = useMemo(
+    () =>
+      buildFinderIndex({
+        programs: diplomas.map((item) => ({ id: item.id, name: item.name, en: item.en, medical: item.medical })),
+        trades: diplomas.flatMap((item, index) => item.technologies.map((tech) => [tech.id, tech.name, tech.en, index] as const)),
+      }),
+    [diplomas]
+  );
+  const hits = useMemo(() => (search.trim() ? searchFinder(finder, search, 6) : []), [finder, search]);
+  // Technology ke zeli group (misal DAE → "Civil and Construction") — fehrist mein <optgroup>.
+  const techGroups = useMemo(() => {
+    const groups: Array<{ name: string; items: Diploma["technologies"] }> = [];
+    for (const tech of diploma?.technologies || []) {
+      const last = groups[groups.length - 1];
+      if (last && last.name === tech.group) last.items.push(tech);
+      else groups.push({ name: tech.group, items: [tech] });
+    }
+    return groups;
+  }, [diploma]);
 
   function go(next: 1 | 2 | 3) {
     setError("");
@@ -230,7 +263,7 @@ export default function RegisterForm({
               {t.register.nativeToggle}
             </label>
             {showNative && (
-              <div className="grid gap-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+              <div className="grid gap-5 rounded-2xl border border-[#E4DDCC] bg-[#F8F5EC] p-4 sm:grid-cols-2">
                 <Field label={t.register.nativeName} hint={t.register.nativeHint}>
                   <input
                     className={inputClass}
@@ -287,40 +320,135 @@ export default function RegisterForm({
         {step === 2 && (
           <form onSubmit={submitProgram} className="space-y-6" noValidate>
             <SectionLabel index={2}>{t.register.stepProgram}</SectionLabel>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label={t.register.diplomaLabel}>
-                <select
-                  className={inputClass}
-                  value={diplomaTypeId}
-                  onChange={(e) => {
-                    setDiplomaTypeId(e.target.value);
-                    setTechnologyId("");
-                  }}
-                >
-                  <option value="">{t.register.choose}</option>
-                  {diplomas.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label={t.register.techLabel}>
-                <select
-                  className={inputClass}
-                  value={technologyId}
-                  onChange={(e) => setTechnologyId(e.target.value)}
-                  disabled={!diploma}
-                >
-                  <option value="">{diploma ? t.register.choose : t.register.chooseDiplomaFirst}</option>
-                  {diploma?.technologies.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
+            {technology && diploma ? (
+              // Chuna hua shoba: saaf card + "tabdeel karein".
+              <div>
+                <span className="mb-1.5 block text-sm font-semibold text-slate-800">{t.finder.chosen}</span>
+                <div className="flex items-center gap-3.5 rounded-xl border-2 border-teal-600 bg-teal-50/70 p-3.5">
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${diploma.medical ? "bg-rose-100 text-rose-700" : "bg-[#0B1F3A] text-[#E3B755]"}`}>
+                    {diploma.medical ? <Stethoscope className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold leading-6 text-[#0B1F3A]" dir="auto">
+                      {technology.name}
+                    </span>
+                    <span className="block text-sm leading-6 text-slate-600" dir="auto">
+                      {diploma.name}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTechnologyId("");
+                      setSearch("");
+                    }}
+                    className="shrink-0 rounded-full border border-teal-700/30 bg-white px-3.5 py-1.5 text-sm font-bold text-teal-800 transition hover:bg-teal-50"
+                  >
+                    {t.finder.change}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* 1) Naam likh kar talash … */}
+                <div>
+                  <label htmlFor="kq-trade-search" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    {t.finder.label}
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute start-4 top-1/2 h-5 w-5 -translate-y-1/2 text-teal-700" aria-hidden />
+                    <input
+                      id="kq-trade-search"
+                      type="search"
+                      className={`${inputClass} ps-12 pe-11 [&::-webkit-search-cancel-button]:hidden`}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder={t.finder.placeholder}
+                      autoComplete="off"
+                    />
+                    {search && (
+                      <button
+                        type="button"
+                        aria-label={t.finder.clear}
+                        onClick={() => setSearch("")}
+                        className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-slate-500 hover:bg-[#F2EDE1]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  {search.trim() && (
+                    <ul className="mt-2 overflow-hidden rounded-xl border border-[#E4DDCC] bg-white" aria-label={t.finder.label}>
+                      {hits.length === 0 && <li className="px-4 py-3 text-sm text-slate-600">{t.finder.empty}</li>}
+                      {hits.map((hit) => (
+                        <li key={hit.id} className="border-b border-[#EEE8DA] last:border-b-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDiplomaTypeId(hit.program.id);
+                              setTechnologyId(hit.id);
+                              setSearch("");
+                              setError("");
+                            }}
+                            className="flex w-full items-center gap-3 px-3.5 py-2.5 text-start transition hover:bg-[#F8F5EC]"
+                          >
+                            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${hit.program.medical ? "bg-rose-50 text-rose-700" : "bg-teal-50 text-teal-700"}`}>
+                              {hit.program.medical ? <Stethoscope className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[0.95rem] font-bold leading-6 text-[#0B1F3A]">{hit.name}</span>
+                              <span className="block truncate text-xs leading-5 text-slate-500">{hit.program.name}</span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {/* 2) … ya fehrist se: pehle program, phir us ki technology. */}
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label={t.register.diplomaLabel}>
+                    <select
+                      className={inputClass}
+                      value={diplomaTypeId}
+                      onChange={(e) => {
+                        setDiplomaTypeId(e.target.value);
+                        setTechnologyId("");
+                      }}
+                    >
+                      <option value="">{t.register.choose}</option>
+                      {diplomas.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t.register.techLabel}>
+                    <select className={inputClass} value={technologyId} onChange={(e) => setTechnologyId(e.target.value)} disabled={!diploma}>
+                      <option value="">{diploma ? t.register.choose : t.register.chooseDiplomaFirst}</option>
+                      {techGroups.map((group) =>
+                        group.name ? (
+                          <optgroup key={group.name} label={group.name}>
+                            {group.items.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : (
+                          group.items.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
+                          ))
+                        )
+                      )}
+                    </select>
+                  </Field>
+                </div>
+              </div>
+            )}
             <div>
               <span className="mb-2 block text-sm font-semibold text-slate-800">{t.register.levelLabel}</span>
               <LevelPicker levels={levels} value={level} onChange={setLevel} />
@@ -340,7 +468,7 @@ export default function RegisterForm({
         {step === 3 && (
           <form onSubmit={submit} className="space-y-5" noValidate>
             <SectionLabel index={3}>{t.register.stepAccount}</SectionLabel>
-            <div className="rounded-2xl border border-slate-200 bg-[#F7F9FC] p-4 text-sm">
+            <div className="rounded-2xl border border-[#E4DDCC] bg-[#F8F5EC] p-4 text-sm">
               <p className="mb-3 text-xs font-bold text-slate-500">{t.register.review}</p>
               <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                 {summary.map(([label, value]) => (
@@ -401,7 +529,7 @@ export default function RegisterForm({
             </div>
           </form>
         )}
-        <p className="mt-6 border-t border-slate-100 pt-5 text-sm">
+        <p className="mt-6 border-t border-[#EEE8DA] pt-5 text-sm">
           <Link href={href("/login")} className="kq-link">
             {t.register.haveAccount}
           </Link>

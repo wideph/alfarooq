@@ -110,6 +110,9 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
     error: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Fehrist lambi hai (boards ke tamam courses) — har diploma ki technologies band rehti hain; talash se foran milti hain.
+  const [query, setQuery] = useState("");
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async () => {
     try {
@@ -184,7 +187,40 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
 
       {diplomas.length === 0 && <Empty>Abhi koi diploma type nahi. Pehle diploma add karein, phir us mein technologies.</Empty>}
 
-      {diplomas.map((diploma, diplomaIndex) => (
+      {diplomas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            className={`${input} max-w-sm`}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Diploma / technology talash karein (misal: civil, lab)…"
+          />
+          <span className="text-xs text-slate-500">
+            {diplomas.length} diploma · {diplomas.reduce((sum, item) => sum + item.technologies.length, 0)} technologies
+          </span>
+          <Btn kind="ghost" onClick={() => setOpenIds(openIds.size > 0 ? new Set() : new Set(diplomas.map((item) => item.id)))}>
+            {openIds.size > 0 ? "Sab band karein" : "Sab kholein"}
+          </Btn>
+        </div>
+      )}
+
+      {diplomas.map((diploma, diplomaIndex) => {
+        const needle = query.trim().toLowerCase();
+        const matches = (text: string) => text.toLowerCase().includes(needle);
+        const names = (item: { name: string; i18n: unknown }) => `${item.name} ${ADMIN_LOCALES.map((locale) => toLangMap(item.i18n)[locale]?.name || "").join(" ")}`;
+        const diplomaHit = !needle || matches(names(diploma));
+        const techs = !needle || diplomaHit ? diploma.technologies : diploma.technologies.filter((tech) => matches(names(tech)));
+        if (needle && !diplomaHit && techs.length === 0) return null;
+        const expanded = needle ? true : openIds.has(diploma.id);
+        const toggle = () =>
+          setOpenIds((current) => {
+            const next = new Set(current);
+            if (next.has(diploma.id)) next.delete(diploma.id);
+            else next.add(diploma.id);
+            return next;
+          });
+        return (
         <div key={diploma.id} className={`rounded-2xl border p-4 ${diploma.isActive ? "border-slate-200" : "border-slate-200 bg-slate-50 opacity-80"}`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -192,7 +228,9 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                 <h4 className="text-base font-bold text-slate-900">{diploma.name}</h4>
                 {fieldOf(diploma.i18n) === "medical" ? <Badge tone="amber">Medical</Badge> : <Badge tone="blue">Technical</Badge>}
                 {!diploma.isActive && <Badge>Band</Badge>}
-                <span className="text-xs text-slate-500">{diploma._count.students} students</span>
+                <span className="text-xs text-slate-500">
+                  {diploma.technologies.length} technologies · {diploma._count.students} students
+                </span>
               </div>
               <NameTranslations value={diploma.i18n} />
             </div>
@@ -223,11 +261,22 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
             )}
           </div>
 
+          {!needle && (
+            <button type="button" onClick={toggle} aria-expanded={expanded} className="mb-3 text-sm font-semibold text-teal-700 hover:underline">
+              {expanded ? "▾ Technologies band karein" : `▸ ${diploma.technologies.length} technologies dekhein / add karein`}
+            </button>
+          )}
+
+          {expanded && (
           <ul className="space-y-2">
-            {diploma.technologies.map((tech, techIndex) => (
+            {techs.map((tech) => {
+              const techIndex = diploma.technologies.indexOf(tech);
+              const group = toLangMap(tech.i18n).en?.group;
+              return (
               <li key={tech.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
                 <div>
                   <span className="font-semibold text-slate-800">{tech.name}</span> {!tech.isActive && <Badge>Band</Badge>}
+                  {group && <span className="ms-1 text-xs text-slate-400">· {group}</span>}
                   <NameTranslations value={tech.i18n} />
                   {tech.aiTopics && <div className="max-w-xl truncate text-xs text-slate-500">AI topics: {tech.aiTopics}</div>}
                 </div>
@@ -262,11 +311,13 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
                   )}
                 </div>
               </li>
-            ))}
+              );
+            })}
             {diploma.technologies.length === 0 && <li className="text-xs text-slate-500">Is diploma mein abhi koi technology nahi (student ko ye diploma nazar nahi aayega).</li>}
           </ul>
+          )}
 
-          {canWrite && (
+          {canWrite && expanded && (
             <form
               className="mt-3 flex flex-wrap gap-2"
               onSubmit={(event) => {
@@ -290,7 +341,8 @@ export default function CatalogTab({ canWrite, notify }: { canWrite: boolean; no
             </form>
           )}
         </div>
-      ))}
+        );
+      })}
 
       {editDiploma && (
         <Modal title="Diploma ka naam aur shoba" onClose={() => setEditDiploma(null)} wide>

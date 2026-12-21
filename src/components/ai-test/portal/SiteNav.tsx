@@ -34,8 +34,10 @@ export function DesktopNav({ items, label }: { items: NavItem[]; label: string }
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${
-              active ? "bg-slate-100 text-[#0B1F3A]" : "text-slate-600 hover:bg-slate-100 hover:text-[#0B1F3A]"
+            className={`relative rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+              active
+                ? "text-white after:absolute after:inset-x-3.5 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-[#E3B755]"
+                : "text-slate-300 hover:bg-white/10 hover:text-white"
             }`}
           >
             {item.label}
@@ -90,14 +92,14 @@ export function MobileMenu({
         aria-expanded={open}
         aria-controls="kq-mobile-menu"
         aria-label={open ? t.nav.close : t.nav.menu}
-        className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-[#0B1F3A] transition hover:bg-slate-50"
+        className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/[0.06] text-white transition hover:bg-white/15"
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
       {open && (
         <div id="kq-mobile-menu" className="absolute inset-x-0 top-full">
-          <button type="button" aria-label={t.nav.close} onClick={close} className="absolute inset-x-0 top-0 h-[100dvh] w-full cursor-default bg-[#0B1F3A]/35 backdrop-blur-[2px]" />
-          <div className="kq-sheet relative mx-3 mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-900/20">
+          <button type="button" aria-label={t.nav.close} onClick={close} className="absolute inset-x-0 top-0 h-[100dvh] w-full cursor-default bg-[#06111F]/60 backdrop-blur-[2px]" />
+          <div className="kq-sheet relative mx-3 mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-[#E4DDCC] bg-[#FFFEFA] p-3 text-slate-900 shadow-2xl shadow-black/40">
             <nav aria-label={t.nav.menu}>
               <ul>
                 {items.map((item) => {
@@ -173,8 +175,8 @@ export function LanguageSuggestion({ suggested }: { suggested: Locale | null }) 
   if (!show || !suggested || inner === "/test") return null;
   const info = LOCALE_INFO[suggested];
   return (
-    <div data-nosnippet className="relative z-50 border-b border-teal-900/10 bg-teal-50">
-      <div className="mx-auto flex max-w-[76rem] items-center justify-center gap-2 px-4 py-2 sm:px-8">
+    <div data-nosnippet className="relative z-50 border-b border-[#E3B755]/30 bg-[#FBF3D9]">
+      <div className="mx-auto flex max-w-[78rem] items-center justify-center gap-2 px-4 py-2 sm:px-8">
         <a
           href={hrefFor(suggested)}
           hrefLang={info.htmlLang}

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { BadgeCheck, Scale, SearchX, ShieldX } from "lucide-react";
+import { Scale, SearchX, ShieldX } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { CertificatePreview } from "@/components/ai-test/certificate/CertificateCard";
 import VerifyForm from "@/components/ai-test/portal/VerifyForm";
+import { Rosette, Seal } from "@/components/ai-test/portal/guilloche";
 import { certificateView } from "@/lib/ai-test/certificates";
 import { normalizeCertificateCode } from "@/lib/ai-test/certificate-code";
 import { LOCALE_INFO, formatDate, getDict } from "@/lib/ai-test/i18n";
@@ -41,10 +42,10 @@ export default async function KabiliqVerifyResultPage({ params }: { params: Prom
   const valid = view?.status === "valid";
 
   return (
-    <div className="mx-auto w-full max-w-[76rem] px-5 py-10 sm:px-8 sm:py-14">
+    <div className="mx-auto w-full max-w-[78rem] px-5 py-8 sm:px-8 sm:py-12">
       {!view ? (
-        <div className="kq-rise kq-shadow mx-auto max-w-2xl rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-10">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 ring-1 ring-amber-500/20">
+        <div className="kq-rise kq-shadow kq-marks relative mx-auto max-w-2xl rounded-2xl border border-[#E4DDCC] bg-white p-6 sm:p-10">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-amber-50 ring-1 ring-amber-500/20">
             <SearchX className="h-7 w-7 text-amber-600" />
           </span>
           <h1 className="kq-display mt-5 text-2xl text-[#0B1F3A]">{t.verify.notFoundTitle}</h1>
@@ -54,7 +55,7 @@ export default async function KabiliqVerifyResultPage({ params }: { params: Prom
               {raw.slice(0, 40)}
             </p>
           )}
-          <div className="mt-8 border-t border-slate-100 pt-6">
+          <div className="mt-8 border-t border-[#EEE8DA] pt-6">
             <VerifyForm />
           </div>
         </div>
@@ -63,27 +64,31 @@ export default async function KabiliqVerifyResultPage({ params }: { params: Prom
           <div className="space-y-5">
             {/* Natija: sab se upar, sab se numayan. */}
             <div
-              className={`kq-rise relative isolate overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-7 ${
-                valid ? "bg-gradient-to-br from-emerald-600 to-teal-800 shadow-emerald-900/20" : "bg-gradient-to-br from-red-600 to-rose-800 shadow-red-900/20"
+              className={`kq-rise relative isolate overflow-hidden rounded-2xl p-6 text-white shadow-xl sm:p-7 ${
+                valid ? "bg-gradient-to-br from-[#0B7A69] to-[#064A45] shadow-emerald-900/25 ring-1 ring-[#E3B755]/40" : "bg-gradient-to-br from-red-700 to-rose-900 shadow-red-900/25"
               }`}
             >
-              <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.08]" aria-hidden />
+              <Rosette small className="kq-spin-slow pointer-events-none absolute -end-20 -top-24 -z-10 w-72 text-white opacity-[0.16]" />
               <div className="flex items-start gap-4">
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-                  {valid ? <BadgeCheck className="h-8 w-8" /> : <ShieldX className="h-8 w-8" />}
-                </span>
+                {valid ? (
+                  <Seal className="kq-stamp w-16 shrink-0 drop-shadow-[0_8px_14px_rgba(0,0,0,.4)]" />
+                ) : (
+                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/15 ring-1 ring-white/25">
+                    <ShieldX className="h-8 w-8" />
+                  </span>
+                )}
                 <div className="min-w-0">
                   <h1 className="kq-display text-2xl text-white sm:text-[1.75rem]">{valid ? t.verify.validTitle : t.verify.revokedTitle}</h1>
                   <p className="mt-1 text-sm leading-7 text-white/90">{valid ? t.verify.validBody : t.verify.revokedBody}</p>
                 </div>
               </div>
-              <p className="mt-5 inline-flex max-w-full rounded-full bg-black/20 px-4 py-1.5 font-mono text-sm font-bold tracking-wider text-white" dir="ltr">
+              <p className="kq-mono mt-5 inline-flex max-w-full rounded-full bg-black/25 px-4 py-1.5 text-sm font-medium tracking-wider text-white" dir="ltr">
                 {view.code}
               </p>
             </div>
 
-            <div className="kq-rise kq-delay-1 kq-shadow rounded-3xl border border-slate-200/80 bg-white p-6">
-              <dl className="divide-y divide-slate-100">
+            <div className="kq-rise kq-delay-1 kq-shadow rounded-2xl border border-[#E4DDCC] bg-white p-6">
+              <dl className="divide-y divide-[#EEE8DA]">
                 {(
                   [
                     [t.verify.holder, holder, "auto"],
@@ -99,7 +104,7 @@ export default async function KabiliqVerifyResultPage({ params }: { params: Prom
                   .map(([label, value, dir]) => (
                     <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0">
                       <dt className="text-sm text-slate-500">{label}</dt>
-                      <dd dir={dir} className={`text-sm font-bold text-slate-900 ${dir === "ltr" ? "font-mono tracking-wide" : ""}`}>
+                      <dd dir={dir} className={`text-sm font-bold text-slate-900 ${dir === "ltr" ? "kq-mono font-medium tracking-wide" : ""}`}>
                         {value}
                       </dd>
                     </div>
@@ -120,7 +125,7 @@ export default async function KabiliqVerifyResultPage({ params }: { params: Prom
             <div className="kq-rise kq-delay-2">
               <CertificatePreview view={view} locale={locale} className="kq-shadow-lg" />
             </div>
-            <div className="kq-shadow rounded-3xl border border-slate-200/80 bg-white p-6">
+            <div className="kq-shadow rounded-2xl border border-[#E4DDCC] bg-white p-6">
               <p className="mb-4 text-sm font-bold text-slate-800">{t.verify.another}</p>
               <VerifyForm />
             </div>

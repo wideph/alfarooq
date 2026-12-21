@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import Script from "next/script";
 import { ShieldCheck } from "lucide-react";
 import NoTranslate from "@/components/NoTranslate";
 import { CERT_FONT_VARIABLES } from "@/components/ai-test/certificate/fonts";
+import Analytics from "@/components/ai-test/portal/Analytics";
 import { PORTAL_CSS } from "@/components/ai-test/portal/css";
 import { PORTAL_FONT_VARIABLES } from "@/components/ai-test/portal/fonts";
+import { GuillocheDefs, Microtext, Rosette } from "@/components/ai-test/portal/guilloche";
 import LanguageSwitcher, { LanguageLinks } from "@/components/ai-test/portal/LanguageSwitcher";
 import { Wordmark } from "@/components/ai-test/portal/Logo";
 import { PortalProvider } from "@/components/ai-test/portal/PortalProvider";
@@ -57,7 +58,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#0B1F3A",
+  themeColor: "#06111F",
 };
 
 export const dynamic = "force-dynamic";
@@ -83,8 +84,9 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
     { href: to("/certificate"), label: t.nav.certificate, match: "/certificate" },
     { href: to("/faq"), label: t.nav.faq, match: "/faq" },
   ];
-  const footLink = "text-slate-300 transition hover:text-white";
-  // Google Analytics: sirf asal (test) domain par aur sirf tab jab Vercel mein KABILIQ_GA_ID set ho.
+  const footLink = "text-slate-300 transition hover:text-[#F3DC96]";
+  const footTitle = "kq-label mb-4 text-[#E3B755]";
+  // Google Analytics: sirf asal (test) domain par aur sirf tab jab ID maujood ho (lib/ai-test/seo.ts).
   const gaId = analyticsId(rawBase);
 
   return (
@@ -92,21 +94,15 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
       <style dangerouslySetInnerHTML={{ __html: PORTAL_CSS }} />
       {/* <html lang> main website ka hai — portal ki zaban yahan se (screen reader / search engine). */}
       <script dangerouslySetInnerHTML={{ __html: `document.documentElement.lang=${JSON.stringify(info.htmlLang)}` }} />
-      {gaId && (
-        <>
-          <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
-          <Script id="kq-ga" strategy="afterInteractive">
-            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`}
-          </Script>
-        </>
-      )}
+      {gaId && <Analytics id={gaId} />}
       <div
         id={AI_TEST_PORTAL_ID}
         dir={info.dir}
         lang={info.htmlLang}
         data-locale={locale}
-        className={`kq-root ${CERT_FONT_VARIABLES} ${PORTAL_FONT_VARIABLES} flex min-h-screen flex-col bg-[#F4F7FB] text-slate-900`}
+        className={`kq-root ${CERT_FONT_VARIABLES} ${PORTAL_FONT_VARIABLES} flex min-h-screen flex-col`}
       >
+        <GuillocheDefs />
         <PortalProvider rawBase={rawBase} locale={locale}>
           <a
             href="#kq-main"
@@ -115,10 +111,10 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
             {SKIP_LABEL[locale]}
           </a>
           <LanguageSuggestion suggested={geoLocale} />
-          <header className="kq-header sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
-            <div className="mx-auto flex h-[4.25rem] max-w-[76rem] items-center gap-2 px-4 sm:px-8">
+          <header className="kq-header sticky top-0 z-40 border-b border-white/[0.08] bg-[#06111F]/95 text-white backdrop-blur-md">
+            <div className="mx-auto flex h-16 max-w-[78rem] items-center gap-2 px-4 sm:px-8">
               <Link href={home} aria-label={t.nav.home} className="shrink-0">
-                <Wordmark tagline={t.common.tagline} />
+                <Wordmark tagline={t.common.tagline} tone="light" />
               </Link>
               <DesktopNav items={navItems} label={t.nav.menu} />
               <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
@@ -127,9 +123,9 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                     href={to("/verify")}
                     aria-label={t.nav.verify}
                     title={t.nav.verify}
-                    className="hidden h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 lg:inline-flex"
+                    className="hidden h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white lg:inline-flex"
                   >
-                    <ShieldCheck className="h-4 w-4 text-teal-700" />
+                    <ShieldCheck className="h-4 w-4 text-[#E3B755]" />
                     {/* 1024–1279px par sirf nishan (jagah kam), us se bari screen par matn bhi. */}
                     <span className="hidden xl:inline">{t.nav.verify}</span>
                   </Link>
@@ -138,10 +134,7 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                 <HideDuringTest>
                   {loggedIn ? (
                     <>
-                      <Link
-                        href={to("/dashboard")}
-                        className="kq-btn-brand hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-white sm:inline-flex"
-                      >
+                      <Link href={to("/dashboard")} className="kq-btn-gold hidden h-10 items-center rounded-full px-4 text-sm font-bold sm:inline-flex">
                         {t.nav.account}
                       </Link>
                       <PortalLogoutButton />
@@ -150,11 +143,11 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                     <>
                       <Link
                         href={to("/login")}
-                        className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-100 max-[399px]:hidden sm:px-3.5"
+                        className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10 max-[399px]:hidden sm:px-3.5"
                       >
                         {t.nav.login}
                       </Link>
-                      <Link href={to("/register")} className="kq-btn-brand hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-white sm:inline-flex">
+                      <Link href={to("/register")} className="kq-btn-gold hidden h-10 items-center rounded-full px-4 text-sm font-bold sm:inline-flex">
                         {t.nav.register}
                       </Link>
                     </>
@@ -175,19 +168,20 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
           </main>
 
           <HideDuringTest>
-            <footer className="kq-footer relative overflow-hidden bg-[#081729] text-slate-300">
-              <div className="kq-pattern absolute inset-0 opacity-[0.04]" aria-hidden />
-              <div className="relative mx-auto grid max-w-[76rem] gap-10 px-5 py-14 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
+            <footer className="kq-footer kq-ink overflow-hidden text-slate-300">
+              <Rosette small className="kq-spin-rev pointer-events-none absolute -bottom-40 -end-32 -z-10 w-[34rem] text-[#E3B755] opacity-[0.13]" />
+              <div className="kq-braid opacity-40" aria-hidden />
+              <div className="mx-auto grid max-w-[78rem] gap-10 px-5 pb-12 pt-10 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
                 <div className="space-y-4">
                   <Wordmark tone="light" />
                   <p className="kq-prose max-w-sm text-sm text-slate-300">{t.footer.about}</p>
-                  <p className="flex items-center gap-2 text-xs text-teal-200/90">
+                  <p className="flex items-center gap-2 text-xs text-[#F3DC96]/90">
                     <ShieldCheck className="h-4 w-4 shrink-0" />
                     {t.footer.secure}
                   </p>
                 </div>
                 <div>
-                  <p className="mb-4 text-sm font-bold text-white">{t.footer.candidates}</p>
+                  <p className={footTitle}>{t.footer.candidates}</p>
                   <ul className="space-y-2.5 text-sm">
                     <li>
                       <Link href={to(loggedIn ? "/dashboard" : "/register")} className={footLink}>
@@ -214,7 +208,7 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                   </ul>
                 </div>
                 <div>
-                  <p className="mb-4 text-sm font-bold text-white">{t.footer.employers}</p>
+                  <p className={footTitle}>{t.footer.employers}</p>
                   <ul className="space-y-2.5 text-sm">
                     <li>
                       <Link href={to("/verify")} className={footLink}>
@@ -229,7 +223,7 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                   </ul>
                 </div>
                 <div>
-                  <p className="mb-4 text-sm font-bold text-white">{t.footer.information}</p>
+                  <p className={footTitle}>{t.footer.information}</p>
                   <ul className="space-y-2.5 text-sm">
                     <li>
                       <Link href={`${home}#how`} className={footLink}>
@@ -249,15 +243,16 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                   </ul>
                 </div>
               </div>
-              <div className="relative border-t border-white/10">
-                <p className="mx-auto max-w-[76rem] px-5 py-4 text-xs leading-6 text-slate-400 sm:px-8">{t.footer.disclaimer}</p>
+              <div className="border-t border-white/10">
+                <p className="mx-auto max-w-[78rem] px-5 py-4 text-xs leading-6 text-slate-400 sm:px-8">{t.footer.disclaimer}</p>
               </div>
-              <div className="relative border-t border-white/10">
-                <div className="mx-auto flex max-w-[76rem] flex-col items-center justify-between gap-4 px-5 py-5 sm:flex-row sm:px-8">
+              <div className="border-t border-white/10">
+                <div className="mx-auto flex max-w-[78rem] flex-col items-center justify-between gap-4 px-5 py-5 sm:flex-row sm:px-8">
                   <p className="text-xs text-slate-400">{t.footer.rights(year)}</p>
                   <LanguageLinks dark />
                 </div>
               </div>
+              <Microtext className="pb-2 text-[#E3B755] opacity-30" />
             </footer>
           </HideDuringTest>
         </PortalProvider>

@@ -77,6 +77,17 @@ export function pickName(base: string, i18n: unknown, locale: Locale): string {
   return readI18n(i18n)[locale]?.name || base;
 }
 
+// Technology ke `i18n` mein har zaban ke do khaane: naam aur (ikhtiyari) zeli group — board ki taqseem, misal
+// DAE → "Civil and Construction": { en: { name, group }, ur: { name, group }, ar: { name, group } }.
+// Admin ke naam badalne par group mehfooz rehta hai (routes isi fehrist se mergeI18n karte hain).
+export const TECHNOLOGY_I18N_FIELDS = ["name", "group"] as const;
+
+// Zeli group ka naam: is zaban ka, warna English, warna khali.
+export function pickGroup(i18n: unknown, locale: Locale): string {
+  const map = readI18n(i18n);
+  return map[locale]?.group || map.en?.group || "";
+}
+
 // ── Diploma ka shoba: technical (default) ya medical ────────────────────────
 // Schema badle baghair `i18n` JSON ke andar `field` key mein rakha jata hai:
 //   AiTestDiplomaType.i18n  = { ur: { name }, en: { name }, ar: { name }, field: "medical" }

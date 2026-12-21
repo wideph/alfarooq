@@ -54,16 +54,16 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t.common.language}
-        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3 text-sm font-semibold text-slate-100 transition hover:border-white/35 hover:bg-white/15"
       >
-        <Globe className="h-4 w-4 text-teal-700" />
+        <Globe className="h-4 w-4 text-[#E3B755]" />
         {!compact && <span className="hidden sm:inline">{LOCALE_INFO[locale].label}</span>}
         <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <ul
           role="menu"
-          className="kq-sheet absolute end-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
+          className="kq-sheet absolute end-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-[#E4DDCC] bg-[#FFFEFA] p-1.5 text-slate-900 shadow-2xl shadow-black/40"
         >
           {LOCALES.map((item) => (
             <li key={item} role="none">
@@ -104,7 +104,7 @@ export function LanguageLinks({ dark = false }: { dark?: boolean }) {
         const active = item === locale;
         const tone = dark
           ? active
-            ? "bg-white text-[#0B1F3A]"
+            ? "bg-[#E3B755] text-[#0B1F3A]"
             : "bg-white/10 text-slate-200 hover:bg-white/20"
           : active
             ? "bg-teal-700 text-white"

@@ -25,9 +25,9 @@ export async function GET() {
     display: "flex",
     padding: "10px 22px",
     borderRadius: 999,
-    border: "1px solid rgba(255,255,255,0.22)",
+    border: "1px solid rgba(227,183,85,0.4)",
     backgroundColor: "rgba(255,255,255,0.07)",
-    color: "#CCFBF1",
+    color: "#F3DC96",
     fontSize: 24,
   } as const;
 
@@ -39,7 +39,7 @@ export async function GET() {
           height: "100%",
           display: "flex",
           position: "relative",
-          backgroundImage: "linear-gradient(135deg, #0B1F3A 0%, #0C2A47 55%, #0E4A57 100%)",
+          backgroundImage: "linear-gradient(135deg, #06111F 0%, #0A1D33 55%, #0B3A45 100%)",
           color: "#fff",
         }}
       >
@@ -52,7 +52,7 @@ export async function GET() {
             height: 760,
             borderRadius: 760,
             display: "flex",
-            backgroundImage: "radial-gradient(circle, rgba(45,212,191,0.34) 0%, rgba(45,212,191,0) 68%)",
+            backgroundImage: "radial-gradient(circle, rgba(45,212,191,0.26) 0%, rgba(45,212,191,0) 68%)",
           }}
         />
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "64px 0 60px 72px", width: 700 }}>
@@ -62,7 +62,7 @@ export async function GET() {
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", fontSize: 66, lineHeight: 1.12, letterSpacing: -2 }}>Prove your skills.</div>
-            <div style={{ display: "flex", fontSize: 66, lineHeight: 1.12, letterSpacing: -2, color: "#5EEAD4" }}>Earn a verifiable certificate.</div>
+            <div style={{ display: "flex", fontSize: 66, lineHeight: 1.12, letterSpacing: -2, color: "#EBCB73" }}>Earn a verifiable certificate.</div>
             <div style={{ display: "flex", marginTop: 26, fontSize: 27, color: "#CBD5E1" }}>
               Proctored assessment · technical & medical fields
             </div>

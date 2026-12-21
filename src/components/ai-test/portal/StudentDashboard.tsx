@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Award, Check, CheckCircle2, Clock, IdCard, Loader2, PlayCircle, Upload, XCircle } from "lucide-react";
 import CertificateCard from "@/components/ai-test/certificate/CertificateCard";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
+import { Rosette } from "@/components/ai-test/portal/guilloche";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
 import {
   Alert,
@@ -87,7 +88,7 @@ function Timeline({ stage }: { stage: DashboardStage }) {
                     ? "bg-teal-600 text-white"
                     : active
                       ? "bg-white text-teal-800 shadow-[0_0_0_4px_rgba(13,148,136,.15)] ring-2 ring-teal-600"
-                      : "bg-slate-100 text-slate-400"
+                      : "bg-[#F2EDE1] text-slate-400"
               }`}
             >
               {failedHere ? <XCircle className="h-4 w-4" /> : done ? <Check className="h-4 w-4" /> : index + 1}
@@ -188,7 +189,7 @@ function PaymentSection({ data, onDone }: { data: StudentDashboardData; onDone: 
         <Alert kind="info">{t.dashboard.waitText(settings.waitHours)}</Alert>
       </div>
 
-      <form onSubmit={submit} className="mt-6 space-y-5 border-t border-slate-100 pt-6">
+      <form onSubmit={submit} className="mt-6 space-y-5 border-t border-[#EEE8DA] pt-6">
         <Field label={t.dashboard.discountLabel}>
           <div className="flex gap-2">
             <input
@@ -221,7 +222,7 @@ function PaymentSection({ data, onDone }: { data: StudentDashboardData; onDone: 
 
         {!fullDiscount && (
           <Field label={t.dashboard.slipLabel(formatAmount(amountDue))}>
-            <label className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition hover:border-teal-500 hover:bg-teal-50/40 ${file ? "border-teal-500 bg-teal-50/50" : "border-slate-300 bg-[#F7F9FC]"}`}>
+            <label className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition hover:border-teal-500 hover:bg-teal-50/40 ${file ? "border-teal-500 bg-teal-50/50" : "border-[#D8D0BC] bg-[#F8F5EC]"}`}>
               <Upload className="h-7 w-7 text-slate-500" />
               <span className="max-w-full break-all text-sm font-semibold text-slate-700">{file ? file.name : t.dashboard.slipPick}</span>
               <input
@@ -373,23 +374,15 @@ export default function StudentDashboard() {
     <PageShell wide>
       <div className="space-y-5">
         {/* ── Profile ── */}
-        <section className="kq-shadow overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
-          <div className="relative isolate overflow-hidden bg-[#0B1F3A] px-5 py-6 text-white sm:px-8 sm:py-7">
-            <div
-              className="absolute inset-0 -z-10 rtl:-scale-x-100"
-              style={{
-                backgroundImage:
-                  "radial-gradient(34rem 20rem at 100% 0%, rgba(20,184,166,.34), transparent 62%), radial-gradient(26rem 18rem at 0% 120%, rgba(224,168,46,.18), transparent 60%)",
-              }}
-              aria-hidden
-            />
-            <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.06]" aria-hidden />
+        <section className="kq-shadow overflow-hidden rounded-2xl border border-[#E4DDCC] bg-white">
+          <div className="kq-ink overflow-hidden px-5 py-6 sm:px-8 sm:py-7">
+            <Rosette small className="kq-spin-slow pointer-events-none absolute -end-16 -top-24 -z-10 w-72 text-[#E3B755] opacity-[0.2]" />
             <div className="flex items-center gap-4">
-              <span dir="ltr" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-xl font-bold text-white ring-1 ring-white/20 sm:h-16 sm:w-16">
+              <span dir="ltr" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#E3B755]/15 text-xl font-bold text-[#F3DC96] ring-1 ring-[#E3B755]/40 sm:h-16 sm:w-16">
                 {initials(student.name)}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-teal-200">{t.dashboard.welcome}</p>
+                <p className="kq-label text-[#E3B755]">{t.dashboard.welcome}</p>
                 <h1 className="truncate text-xl font-bold text-white sm:text-2xl" dir="auto">
                   {student.name}
                   {student.nameNative && <span className="ms-2 text-base font-semibold text-slate-300 sm:text-lg">{student.nameNative}</span>}
@@ -403,7 +396,7 @@ export default function StudentDashboard() {
           <div className="p-5 sm:p-8">
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               {facts.map(([label, value]) => (
-                <div key={label} className="rounded-2xl bg-[#F7F9FC] px-4 py-3">
+                <div key={label} className="rounded-xl border border-[#EEE8DA] bg-[#FBF9F4] px-4 py-3">
                   <dt className="text-xs text-slate-500">{label}</dt>
                   <dd className="mt-0.5 text-sm font-bold text-slate-900" dir="auto">
                     {value}
@@ -416,12 +409,12 @@ export default function StudentDashboard() {
                 {t.dashboard.change}
               </button>
             )}
-            <div className="mt-6 border-t border-slate-100 pt-6">
-              <p className="mb-4 text-xs font-bold text-slate-500">{t.dashboard.progress}</p>
+            <div className="mt-6 border-t border-[#EEE8DA] pt-6">
+              <p className="kq-label mb-4 text-slate-500">{t.dashboard.progress}</p>
               <Timeline stage={state.stage} />
             </div>
             {editing && canChange && (
-              <div className="mt-6 border-t border-slate-100 pt-6">
+              <div className="mt-6 border-t border-[#EEE8DA] pt-6">
                 <ExamChooser data={data} onDone={choiceDone} onCancel={() => setEditing(false)} />
               </div>
             )}
@@ -471,14 +464,14 @@ export default function StudentDashboard() {
               </div>
             ) : (
               <>
-                <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-teal-50 ring-1 ring-teal-600/10">
+                <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-teal-50 ring-1 ring-teal-600/10">
                   <PlayCircle className="h-8 w-8 text-teal-700" />
                 </span>
                 <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-700">
                   {state.stage === "in_progress" ? t.dashboard.inProgress : t.dashboard.allowed}
                 </p>
                 {student.levelName && (
-                  <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-slate-100 px-4 py-1.5 text-sm text-slate-700">
+                  <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-[#F2EDE1] px-4 py-1.5 text-sm text-slate-700">
                     <span className="font-semibold">{t.dashboard.assessmentFor}:</span>
                     <span>{student.levelName}</span>
                     <span className="text-slate-400">·</span>

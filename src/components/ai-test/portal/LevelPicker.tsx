@@ -43,13 +43,13 @@ export default function LevelPicker({
               className={`group flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 p-3 text-start transition sm:flex-col sm:items-stretch sm:gap-3 ${
                 selected
                   ? "border-teal-600 bg-teal-50/80 shadow-[0_10px_24px_-14px_rgba(15,118,110,.6)]"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                  : "border-[#E4DDCC] bg-white hover:border-[#D8D0BC] hover:bg-[#F8F5EC]"
               }`}
             >
               <span className="flex items-center justify-between gap-2">
                 <span
                   className={`kq-num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg font-bold transition ${
-                    selected ? "bg-teal-700 text-white" : "bg-[#0B1F3A] text-teal-200"
+                    selected ? "bg-teal-700 text-white" : "bg-[#0B1F3A] text-[#E3B755]"
                   }`}
                   dir="ltr"
                 >
@@ -107,7 +107,7 @@ export function TestLanguagePicker({ value, onChange }: { value: Locale | null; 
               className={`relative rounded-2xl border-2 px-3 py-3 text-center transition ${
                 selected
                   ? "border-teal-600 bg-teal-50/80 shadow-[0_10px_24px_-14px_rgba(15,118,110,.6)]"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                  : "border-[#E4DDCC] bg-white hover:border-[#D8D0BC] hover:bg-[#F8F5EC]"
               }`}
             >
               {selected && (

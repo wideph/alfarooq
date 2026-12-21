@@ -18,6 +18,8 @@ export default function Logo({ className = "h-9 w-9", title = "Kabiliq" }: { cla
         </linearGradient>
       </defs>
       <rect x={LOGO_TILE.x} y={LOGO_TILE.y} width={LOGO_TILE.size} height={LOGO_TILE.size} rx={LOGO_TILE.radius} fill="url(#kq-logo-gradient)" />
+      {/* Gehre pas-manzar par tile ka kinara nazar aaye */}
+      <rect x={LOGO_TILE.x + 0.4} y={LOGO_TILE.y + 0.4} width={LOGO_TILE.size - 0.8} height={LOGO_TILE.size - 0.8} rx={LOGO_TILE.radius - 0.4} fill="none" stroke="#fff" strokeOpacity="0.22" strokeWidth="0.8" />
       <path d={LOGO_K_PATH} stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <circle cx={LOGO_BADGE.cx} cy={LOGO_BADGE.cy} r={LOGO_BADGE.ring} fill="#fff" />
       <circle cx={LOGO_BADGE.cx} cy={LOGO_BADGE.cy} r={LOGO_BADGE.radius} fill={LOGO_COLORS.gold} />
@@ -40,7 +42,7 @@ export function Wordmark({ tagline, tone = "dark" }: { tagline?: string; tone?: 
           Kabiliq
         </span>
         {tagline && (
-          <span className={`mt-1 hidden whitespace-nowrap text-[0.68rem] font-medium xl:block ${tone === "light" ? "text-slate-300" : "text-slate-500"}`}>
+          <span className={`mt-1 hidden whitespace-nowrap text-[0.68rem] font-medium xl:block ${tone === "light" ? "text-slate-400" : "text-slate-500"}`}>
             {tagline}
           </span>
         )}

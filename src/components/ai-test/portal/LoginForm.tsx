@@ -38,7 +38,7 @@ export default function LoginForm({ resetEmail }: { resetEmail: string }) {
         <Card>
           <div className="mb-7">
             <Logo className="h-12 w-12 lg:hidden" />
-            <h1 className="kq-display mt-4 text-[1.75rem] text-[#0B1F3A] lg:mt-0">{t.login.title}</h1>
+            <h1 className="kq-display kq-htitle mt-4 text-[#0B1F3A] lg:mt-0">{t.login.title}</h1>
             <p className="mt-2 text-sm leading-7 text-slate-600">{t.login.subtitle}</p>
           </div>
           <form onSubmit={submit} className="space-y-5">
@@ -69,7 +69,7 @@ export default function LoginForm({ resetEmail }: { resetEmail: string }) {
             </PrimaryButton>
           </form>
 
-          <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-sm">
+          <div className="mt-6 space-y-3 border-t border-[#EEE8DA] pt-5 text-sm">
             <button type="button" onClick={() => setShowReset((value) => !value)} aria-expanded={showReset} className="kq-link text-start">
               {t.login.forgot}
             </button>

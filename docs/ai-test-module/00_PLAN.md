@@ -2,7 +2,8 @@
 
 > 2026-12-20 se module ka naam **Kabiliq Test** hai (portal `/kabiliq`, admin `/admin/kabiliq`,
 > teen zabanen, certificates). Upgrade ke faisle: `02_KABILIQ_UPGRADE.md`; SEO + design (zaban URL mein
-> `/ur`, `/en`, `/ar`; mulk ke hisaab se zaban; naya design + pages — §6): `03_SEO_DESIGN.md`. Andar ke naam
+> `/ur`, `/en`, `/ar`; mulk ke hisaab se zaban; pages — §6; **maujooda design "security document" — §7; catalog +
+> Analytics — §8**): `03_SEO_DESIGN.md`. Andar ke naam
 > (`AiTest*` models, `/api/ai-test`, `src/**/ai-test`, cookie `ai_test_session`) jaan boojh kar wahi.
 
 > Agla agent: pehle ye file, phir `01_AGENT_LOG.md` ki **aakhri entry** parhein aur us ke
@@ -106,7 +107,9 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 | Certificate | lib `src/lib/ai-test/{certificates,certificate-code,pdf}.ts`; UI `src/components/ai-test/certificate/{draw.ts,CertificateCard.tsx,fonts.ts}`; verify pages `src/app/ai-test/verify/**`; admin API `api/admin/ai-test/certificates/**`, tab `admin/CertificatesTab.tsx` |
 | Auto-translate | `api/admin/ai-test/translate`, `admin/shared.tsx` `TranslationEditor` |
 | SEO | `src/lib/ai-test/{seo,locale-path}.ts` (index hone wale pages, mulk → zaban); routes `src/app/ai-test/{robots.txt,sitemap.xml,manifest.webmanifest,og-image.png,icon/[size]}/route.ts(x)`; `privacy/page.tsx`; fonts `portal/fonts.ts`; home ka namoona `portal/SampleCertificate.tsx` |
-| Design | `portal/{css,styles}.ts` (design system), `portal/marketing.tsx` (mushtarka hisse), `portal/HeroVisual.tsx`, `portal/SiteNav.tsx` (menu, mobile menu, zaban ka mashwara), `portal/AuthAside.tsx`, `portal/SampleShowcase.tsx`; pages `src/app/ai-test/{guidelines,programs,certificate,faq}/page.tsx` |
+| Design | `portal/{css,styles}.ts` (design system — "security document" andaaz, `03_SEO_DESIGN.md` §7), `portal/guilloche.tsx` (bareek naqsh, mohr), `portal/marketing.tsx` (mushtarka hisse), `portal/HeroVisual.tsx`, `portal/Motion.tsx` (halki harkat, ginti), `portal/SiteNav.tsx` (menu, mobile menu, zaban ka mashwara), `portal/AuthAside.tsx`, `portal/SampleShowcase.tsx`; pages `src/app/ai-test/{guidelines,programs,certificate,faq}/page.tsx` |
+| Catalog + talash | `scripts/kabiliq-catalog/{data,seed}.ts` + `README.md` (BBTE + BMFQ: 13 programs, 324 technologies), `src/lib/ai-test/{catalog,search}.ts`, `api/ai-test/catalog`, `portal/{TradeFinder,ProgramExplorer}.tsx`, `portal/program-icons.ts` |
+| Analytics | `portal/Analytics.tsx`, `src/lib/ai-test/analytics.ts`, env `KABILIQ_GA_ID` (`03_SEO_DESIGN.md` §8.2) |
 | Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
 | Middleware | `src/middleware.ts` (domain rewrite / redirect, zaban), `src/lib/ai-test/test-host.ts` (domain ki pehchan), `next.config.ts` (build ke waqt ka domain) |
 | Student API | `src/app/api/ai-test/**` |
@@ -158,8 +161,10 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 - `npm run test:ai-test` — logic (state machine, discount, AI parse / shuffle, levels, prompt,
   groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF,
   zaban ke URL, mulk → zaban, hreflang / canonical, SEO ke matn ki lambai, shoba (medical / technical),
-  thande isolate par domain ki pehchan, sakht qaide + AI jaiza) — 200 checks.
-- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 180 checks (levels, level 5
+  thande isolate par domain ki pehchan, sakht qaide + AI jaiza, catalog ka data, talash, zeli group, Analytics ka
+  raasta) — 220 checks.
+- E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 187 checks (levels, level 5
   ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh,
   medical diploma ki line, mulk ke hisaab se zaban (QR link bhi), naye pages, SEO: robots / sitemap /
-  share image / JSON-LD / favicon, purge = sirf recording + sawal / jawab).
+  share image / JSON-LD / favicon, purge = sirf recording + sawal / jawab, catalog API, chuna hua shoba
+  hidayat → register tak).

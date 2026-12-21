@@ -461,7 +461,7 @@ export async function generateTestQuestions(
   }
 
   // Ek hissa: sab groups saath saath → milao (dohraye hue hatao) → kam hon to
-  // waqt ho to ek aur call se poore.
+  // waqt ho to mazeed calls se poore.
   async function runPart(part: QuestionPart, total: number): Promise<QuestionItem[]> {
     const sizes = splitBatches(total);
     const groups = await Promise.all(
@@ -470,13 +470,17 @@ export async function generateTestQuestions(
     // Pichle papers wala sawal lafz ba lafz wapas aa jaye to wahin nikaal do.
     const fresh = groups.map((group) => group.filter((item) => !earlierKeys.has(questionKey(item.question))));
     let items = mergeUniqueQuestions(fresh, total);
-    if (items.length < total && deadline - Date.now() >= 15_000) {
+    // Kam reh jayein (AI ne dohraye hue diye) to waqt ke andar do dafa tak aur mangwao — har dafa zaroorat se
+    // 2 zyada, taake koi phir dohraya nikle tab bhi tadaad poori ho. (Pehle sirf ek koshish thi aur theek utne hi
+    // mangte the: 15 mein se 13 alag bane to test shuru hi nahi hota tha.)
+    for (let round = 0; round < 2 && items.length < total && deadline - Date.now() >= 12_000; round += 1) {
+      const missing = total - items.length;
       const extra = await runBatch(
         part,
-        { index: 0, total: 1, count: total - items.length },
+        { index: 0, total: 1, count: missing + 2 },
         { ...request, avoidQuestions: [...(request.avoidQuestions || []), ...items.map((item) => item.question)] }
       );
-      items = mergeUniqueQuestions([items, extra], total);
+      items = mergeUniqueQuestions([items, extra.filter((item) => !earlierKeys.has(questionKey(item.question)))], total);
     }
     if (items.length < total) {
       throw new Error(`${part === "short" ? "short" : "MCQ"}: ${items.length}/${total} alag sawal bane`);

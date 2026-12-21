@@ -496,7 +496,7 @@ export default function TestRunner() {
           <Title>{t.test.introTitle}</Title>
           <ul className="mb-6 space-y-3">
             {t.test.intro.map((line, index) => (
-              <li key={line} className="flex gap-3 rounded-2xl bg-slate-50 p-3.5">
+              <li key={line} className="flex gap-3 rounded-2xl bg-[#F8F5EC] p-3.5">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-xs font-bold text-white">
                   {index + 1}
                 </span>
@@ -589,7 +589,7 @@ export default function TestRunner() {
           </div>
           <p className="kq-prose text-slate-700">{t.test.idBody}</p>
           <div className="mt-5 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start">
-            <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-3xl border-4 border-[#0B1F3A] bg-black shadow-xl">
+            <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-2xl border-4 border-[#0B1F3A] bg-black shadow-xl">
               <video ref={videoRef} autoPlay muted playsInline className="aspect-[4/3] w-full -scale-x-100 object-cover" />
               {/* Card rakhne ki jagah ka khaka */}
               <div className="pointer-events-none absolute bottom-4 end-4 h-[34%] w-[46%] rounded-xl border-2 border-dashed border-white/90 bg-white/10" aria-hidden />
@@ -610,7 +610,7 @@ export default function TestRunner() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 rounded-2xl bg-slate-50 p-3.5 text-sm leading-7 text-slate-600">{t.test.idDocs}</p>
+              <p className="mt-4 rounded-2xl bg-[#F8F5EC] p-3.5 text-sm leading-7 text-slate-600">{t.test.idDocs}</p>
             </div>
           </div>
           <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
@@ -637,17 +637,17 @@ export default function TestRunner() {
     return (
       <PageShell>
         {selfView}
-        <div className="kq-shadow mb-5 rounded-2xl border border-slate-200/80 bg-white p-4">
+        <div className="kq-shadow mb-5 rounded-2xl border border-[#E4DDCC] bg-white p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-slate-800">
               {phase === "confirm" ? t.test.finalStep : t.test.questionOf(step + 1, totalSteps)}
               {levelName ? <span className="font-normal text-slate-500"> · {levelName}</span> : null}
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-600">
+            <span className="rounded-full bg-[#F2EDE1] px-2.5 py-0.5 font-semibold text-slate-600">
               {isShort && phase === "question" ? t.test.shortKind : t.test.mcqKind}
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-2 overflow-hidden rounded-full bg-[#F2EDE1]">
             <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-[#0B1F3A] transition-all rtl:bg-gradient-to-l" style={{ width: `${progress}%` }} />
           </div>
         </div>
@@ -703,12 +703,12 @@ export default function TestRunner() {
                           className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-start transition ${
                             selected
                               ? "border-teal-600 bg-teal-50 shadow-[0_10px_24px_-14px_rgba(15,118,110,.6)]"
-                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                              : "border-[#E4DDCC] bg-white hover:border-[#D8D0BC] hover:bg-[#F8F5EC]"
                           }`}
                         >
                           <span
                             className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-sm font-bold ${
-                              selected ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"
+                              selected ? "bg-teal-700 text-white" : "bg-[#F2EDE1] text-slate-600"
                             }`}
                           >
                             {String.fromCharCode(65 + optionIndex)}
@@ -778,7 +778,7 @@ export default function TestRunner() {
   return (
     <PageShell>
       <Card className="text-center">
-        <span className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-3xl bg-emerald-50">
+        <span className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-emerald-50">
           <CheckCircle2 className="h-9 w-9 text-emerald-600" />
         </span>
         <h1 className="kq-display text-2xl text-slate-900">{t.test.doneTitle}</h1>

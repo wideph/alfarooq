@@ -25,7 +25,7 @@ export default function PortalLogoutButton() {
       disabled={busy}
       title={t.nav.logout}
       aria-label={t.nav.logout}
-      className="grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+      className="grid h-10 w-10 place-items-center rounded-full text-slate-300 transition hover:bg-white/10 hover:text-red-300 disabled:opacity-50"
     >
       <LogOut className="h-4 w-4" />
     </button>

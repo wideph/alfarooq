@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // Is page ka matn sirf wahi batata hai jo system waqai karta hai (recording natije
 // ke baad delete, verify page par kya dikhta hai, kaun si cookies). Matn badlein to
 // ye tareekh bhi badlein.
-const UPDATED_AT = "2026-12-20T00:00:00+05:00";
+const UPDATED_AT = "2026-12-21T00:00:00+05:00";
 // "Cookies" wala hissa (dictionary ke `privacy.sections` mein 4th) — is ke aakhir mein Analytics ka jumla judta hai.
 const COOKIES_SECTION = 3;
 
@@ -51,14 +51,14 @@ export default async function KabiliqPrivacyPage() {
         subtitle={t.privacy.intro}
         current={t.footer.privacy}
       >
-        <p className="mt-4 text-xs text-slate-500">{t.privacy.updated(formatDate(UPDATED_AT, locale))}</p>
+        <p className="mt-4 text-xs text-slate-400">{t.privacy.updated(formatDate(UPDATED_AT, locale))}</p>
       </PageHero>
 
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-5 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto w-full max-w-3xl space-y-3.5 px-5 py-10 sm:px-8 sm:py-14">
         {t.privacy.sections.map((section, index) => (
-          <section key={section.title} className="kq-reveal kq-shadow rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7">
+          <section key={section.title} className="kq-reveal rounded-2xl border border-[#E4DDCC] bg-white p-6 sm:p-7">
             <h2 className="kq-display kq-h3 flex items-center gap-3 text-[#0B1F3A]">
-              <span className="kq-num grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0B1F3A] text-sm font-bold text-teal-200" dir="ltr">
+              <span className="kq-num w-7 shrink-0 text-[2rem] leading-none text-[#0B1F3A]" dir="ltr">
                 {index + 1}
               </span>
               {section.title}
@@ -70,14 +70,14 @@ export default async function KabiliqPrivacyPage() {
           </section>
         ))}
         {email && (
-          <section className="kq-reveal flex flex-col gap-4 rounded-3xl bg-[#0B1F3A] p-6 text-white sm:flex-row sm:items-center sm:p-7">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10">
-              <ShieldCheck className="h-6 w-6 text-teal-300" />
+          <section className="kq-ink kq-reveal flex flex-col gap-4 overflow-hidden rounded-2xl p-6 ring-1 ring-[#E3B755]/35 sm:flex-row sm:items-center sm:p-7">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#E3B755]/15">
+              <ShieldCheck className="h-6 w-6 text-[#F3DC96]" />
             </span>
             <div className="min-w-0">
               <h2 className="kq-display kq-h3 text-white">{t.privacy.contactTitle}</h2>
               <p className="kq-prose mt-1 text-slate-300">{t.privacy.contactBody}</p>
-              <a href={`mailto:${email}`} className="mt-2 inline-flex items-center gap-2 break-all font-semibold text-teal-200 hover:text-white" dir="ltr">
+              <a href={`mailto:${email}`} className="mt-2 inline-flex items-center gap-2 break-all font-semibold text-[#F3DC96] hover:text-white" dir="ltr">
                 <Mail className="h-4 w-4 shrink-0" /> {email}
               </a>
             </div>

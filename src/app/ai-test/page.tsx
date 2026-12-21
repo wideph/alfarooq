@@ -7,8 +7,6 @@ import {
   BadgeCheck,
   BookOpenCheck,
   Check,
-  ChevronLeft,
-  ChevronRight,
   FileStack,
   Fingerprint,
   Languages,
@@ -21,21 +19,35 @@ import {
   Sparkles,
   UserPlus,
 } from "lucide-react";
-import HeroVisual, { MiniQr } from "@/components/ai-test/portal/HeroVisual";
-import SampleCertificate from "@/components/ai-test/portal/SampleCertificate";
+import { Rosette } from "@/components/ai-test/portal/guilloche";
+import HeroVisual from "@/components/ai-test/portal/HeroVisual";
+import { CountUp } from "@/components/ai-test/portal/Motion";
+import SampleShowcase from "@/components/ai-test/portal/SampleShowcase";
 import SetupMissing from "@/components/ai-test/portal/SetupMissing";
+import TradeFinder from "@/components/ai-test/portal/TradeFinder";
 import VerifyForm from "@/components/ai-test/portal/VerifyForm";
 import {
   CtaBand,
   FaqList,
+  LevelNotes,
   LevelRows,
   MoreLink,
   NeedList,
-  ProgramCard,
+  ProgramLedger,
   SectionHeading,
+  Ticker,
 } from "@/components/ai-test/portal/marketing";
-import { WRAP, primaryLinkClass, secondaryLinkClass } from "@/components/ai-test/portal/styles";
-import { getActiveDiplomas, sampleCertificateView, toProgramViews, type ProgramView } from "@/lib/ai-test/catalog";
+import { WRAP, goldLinkClass, onDarkSecondaryLinkClass, primaryLinkClass } from "@/components/ai-test/portal/styles";
+import {
+  countTrades,
+  finderSuggestions,
+  getActiveDiplomas,
+  sampleCertificateView,
+  tickerTrades,
+  toProgramViews,
+  type FinderSuggestion,
+  type ProgramView,
+} from "@/lib/ai-test/catalog";
 import type { CertificateView } from "@/lib/ai-test/certificates";
 import { LOCALES, LOCALE_INFO, formatDate, getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
@@ -63,72 +75,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const STEP_ICONS = [UserPlus, Receipt, MonitorPlay, Award];
 const CERT_ICONS = [Fingerprint, Languages, FileStack, ShieldCheck];
+// "Kyun Kabiliq" ke 6 nukte (dictionary ki tarteeb mein).
+const WHY_ICONS = [BookOpenCheck, Sparkles, ScanFace, BadgeCheck, QrCode, MonitorSmartphone];
 // Home par sirf chand sawal (baqi /faq par): kya hai, kaise hota hai, kya chahiye, fees, tasdeeq.
 const HOME_FAQ = [0, 2, 4, 5, 7];
 
-// Surkhi ke do hisse — pehla jumla gehra, doosra rangeen (admin ka likha matn bhi isi tarah).
+// Surkhi ke do hisse — pehla jumla safed, doosra sunehri (admin ka likha matn bhi isi tarah).
 function splitHeadline(text: string): [string, string] {
   const clean = text.trim();
   const match = /^(.{4,}?[.،,؛:!؟?—–])\s+(\S.{3,})$/u.exec(clean);
   return match ? [match[1], match[2]] : [clean, ""];
-}
-
-// ── "Kyun Kabiliq" ke chhote khaake (sirf sajawat) ──────────────────────────
-function ProctorArt({ rec, reviewed }: { rec: string; reviewed: string }) {
-  return (
-    <div className="relative mb-3 h-28 w-44 shrink-0" aria-hidden>
-      <div className="absolute inset-0 overflow-hidden rounded-2xl bg-gradient-to-br from-[#12305a] to-[#0F766E] shadow-lg shadow-slate-900/20">
-        <span className="absolute left-1/2 top-[18%] h-9 w-9 -translate-x-1/2 rounded-full bg-white/40" />
-        <span className="absolute -bottom-5 left-1/2 h-14 w-24 -translate-x-1/2 rounded-t-full bg-white/30" />
-        <span className="absolute start-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-[10px] font-bold leading-none text-white" dir="ltr">
-          <i className="kq-pulse h-1.5 w-1.5 rounded-full bg-red-500" />
-          {rec}
-        </span>
-      </div>
-      <div className="absolute -bottom-3 -end-3 flex max-w-[11rem] items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-xs font-bold text-[#0B1F3A] shadow-lg ring-1 ring-slate-900/5">
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
-          <Check className="h-3 w-3" strokeWidth={3} />
-        </span>
-        {reviewed}
-      </div>
-    </div>
-  );
-}
-
-function CertificateArt({ verified }: { verified: string }) {
-  return (
-    <div className="relative mb-3 flex h-28 w-44 shrink-0 items-center justify-center" aria-hidden>
-      <MiniQr className="h-24 w-24 gap-0.5 rounded-2xl bg-white p-2.5 shadow-lg shadow-slate-900/10 ring-1 ring-slate-200" />
-      <div className="absolute -bottom-2 -end-1 flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-xs font-bold text-[#0B1F3A] shadow-lg ring-1 ring-slate-900/5">
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
-          <Check className="h-3 w-3" strokeWidth={3} />
-        </span>
-        {verified}
-      </div>
-      <span className="absolute -top-1 start-0 rounded-lg bg-[#0B1F3A] px-2 py-1 font-mono text-[10px] font-bold text-teal-100 shadow-md" dir="ltr">
-        KQ-7F3K-9M2P
-      </span>
-    </div>
-  );
-}
-
-function LevelArt() {
-  return (
-    <div className="mb-3 flex h-28 w-44 shrink-0 flex-col items-center justify-center gap-3" aria-hidden>
-      <div className="flex items-end gap-1.5" dir="ltr">
-        {[1, 2, 3, 4, 5].map((bar) => (
-          <span key={bar} className="w-5 rounded-t-md bg-gradient-to-b from-teal-500 to-[#0B1F3A]" style={{ height: `${10 + bar * 11}px` }} />
-        ))}
-      </div>
-      <div className="flex gap-1.5 text-[11px] font-bold text-[#0B1F3A]">
-        <span className="rounded-full bg-white px-2.5 py-1 shadow-sm ring-1 ring-slate-200">اردو</span>
-        <span className="rounded-full bg-white px-2.5 py-1 shadow-sm ring-1 ring-slate-200" dir="ltr">
-          EN
-        </span>
-        <span className="rounded-full bg-white px-2.5 py-1 shadow-sm ring-1 ring-slate-200">عربي</span>
-      </div>
-    </div>
-  );
 }
 
 export default async function KabiliqHomePage() {
@@ -137,7 +93,6 @@ export default async function KabiliqHomePage() {
   const l = t.landing;
   const rtl = LOCALE_INFO[locale].dir === "rtl";
   const Arrow = rtl ? ArrowLeft : ArrowRight;
-  const Chevron = rtl ? ChevronLeft : ChevronRight;
   const to = (path: string) => portalPath(base, path);
 
   let headline = t.home.headline;
@@ -146,6 +101,8 @@ export default async function KabiliqHomePage() {
   let programs: ProgramView[] = [];
   let sample: CertificateView | null = null;
   let supportEmail = "";
+  let totalTrades = 0;
+  let suggestions: FinderSuggestion[] = [];
   try {
     const [settings, student, allLevels, diplomas] = await Promise.all([
       getResolvedAiTestSettings(),
@@ -158,6 +115,8 @@ export default async function KabiliqHomePage() {
     loggedIn = Boolean(student);
     levels = publicLevels(allLevels, locale);
     programs = toProgramViews(diplomas, locale);
+    totalTrades = countTrades(diplomas);
+    suggestions = finderSuggestions(diplomas, locale);
     sample = sampleCertificateView(diplomas, allLevels, await getPublicPortalUrl(settings.testDomain));
   } catch {
     return <SetupMissing />;
@@ -207,70 +166,51 @@ export default async function KabiliqHomePage() {
   const [headFirst, headSecond] = splitHeadline(headline);
   const startHref = loggedIn ? to("/dashboard") : to("/guidelines");
   const middleLevel = levels[Math.floor((levels.length - 1) / 2)];
-  const fade = "radial-gradient(70% 75% at 72% 40%, #000 8%, transparent 74%)";
-  const programLabels = { technical: l.fieldTechnical, medical: l.fieldMedical, more: l.moreTrades };
-  const bento = "kq-reveal kq-shadow relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7";
-  const iconTile = "grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#0B1F3A] text-teal-300";
+  const stats = [
+    { value: programs.length, label: t.home.stats[0] },
+    { value: totalTrades, label: t.home.stats[1] },
+    { value: levels.length, label: t.home.stats[2] },
+    { value: LOCALES.length, label: t.home.stats[3] },
+  ];
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structuredData) }} />
 
-      {/* ── Hero: kya hai + do raaste (test dein / certificate ki tasdeeq) ───────── */}
-      <section className="relative isolate overflow-hidden bg-[#FAFCFD]">
-        <div
-          className="absolute inset-0 -z-10 rtl:-scale-x-100"
-          style={{
-            backgroundImage:
-              "radial-gradient(54rem 34rem at 98% -12%, rgba(20,184,166,.22), transparent 62%), radial-gradient(40rem 26rem at -8% 108%, rgba(224,168,46,.16), transparent 60%), radial-gradient(34rem 22rem at 58% 120%, rgba(56,189,248,.10), transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div className="kq-dots absolute inset-0 -z-10 opacity-70 rtl:-scale-x-100" style={{ maskImage: fade, WebkitMaskImage: fade }} aria-hidden />
-        <div className={`${WRAP} grid items-center gap-x-10 gap-y-14 pb-16 pt-10 sm:pt-14 lg:grid-cols-[1.02fr_.98fr] lg:pb-24 lg:pt-20`}>
+      {/* ── Hero: kya hai + do raaste (test dein / certificate ki tasdeeq) + apna shoba talash ──── */}
+      <section className="kq-ink z-10">
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+          <Rosette className="kq-spin-slow absolute end-[-15rem] top-1/2 -mt-[27rem] hidden w-[54rem] text-[#E3B755] opacity-[0.26] lg:block" />
+          <Rosette small className="kq-spin-rev absolute -bottom-52 -start-44 w-[30rem] text-teal-300 opacity-[0.1]" />
+        </div>
+        <div className={`${WRAP} grid items-center gap-x-8 gap-y-10 pb-9 pt-8 lg:grid-cols-[1.04fr_.96fr] lg:pb-8 lg:pt-7`}>
           <div className="min-w-0">
-            <p className="kq-rise inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white/85 py-1.5 pe-4 ps-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur sm:text-sm">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal-600 text-white">
-                <ShieldCheck className="h-3.5 w-3.5" />
-              </span>
-              <span className="truncate">{t.home.eyebrow}</span>
-            </p>
-            <h1 className="kq-display kq-h1 kq-rise kq-delay-1 mt-6 text-[#0B1F3A]">
+            <p className="kq-eyebrow kq-rise text-[#E3B755]">{t.home.eyebrow}</p>
+            <h1 className="kq-display kq-h1 kq-rise kq-delay-1 mt-3 text-white">
               <span className="block">{headFirst}</span>
-              {headSecond && <span className="block text-teal-700">{headSecond}</span>}
+              {headSecond && <span className="kq-gold-text block">{headSecond}</span>}
             </h1>
-            <p className="kq-lead kq-rise kq-delay-2 mt-5 max-w-xl text-slate-600">{t.home.subtitle}</p>
-            <div className="kq-rise kq-delay-3 mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link href={startHref} className={primaryLinkClass}>
+            <p className="kq-lead kq-rise kq-delay-2 mt-3 max-w-xl text-slate-300">{t.home.subtitle}</p>
+            <div className="kq-rise kq-delay-3 mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link href={startHref} className={goldLinkClass}>
                 {loggedIn ? t.home.goAccount : t.home.start} <Arrow className="h-5 w-5" />
               </Link>
-              <Link href={to("/verify")} className={secondaryLinkClass}>
-                <ShieldCheck className="h-5 w-5 text-teal-700" /> {t.home.verifyCta}
+              <Link href={to("/verify")} className={onDarkSecondaryLinkClass}>
+                <ShieldCheck className="h-5 w-5 text-[#E3B755]" /> {t.home.verifyCta}
               </Link>
             </div>
-            {!loggedIn && (
-              <p className="kq-rise kq-delay-3 mt-4 text-sm text-slate-600">
-                {t.home.loginPrompt}{" "}
-                <Link href={to("/login")} className="kq-link">
-                  {t.nav.login}
-                </Link>
-              </p>
+            {!loggedIn && totalTrades > 0 && (
+              <div className="kq-rise kq-delay-4 relative z-20 mt-4 max-w-xl">
+                <TradeFinder total={totalTrades} suggestions={suggestions} />
+              </div>
             )}
-            <dl className="kq-rise kq-delay-4 mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-slate-200/80 pt-7 sm:grid-cols-4">
-              {t.home.features.map((feature) => (
-                <div key={feature.title}>
-                  <dt className="kq-display text-xl text-[#0B1F3A]">{feature.title}</dt>
-                  <dd className="mt-0.5 text-sm leading-6 text-slate-500">{feature.body}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
           <HeroVisual
             locale={locale}
             title={t.home.certPreviewTitle}
             certify={t.cert.certify}
             name={locale === "en" ? "Muhammad Ali" : "محمد علی"}
-            trade={programs[0]?.trades[0] || t.common.tagline}
+            trade={sample.texts[locale].technology || t.common.tagline}
             level={middleLevel?.name || t.cert.level}
             verified={l.certVerified}
             issued={formatDate(new Date(), locale)}
@@ -279,204 +219,174 @@ export default async function KabiliqHomePage() {
             rec={t.test.rec}
           />
         </div>
+        {/* Ginti: programs, technologies, levels, zabanen */}
+        <div className="border-t border-white/10">
+          <dl className={`${WRAP} grid grid-cols-2 gap-x-4 gap-y-4 py-4 sm:grid-cols-4`}>
+            {stats.map((item, index) => (
+              <div key={item.label} className={`flex items-baseline gap-2.5 ${index > 0 ? "sm:border-s sm:border-white/10 sm:ps-6" : ""}`}>
+                <dd className="kq-num text-[2rem] leading-none text-[#F3DC96] sm:text-[2.4rem]">
+                  <CountUp value={item.value} />
+                </dd>
+                <dt className="text-sm font-semibold text-slate-300">{item.label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <Ticker items={tickerTrades(programs)} />
       </section>
 
       {/* ── Tareeqa: 4 qadam + test ke din kya chahiye ───────────────────────────── */}
-      <section id="how" className="border-t border-slate-200/70 bg-white">
-        <div className={`${WRAP} py-20 sm:py-24`}>
-          <SectionHeading eyebrow={l.howEyebrow} title={t.home.howTitle} subtitle={l.howSubtitle} />
-          <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section id="how" className="kq-paper">
+        <div className={`${WRAP} py-14 sm:py-16`}>
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <SectionHeading eyebrow={l.howEyebrow} title={t.home.howTitle} subtitle={l.howSubtitle} align="start" />
+            {!loggedIn && (
+              <Link href={to("/guidelines")} className={`${primaryLinkClass} kq-reveal shrink-0 self-start lg:self-auto`}>
+                {l.startCta} <Arrow className="h-5 w-5" />
+              </Link>
+            )}
+          </div>
+          <ol className="mt-8 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {t.home.steps.map((step, index) => {
               const Icon = STEP_ICONS[index] || Award;
               return (
                 <li
                   key={step.title}
-                  className="kq-reveal group relative flex gap-4 rounded-3xl border border-slate-200/80 bg-[#F7F9FC] p-5 transition duration-300 hover:-translate-y-1 hover:border-teal-300/70 hover:bg-white hover:shadow-[0_22px_44px_-26px_rgba(11,31,58,.35)] sm:block sm:p-6"
+                  className="kq-reveal kq-marks group relative flex gap-4 rounded-2xl border border-[#E4DDCC] bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-[#E3B755] hover:shadow-[0_24px_44px_-28px_rgba(11,31,58,.45)] sm:block sm:p-6"
                 >
-                  {/* Mobile: nishan ek taraf, matn saath (kam oonchai); bari screen: upar nishan + bara number. */}
-                  <div className="flex shrink-0 flex-col items-center gap-2 sm:flex-row sm:justify-between">
-                    <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#0B1F3A] text-teal-300 shadow-lg shadow-slate-900/15">
-                      <Icon className="h-6 w-6" />
+                  {/* Mobile: hindsa ek taraf, matn saath (kam oonchai); bari screen: upar hindsa + nishan. */}
+                  <div className="flex shrink-0 flex-col items-center sm:flex-row sm:items-start sm:justify-between">
+                    <span className="kq-num text-[2.9rem] leading-[0.85] text-[#0B1F3A] sm:text-[3.6rem]" dir="ltr">
+                      {index + 1}
                     </span>
-                    <span className="kq-num text-2xl font-bold leading-none text-slate-300 transition group-hover:text-teal-300 sm:text-5xl sm:text-slate-200" dir="ltr">
-                      {String(index + 1).padStart(2, "0")}
+                    <span className="mt-3 block h-0.5 w-8 rounded-full bg-[#E3B755] sm:hidden" aria-hidden />
+                    <span className="hidden h-11 w-11 place-items-center rounded-full bg-[#0B1F3A] text-[#E3B755] transition duration-300 group-hover:bg-[#E3B755] group-hover:text-[#0B1F3A] sm:grid">
+                      <Icon className="h-5 w-5" />
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <h3 className="kq-display kq-h3 text-[#0B1F3A] sm:mt-5">{step.title}</h3>
-                    <p className="kq-prose mt-1 text-slate-600 sm:mt-2">{step.body}</p>
+                    <span className="mt-3 hidden h-0.5 w-10 rounded-full bg-[#E3B755] sm:block" aria-hidden />
+                    <h3 className="kq-display kq-h3 text-[#0B1F3A] sm:mt-3">{step.title}</h3>
+                    <p className="kq-prose mt-1 text-[0.95rem] text-slate-600 sm:mt-1.5">{step.body}</p>
                   </div>
-                  {index < t.home.steps.length - 1 && (
-                    <span className="absolute -end-6 top-10 z-10 hidden h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white text-slate-400 lg:grid" aria-hidden>
-                      <Chevron className="h-4 w-4" />
-                    </span>
-                  )}
                 </li>
               );
             })}
           </ol>
-          <div className="mt-5">
+          <div className="mt-3.5">
             <NeedList title={l.needTitle} items={l.need} />
           </div>
-          {!loggedIn && (
-            <div className="mt-9 flex justify-center">
-              <Link href={to("/guidelines")} className={primaryLinkClass}>
-                {l.startCta} <Arrow className="h-5 w-5" />
-              </Link>
-            </div>
-          )}
         </div>
       </section>
 
-      {/* ── Certificate: asal namoona + yahin tasdeeq ────────────────────────────── */}
-      <section id="certificate" className="relative isolate overflow-hidden bg-[#0B1F3A] text-white">
-        <div
-          className="absolute inset-0 -z-10 rtl:-scale-x-100"
-          style={{
-            backgroundImage:
-              "radial-gradient(50rem 34rem at 8% 0%, rgba(20,184,166,.26), transparent 60%), radial-gradient(40rem 30rem at 100% 100%, rgba(184,137,43,.2), transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.05]" aria-hidden />
-        <div className={`${WRAP} grid items-center gap-12 py-20 sm:py-24 lg:grid-cols-[.92fr_1.08fr]`}>
+      {/* ── Programs: talash + fehrist (poori tafseel /programs par) ─────────────── */}
+      {programs.length > 0 && (
+        <section id="programs" className="kq-paper-2 border-y border-[#E4DDCC]">
+          <div className={`${WRAP} grid gap-x-12 gap-y-8 py-14 sm:py-16 lg:grid-cols-[.8fr_1.2fr] lg:items-start`}>
+            <div className="min-w-0 lg:sticky lg:top-24">
+              <SectionHeading eyebrow={l.programsEyebrow} title={l.programsTitle} subtitle={l.programsSubtitle} align="start" />
+              <div className="kq-reveal relative z-20 mt-6">
+                <TradeFinder total={totalTrades} tone="light" target={loggedIn ? "/programs" : "/guidelines"} suggestions={suggestions} />
+              </div>
+              <div className="mt-5">
+                <MoreLink href={to("/programs")} rtl={rtl}>
+                  {l.programsAll}
+                </MoreLink>
+              </div>
+            </div>
+            <ProgramLedger programs={programs} href={to("/programs")} rtl={rtl} count={t.finder.count} />
+          </div>
+        </section>
+      )}
+
+      {/* ── Levels: paanch "note" ────────────────────────────────────────────────── */}
+      {levels.length > 0 && (
+        <section id="levels" className="kq-paper">
+          <div className={`${WRAP} grid gap-x-12 gap-y-8 py-14 sm:py-16 lg:grid-cols-[.72fr_1.28fr] lg:items-center`}>
+            <div className="min-w-0">
+              <SectionHeading eyebrow={l.levelsEyebrow} title={l.levelsTitle} subtitle={l.levelsSubtitle} align="start" />
+              <p className="kq-reveal mt-4 text-sm text-slate-500">{l.levelLegend}</p>
+            </div>
+            <div className="min-w-0">
+              <div className="hidden md:block">
+                <LevelNotes levels={levels} questions={l.levelQuestions} />
+              </div>
+              <div className="md:hidden">
+                <LevelRows levels={levels} questions={l.levelQuestions} />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Certificate: asal namoona (teeno zabanen) + yahin tasdeeq ────────────── */}
+      <section id="certificate" className="kq-ink">
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+          <Rosette className="kq-spin-rev absolute start-[-16rem] top-1/2 -mt-[25rem] w-[50rem] text-[#E3B755] opacity-[0.14]" />
+        </div>
+        <div className={`${WRAP} grid items-center gap-x-12 gap-y-10 py-14 sm:py-16 lg:grid-cols-[.9fr_1.1fr]`}>
           <div className="min-w-0">
             <SectionHeading eyebrow={l.certEyebrow} title={l.certTitle} subtitle={l.certSubtitle} align="start" tone="dark" />
-            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+            <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
               {l.certPoints.map((point, index) => {
                 const Icon = CERT_ICONS[index] || Check;
                 return (
-                  <li key={point} className="kq-reveal flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 text-sm font-semibold leading-6 text-slate-100">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-teal-300">
-                      <Icon className="h-5 w-5" />
+                  <li key={point} className="kq-reveal flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-sm font-semibold leading-6 text-slate-100">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E3B755]/15 text-[#F3DC96]">
+                      <Icon className="h-[1.1rem] w-[1.1rem]" />
                     </span>
                     {point}
                   </li>
                 );
               })}
             </ul>
-            <div className="kq-reveal mt-6 rounded-3xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur sm:p-5">
+            <div className="kq-reveal mt-5 rounded-2xl border border-[#E3B755]/30 bg-white/[0.05] p-4 sm:p-5">
               <p className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
-                <ShieldCheck className="h-5 w-5 text-teal-300" /> {t.home.verifyTitle}
+                <ShieldCheck className="h-5 w-5 text-[#E3B755]" /> {t.home.verifyTitle}
               </p>
               <VerifyForm tone="dark" />
             </div>
-            <div className="mt-6">
+            <div className="mt-5">
               <MoreLink href={to("/certificate")} rtl={rtl} tone="dark">
                 {l.certMore}
               </MoreLink>
             </div>
           </div>
-          <div className="kq-reveal relative min-w-0">
-            <div className="absolute -inset-6 rounded-[2.5rem] bg-teal-400/15 blur-3xl" aria-hidden />
-            <div className="relative rounded-3xl bg-white/[0.06] p-2 ring-1 ring-white/10 sm:p-3">{sample && <SampleCertificate view={sample} />}</div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Programs + levels (mukhtasar; poori tafseel /programs par) ───────────── */}
-      <section id="programs" className="bg-[#F4F7FB]">
-        <div className={`${WRAP} py-20 sm:py-24`}>
-          <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
-            {programs.length > 0 && (
-              <div className="min-w-0">
-                <SectionHeading eyebrow={l.programsEyebrow} title={l.programsTitle} subtitle={l.programsSubtitle} align="start" />
-                <ul className="mt-8 grid gap-4">
-                  {programs.slice(0, 3).map((program) => (
-                    <ProgramCard key={program.id} program={program} labels={programLabels} maxTrades={8} />
-                  ))}
-                </ul>
-              </div>
-            )}
-            {levels.length > 0 && (
-              <div id="levels" className={`min-w-0 ${programs.length > 0 ? "" : "mx-auto w-full max-w-2xl lg:col-span-2"}`}>
-                <SectionHeading eyebrow={l.levelsEyebrow} title={l.levelsTitle} subtitle={l.levelsSubtitle} align="start" />
-                <div className="mt-8">
-                  <LevelRows levels={levels} questions={l.levelQuestions} />
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="mt-10 flex justify-center">
-            <MoreLink href={to("/programs")} rtl={rtl}>
-              {l.programsAll}
-            </MoreLink>
+          <div className="kq-reveal min-w-0">
+            <SampleShowcase view={sample} hint={t.pages.certificate.sampleHint} label={t.common.language} lazy />
           </div>
         </div>
       </section>
 
       {/* ── Kyun Kabiliq ─────────────────────────────────────────────────────────── */}
-      <section id="why" className="border-t border-slate-200/70 bg-white">
-        <div className={`${WRAP} py-20 sm:py-24`}>
+      <section id="why" className="kq-paper">
+        <div className={`${WRAP} py-14 sm:py-16`}>
           <SectionHeading eyebrow={l.whyEyebrow} title={l.whyTitle} subtitle={l.whySubtitle} />
-          <ul className="mt-12 grid gap-4 lg:grid-cols-3">
-            <li className={`${bento} lg:col-span-2`}>
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-                <div className="max-w-md">
-                  <span className={iconTile}>
-                    <ScanFace className="h-6 w-6" />
+          <ul className="mt-9 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            {l.why.map((item, index) => {
+              const Icon = WHY_ICONS[index] || BadgeCheck;
+              return (
+                <li key={item.title} className="kq-reveal flex gap-4 rounded-2xl border border-[#E4DDCC] bg-white p-5 transition duration-300 hover:border-[#E3B755]">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-[#E3B755]">
+                    <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{l.why[2].title}</h3>
-                  <p className="kq-prose mt-2 text-slate-600">{l.why[2].body}</p>
-                </div>
-                <ProctorArt rec={t.test.rec} reviewed={l.trust[1]} />
-              </div>
-            </li>
-            <li className={bento}>
-              <span className={iconTile}>
-                <Sparkles className="h-6 w-6" />
-              </span>
-              <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{l.why[1].title}</h3>
-              <p className="kq-prose mt-2 text-slate-600">{l.why[1].body}</p>
-            </li>
-            <li className={bento}>
-              <span className={iconTile}>
-                <BookOpenCheck className="h-6 w-6" />
-              </span>
-              <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{l.why[0].title}</h3>
-              <p className="kq-prose mt-2 text-slate-600">{l.why[0].body}</p>
-            </li>
-            <li className={`${bento} lg:col-span-2`}>
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-                <div className="max-w-md">
-                  <span className={iconTile}>
-                    <QrCode className="h-6 w-6" />
-                  </span>
-                  <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{l.why[4].title}</h3>
-                  <p className="kq-prose mt-2 text-slate-600">{l.why[4].body}</p>
-                </div>
-                <CertificateArt verified={l.certVerified} />
-              </div>
-            </li>
-            <li className={`${bento} lg:col-span-2`}>
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-                <div className="max-w-md">
-                  <span className={iconTile}>
-                    <BadgeCheck className="h-6 w-6" />
-                  </span>
-                  <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{l.why[3].title}</h3>
-                  <p className="kq-prose mt-2 text-slate-600">{l.why[3].body}</p>
-                </div>
-                <LevelArt />
-              </div>
-            </li>
-            <li className={bento}>
-              <span className={iconTile}>
-                <MonitorSmartphone className="h-6 w-6" />
-              </span>
-              <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{l.why[5].title}</h3>
-              <p className="kq-prose mt-2 text-slate-600">{l.why[5].body}</p>
-            </li>
+                  <div className="min-w-0">
+                    <h3 className="kq-display kq-h3 text-[#0B1F3A]">{item.title}</h3>
+                    <p className="kq-prose mt-1.5 text-[0.95rem] text-slate-600">{item.body}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
 
       {/* ── Chand sawal (tamam /faq par) ─────────────────────────────────────────── */}
-      <section id="faq" className="bg-[#F4F7FB]">
-        <div className={`${WRAP} grid gap-x-12 gap-y-8 py-20 sm:py-24 lg:grid-cols-[.8fr_1.2fr]`}>
+      <section id="faq" className="kq-paper-2 border-t border-[#E4DDCC]">
+        <div className={`${WRAP} grid gap-x-12 gap-y-8 py-14 sm:py-16 lg:grid-cols-[.8fr_1.2fr]`}>
           <div>
             <SectionHeading eyebrow={l.faqEyebrow} title={l.faqTitle} subtitle={t.pages.faq.subtitle} align="start" />
-            <div className="mt-6">
+            <div className="mt-5">
               <MoreLink href={to("/faq")} rtl={rtl}>
                 {l.faqAll}
               </MoreLink>
@@ -489,6 +399,7 @@ export default async function KabiliqHomePage() {
       {/* ── Aakhri dawat ─────────────────────────────────────────────────────────── */}
       <CtaBand
         rtl={rtl}
+        background="kq-paper-2"
         title={l.finalTitle}
         body={l.finalBody}
         primary={loggedIn ? { href: to("/dashboard"), label: t.home.goAccount } : { href: to("/guidelines"), label: t.home.start }}
@@ -498,14 +409,14 @@ export default async function KabiliqHomePage() {
       {/* ── Mobile: neeche chipka hua button (thora scroll karne par) ────────────── */}
       {!loggedIn && (
         <div className="kq-dock pointer-events-none sticky bottom-0 z-30 -mt-[4.5rem] h-[4.5rem] sm:hidden">
-          <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 p-1.5 shadow-2xl shadow-slate-900/25 backdrop-blur">
-            <Link href={to("/guidelines")} className={`${primaryLinkClass} min-w-0 flex-1 !px-4`}>
+          <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-white/15 bg-[#06111F]/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur">
+            <Link href={to("/guidelines")} className={`${goldLinkClass} min-w-0 flex-1 !px-4`}>
               <span className="truncate">{t.home.start}</span> <Arrow className="h-5 w-5 shrink-0" />
             </Link>
             <Link
               href={to("/verify")}
               aria-label={t.home.verifyCta}
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-slate-100 text-teal-700 transition hover:bg-slate-200"
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-[#E3B755] transition hover:bg-white/20"
             >
               <ShieldCheck className="h-5 w-5" />
             </Link>

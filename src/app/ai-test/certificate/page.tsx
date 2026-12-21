@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarCheck, Download, GraduationCap, QrCode, ScanLine, ShieldCheck, UserRound, FileText } from "lucide-react";
+import { CalendarCheck, Download, FileText, GraduationCap, QrCode, ScanLine, ShieldCheck, UserRound } from "lucide-react";
 import SampleShowcase from "@/components/ai-test/portal/SampleShowcase";
 import SetupMissing from "@/components/ai-test/portal/SetupMissing";
 import VerifyForm from "@/components/ai-test/portal/VerifyForm";
@@ -66,92 +66,82 @@ export default async function KabiliqCertificatePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(crumbs) }} />
-      <PageHero rtl={rtl} home={{ href: to("/"), label: t.nav.home }} eyebrow={p.eyebrow} title={p.title} subtitle={p.subtitle} current={t.nav.certificate} />
-
-      {/* ── Namoona ── */}
-      <section className="relative isolate overflow-hidden bg-[#0B1F3A] text-white">
-        <div
-          className="absolute inset-0 -z-10 rtl:-scale-x-100"
-          style={{
-            backgroundImage:
-              "radial-gradient(46rem 30rem at 10% 0%, rgba(20,184,166,.26), transparent 60%), radial-gradient(40rem 28rem at 100% 100%, rgba(184,137,43,.2), transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.05]" aria-hidden />
-        <div className={`${WRAP} py-16 sm:py-20`}>
-          <SectionHeading title={p.sampleTitle} tone="dark" />
-          <div className="mx-auto mt-8 max-w-4xl">
-            <SampleShowcase view={sample} hint={p.sampleHint} label={t.common.language} />
-          </div>
-        </div>
-      </section>
+      {/* ── Unwan + asal namoona (teeno zabanen) ── */}
+      <PageHero
+        rtl={rtl}
+        home={{ href: to("/"), label: t.nav.home }}
+        eyebrow={p.eyebrow}
+        title={p.title}
+        subtitle={p.subtitle}
+        current={t.nav.certificate}
+        aside={<SampleShowcase view={sample} hint={p.sampleHint} label={t.common.language} />}
+      />
 
       {/* ── Certificate par kya darj hota hai ── */}
-      <section className="border-b border-slate-200/70 bg-white">
-        <div className={`${WRAP} py-16 sm:py-24`}>
+      <section className="kq-paper">
+        <div className={`${WRAP} py-14 sm:py-16`}>
           <SectionHeading eyebrow={l.certEyebrow} title={p.partsTitle} />
-          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-9 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {p.parts.map((part, index) => {
               const Icon = PART_ICONS[index] || QrCode;
               return (
-                <li key={part.title} className="kq-reveal rounded-3xl border border-slate-200/80 bg-[#F7F9FC] p-6">
-                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#0B1F3A] text-teal-300">
-                    <Icon className="h-6 w-6" />
+                <li key={part.title} className="kq-reveal kq-marks relative rounded-2xl border border-[#E4DDCC] bg-white p-6">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-[#0B1F3A] text-[#E3B755]">
+                    <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="kq-display kq-h3 mt-5 text-[#0B1F3A]">{part.title}</h3>
-                  <p className="kq-prose mt-2 text-slate-600">{part.body}</p>
+                  <h3 className="kq-display kq-h3 mt-4 text-[#0B1F3A]">{part.title}</h3>
+                  <p className="kq-prose mt-1.5 text-[0.95rem] text-slate-600">{part.body}</p>
                 </li>
               );
             })}
           </ul>
-          <div className="kq-reveal kq-shadow mt-5 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 sm:flex-row sm:items-center sm:p-7">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-600/10">
-              <Download className="h-6 w-6" />
+          <div className="kq-reveal mt-3.5 flex flex-col gap-4 rounded-2xl border border-[#E4DDCC] bg-[#F4EFE3] p-5 sm:flex-row sm:items-center sm:p-6">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-[#E3B755]">
+              <Download className="h-5 w-5" />
             </span>
             <div>
               <h3 className="kq-display kq-h3 text-[#0B1F3A]">{p.downloadTitle}</h3>
-              <p className="kq-prose mt-1 text-slate-600">{p.downloadBody}</p>
+              <p className="kq-prose mt-1 text-[0.95rem] text-slate-600">{p.downloadBody}</p>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── Tasdeeq ka tareeqa + yahin form ── */}
-      <section className="bg-[#F4F7FB]">
-        <div className={`${WRAP} grid gap-x-12 gap-y-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_.95fr] lg:items-start`}>
+      <section className="kq-paper-2 border-t border-[#E4DDCC]">
+        <div className={`${WRAP} grid gap-x-12 gap-y-9 py-14 sm:py-16 lg:grid-cols-[1.05fr_.95fr] lg:items-start`}>
           <div>
             <SectionHeading eyebrow={t.footer.employers} title={p.verifyTitle} subtitle={p.verifySubtitle} align="start" />
-            <ol className="mt-8 space-y-3">
+            <ol className="mt-7 space-y-2.5">
               {p.verifySteps.map((step, index) => {
                 const Icon = VERIFY_ICONS[index] || ShieldCheck;
                 return (
-                  <li key={step.title} className="kq-reveal kq-shadow flex gap-4 rounded-3xl border border-slate-200/80 bg-white p-5">
-                    <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#0B1F3A] text-teal-300">
-                      <Icon className="h-6 w-6" />
-                      <span className="kq-num absolute -end-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-teal-500 text-[0.7rem] font-bold text-white ring-2 ring-white" dir="ltr">
-                        {index + 1}
-                      </span>
+                  <li key={step.title} className="kq-reveal flex gap-4 rounded-2xl border border-[#E4DDCC] bg-white p-4 sm:p-5">
+                    <span className="kq-num w-8 shrink-0 text-[2.4rem] leading-none text-[#0B1F3A]" dir="ltr">
+                      {index + 1}
                     </span>
-                    <div>
-                      <h3 className="kq-display text-lg text-[#0B1F3A]">{step.title}</h3>
-                      <p className="kq-prose mt-0.5 text-slate-600">{step.body}</p>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="kq-display kq-h3 flex items-center gap-2 text-[#0B1F3A]">
+                        <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-teal-700" />
+                        {step.title}
+                      </h3>
+                      <p className="kq-prose mt-0.5 text-[0.95rem] text-slate-600">{step.body}</p>
                     </div>
                   </li>
                 );
               })}
             </ol>
           </div>
-          <div className="kq-reveal kq-shadow rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-8 lg:sticky lg:top-24">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-teal-50 text-teal-700 ring-1 ring-teal-600/10">
-              <ShieldCheck className="h-6 w-6" />
+          <div className="kq-reveal kq-shadow kq-marks relative rounded-2xl border border-[#E4DDCC] bg-white p-6 sm:p-8 lg:sticky lg:top-24">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-[#0B1F3A] text-[#E3B755]">
+              <ShieldCheck className="h-5 w-5" />
             </span>
             <h3 className="kq-display kq-h3 mt-4 text-[#0B1F3A]">{t.verify.title}</h3>
             <p className="mb-5 mt-1 text-sm leading-7 text-slate-600">{t.home.verifyBody}</p>
             <VerifyForm />
           </div>
         </div>
-        <div className={`${WRAP} pb-16 sm:pb-20`}>
+        <div className={`${WRAP} pb-14 sm:pb-16`}>
           <MedicalNote title={l.disclaimerTitle} body={l.disclaimer} />
         </div>
       </section>

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldAlert } from "lucide-react";
+import { Rosette } from "@/components/ai-test/portal/guilloche";
 import { useT } from "@/components/ai-test/portal/PortalProvider";
 import { inputClass, primaryLinkClass, secondaryLinkClass } from "@/components/ai-test/portal/styles";
 
@@ -16,13 +17,13 @@ export function PageShell({ children, wide = false }: { children: ReactNode; wid
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`kq-shadow rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 ${className}`}>{children}</section>;
+  return <section className={`kq-shadow rounded-2xl border border-[#E4DDCC] bg-white p-5 sm:p-8 ${className}`}>{children}</section>;
 }
 
 export function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="kq-display text-2xl text-[#0B1F3A] sm:text-[1.75rem]">{children}</h1>
+      <h1 className="kq-display kq-htitle text-[#0B1F3A]">{children}</h1>
       {sub && <p className="mt-2 text-sm leading-7 text-slate-600 sm:text-base">{sub}</p>}
     </div>
   );
@@ -32,10 +33,10 @@ export function SectionLabel({ index, children }: { index?: number; children: Re
   return (
     <div className="mb-4 flex items-center gap-3">
       {index !== undefined && (
-        <span className="kq-num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-xs font-bold text-teal-200">{index}</span>
+        <span className="kq-num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-xs font-bold text-[#E3B755]">{index}</span>
       )}
       <h2 className="text-base font-bold text-slate-900">{children}</h2>
-      <span className="h-px flex-1 bg-slate-200" />
+      <span className="h-px flex-1 bg-[#E4DDCC]" />
     </div>
   );
 }
@@ -167,7 +168,7 @@ export function BankDetails({ bank }: { bank: BankInfo }) {
 
 export function Spinner() {
   return (
-    <div className="flex justify-center py-24">
+    <div className="flex min-h-[55vh] items-center justify-center py-24">
       <Loader2 className="h-8 w-8 animate-spin text-teal-700" />
     </div>
   );
@@ -176,18 +177,14 @@ export function Spinner() {
 // Login / register: bari screen par ek taraf brand ka gehra panel, doosri taraf form.
 export function AuthShell({ aside, children }: { aside: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto grid w-full max-w-[76rem] gap-8 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:items-start lg:gap-12 lg:py-14">
-      <aside className="relative isolate hidden overflow-hidden rounded-[2rem] bg-[#0B1F3A] p-9 text-white lg:sticky lg:top-24 lg:block xl:p-10">
-        <div
-          className="absolute inset-0 -z-10"
-          style={{
-            backgroundImage:
-              "radial-gradient(30rem 22rem at 100% 0%, rgba(20,184,166,.32), transparent 62%), radial-gradient(26rem 20rem at 0% 100%, rgba(224,168,46,.18), transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div className="kq-pattern absolute inset-0 -z-10 opacity-[0.06]" aria-hidden />
-        {aside}
+    <div className="mx-auto grid w-full max-w-[78rem] gap-8 px-4 py-6 sm:px-8 sm:py-10 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:items-start lg:gap-10 lg:py-10">
+      {/* .kq-ink khud "relative" hai — chipakne (sticky) wala hissa bahar. */}
+      <aside className="hidden lg:sticky lg:top-[5.5rem] lg:block">
+        <div className="kq-ink overflow-hidden rounded-[1.5rem] p-8 ring-1 ring-[#E3B755]/35 xl:p-9">
+          <Rosette small className="kq-spin-slow pointer-events-none absolute -bottom-28 -end-28 -z-10 w-80 text-[#E3B755] opacity-[0.2]" />
+          <div className="pointer-events-none absolute inset-2 -z-10 rounded-[1.15rem] border border-[#E3B755]/20" aria-hidden />
+          {aside}
+        </div>
       </aside>
       <div className="min-w-0">{children}</div>
     </div>

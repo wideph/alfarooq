@@ -19,7 +19,22 @@ import {
 import { DEFAULT_LEVELS, LEVEL_MCQ_MAX, levelText, parseLevel, publicLevels, resolveLevel } from "../src/lib/ai-test/levels";
 import { localizedSettingsTexts, normalizeTestDomain, resolveAiTestSettings } from "../src/lib/ai-test/settings";
 import { DICTS, LOCALES, formatDate, parseLocale } from "../src/lib/ai-test/i18n";
-import { mergeI18n, pickName, pickText, readI18n, readProgramField, splitLevelName, withProgramField } from "../src/lib/ai-test/content";
+import {
+  TECHNOLOGY_I18N_FIELDS,
+  hasArabicScript,
+  mergeI18n,
+  pickGroup,
+  pickName,
+  pickText,
+  readI18n,
+  readProgramField,
+  splitLevelName,
+  withProgramField,
+} from "../src/lib/ai-test/content";
+import { analyticsPagePath } from "../src/lib/ai-test/analytics";
+import { buildFinderIndex, countFinder, normalizeSearch, searchFinder, type FinderTrade } from "../src/lib/ai-test/search";
+import { programIcon } from "../src/components/ai-test/portal/program-icons";
+import { CATALOG, GROUPS, catalogTotals, normalizeName } from "./kabiliq-catalog/data";
 import { cleanName, isLatinName, isNativeName } from "../src/lib/ai-test/names";
 import {
   CERT_ALPHABET,
@@ -779,6 +794,87 @@ async function main() {
   check("admin ne domain badla → naya domain", (await baked(ORIGIN, noWait)) === "new.example.com");
   Date.now = realNow;
   globalThis.fetch = realFetch;
+
+  // ── Catalog (BBTE + BMFQ — scripts/kabiliq-catalog/data.ts) ke data ki sehat ──────────────
+  const catalogCount = catalogTotals();
+  check("catalog: 13 programs, 324 technologies (BBTE 283 + BMFQ 41)", catalogCount.programs === 13 && catalogCount.trades === 324 && catalogCount.bbte === 283 && catalogCount.bmfq === 41, catalogCount);
+  check(
+    "catalog: har program / technology ke teeno naam (Urdu / Arabic apne rasm-ul-khat mein), admin ki lambai ke andar",
+    CATALOG.every(
+      (program) =>
+        program.en.trim() === program.en &&
+        program.en.length <= 120 &&
+        hasArabicScript(program.ur) &&
+        hasArabicScript(program.ar) &&
+        program.trades.every((trade) => trade.en.trim() === trade.en && trade.en.length <= 160 && hasArabicScript(trade.ur) && hasArabicScript(trade.ar) && trade.ur.length <= 160 && trade.ar.length <= 160)
+    )
+  );
+  check("catalog: program ke naam alag alag", new Set(CATALOG.map((program) => normalizeName(program.en))).size === CATALOG.length);
+  const repeated = CATALOG.filter((program) => new Set(program.trades.map((trade) => normalizeName(trade.en))).size !== program.trades.length).map((program) => program.key);
+  check("catalog: ek program ke andar koi technology dohrayi nahi", repeated.length === 0, repeated);
+  check(
+    "catalog: zeli group maujood aur teeno zabanon mein",
+    CATALOG.every((program) => program.trades.every((trade) => !trade.group || (Boolean(GROUPS[trade.group]) && hasArabicScript(GROUPS[trade.group].ur) && hasArabicScript(GROUPS[trade.group].ar))))
+  );
+  check(
+    "catalog: medical sirf BMFQ; har medical trade ke AI topics (≤ 2000 huroof), technical ke nahi",
+    CATALOG.every(
+      (program) =>
+        (program.source === "bmfq") === (program.field === "medical") &&
+        program.trades.every((trade) => (program.field === "medical" ? Boolean(trade.topics) && (trade.topics || "").length <= 2000 : !trade.topics))
+    )
+  );
+  const untidy = CATALOG.flatMap((program) => program.trades.filter((trade) => /\s{2,}|Duration|Developmal/.test(trade.en) || /^[A-Z &]{9,}$/.test(trade.en)).map((trade) => trade.en));
+  check("catalog: board ki likhai ki ghaltiyan durust (faaltu space, poore bare huroof, \"Duration\")", untidy.length === 0, untidy);
+  check("catalog: naam milane ka qaida", normalizeName("Bio-Medical  TECHNICIAN") === normalizeName("bio medical technician") && normalizeName("Dies & Mould") === normalizeName("Dies and Mould"));
+  check(
+    "program ka nishan naam se (Post DAE ≠ DAE; medical ke apne)",
+    programIcon({ en: "Post DAE Diploma", field: "technical" }) !== programIcon({ en: "Diploma of Associate Engineer (DAE)", field: "technical" }) &&
+      programIcon({ en: "Medical Diploma (One Year)", field: "medical" }) !== programIcon({ en: "Medical Diploma (Two Years)", field: "medical" }) &&
+      Boolean(programIcon({ en: "کوئی نیا پروگرام", field: "technical" }))
+  );
+
+  // ── "Apna shoba talash karein" (src/lib/ai-test/search.ts) ────────────────────────────────
+  const finderTrades: FinderTrade[] = [
+    ["t1", "سول ٹیکنالوجی", "Civil Technology", 0],
+    ["t2", "الیکٹریکل ٹیکنالوجی", "Electrical Technology", 0],
+    ["t3", "میڈیکل لیبارٹری ٹیکنیشن", "Medical Laboratory Technician", 1],
+    ["t4", "فني المختبرات الطبية", "", 1],
+    ["t5", "گم شدہ", "Orphan", 9],
+  ];
+  const finder = buildFinderIndex({
+    programs: [
+      { id: "p1", name: "ڈپلومہ آف ایسوسی ایٹ انجینئر (DAE)", en: "Diploma of Associate Engineer (DAE)", medical: false },
+      { id: "p2", name: "میڈیکل ڈپلومہ (دو سالہ)", en: "Medical Diploma (Two Years)", medical: true },
+    ],
+    trades: finderTrades,
+  });
+  check("talash: jis technology ka program na ho woh fehrist mein nahi", finder.length === 4);
+  check("talash: English lafz se Urdu naam wali technology", searchFinder(finder, "civil")[0]?.id === "t1" && searchFinder(finder, "CIVIL tech")[0]?.id === "t1");
+  check("talash: Urdu lafz se", searchFinder(finder, "الیکٹریکل")[0]?.id === "t2");
+  check("talash: program ke naam se us ki technologies", searchFinder(finder, "dae").length === 2 && searchFinder(finder, "دو سالہ").length === 2);
+  check("talash: har lafz ka milna zaroori", searchFinder(finder, "medical civil").length === 0 && searchFinder(finder, "lab tech")[0]?.id === "t3");
+  check("talash: Urdu / Arabic keyboard ke huroof barabar (ي = ی، ك = ک)", normalizeSearch("فني كتاب") === normalizeSearch("فنی کتاب") && searchFinder(finder, "فنی المختبرات")[0]?.id === "t4");
+  check("talash: naam ke shuru se milne wala pehle", searchFinder(finder, "tech")[0]?.id === "t1" && searchFinder(finder, "medical")[0]?.id === "t3");
+  check("talash: khali / sirf nishan → kuch nahi; ginti; hadd", searchFinder(finder, "  ").length === 0 && searchFinder(finder, "--").length === 0 && countFinder(finder, "technology") === 2 && searchFinder(finder, "t", 1).length === 1);
+
+  // ── Technology ka zeli group ──────────────────────────────────────────────────────────────
+  check(
+    "zeli group: is zaban ka, warna English, warna khali",
+    pickGroup({ en: { name: "A", group: "Civil" }, ur: { name: "ا", group: "سول" } }, "ur") === "سول" && pickGroup({ en: { name: "A", group: "Civil" } }, "ar") === "Civil" && pickGroup({}, "en") === ""
+  );
+  const regrouped = mergeI18n({ en: { name: "A", group: "Civil" }, ur: { name: "ا", group: "سول" } }, { en: { name: "B" }, ur: { name: "" } }, TECHNOLOGY_I18N_FIELDS);
+  check("admin naam badle / mitaye → group mehfooz", regrouped.en?.name === "B" && regrouped.en?.group === "Civil" && regrouped.ur?.group === "سول" && !regrouped.ur?.name, regrouped);
+
+  // ── Google Analytics ko jane wala raasta ──────────────────────────────────────────────────
+  check(
+    "analytics: certificate ka number aur sawal (query) address se nikal jate hain",
+    analyticsPagePath("/en/verify/KQ-7F3K-9M2P-4XQA") === "/en/verify/result" &&
+      analyticsPagePath("/kabiliq/ur/verify/kq-1?x=1") === "/kabiliq/ur/verify/result" &&
+      analyticsPagePath("/ur/verify") === "/ur/verify" &&
+      analyticsPagePath("/en/guidelines?trade=abc") === "/en/guidelines" &&
+      analyticsPagePath("") === "/"
+  );
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
   process.exit(failed > 0 ? 1 : 0);

@@ -87,7 +87,7 @@ export function CertificateDownloads({ view, locale }: { view: CertificateView; 
             type="button"
             onClick={() => download([item], item)}
             disabled={Boolean(busy)}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-teal-600 hover:bg-teal-50 disabled:opacity-60"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#D8D0BC] bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-teal-600 hover:bg-teal-50 disabled:opacity-60"
           >
             {busy === item ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-teal-700" />}
             <span>PDF</span>
@@ -134,7 +134,7 @@ export default function CertificateCard({ view, locale }: { view: CertificateVie
       {view.status === "revoked" && (
         <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{t.revoked}</p>
       )}
-      <div className="rounded-2xl border border-slate-200 bg-[#F7F9FC] p-4">
+      <div className="rounded-2xl border border-[#E4DDCC] bg-[#F8F5EC] p-4">
         <p className="flex items-center gap-2 text-xs font-bold text-slate-500">
           <ShieldCheck className="h-4 w-4 text-teal-700" /> {t.verifyLink}
         </p>
@@ -151,7 +151,7 @@ export default function CertificateCard({ view, locale }: { view: CertificateVie
           <button
             type="button"
             onClick={copy}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-[#D8D0BC] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-[#F2EDE1]"
           >
             <Copy className="h-3.5 w-3.5" /> {copied ? common.copied : common.copy}
           </button>

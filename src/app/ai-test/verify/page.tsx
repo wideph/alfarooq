@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FileText, ScanLine, ShieldCheck } from "lucide-react";
 import VerifyForm from "@/components/ai-test/portal/VerifyForm";
+import { Rosette, Seal } from "@/components/ai-test/portal/guilloche";
 import { MoreLink } from "@/components/ai-test/portal/marketing";
 import { LOCALE_INFO, getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
@@ -38,34 +39,31 @@ export default async function KabiliqVerifyPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(crumbs) }} />
-      <section className="relative isolate overflow-hidden bg-[#FAFCFD]">
-        <div
-          className="absolute inset-0 -z-10"
-          style={{
-            backgroundImage:
-              "radial-gradient(46rem 28rem at 50% -18%, rgba(20,184,166,.22), transparent 64%), radial-gradient(30rem 20rem at 0% 110%, rgba(224,168,46,.12), transparent 60%), radial-gradient(30rem 20rem at 100% 110%, rgba(56,189,248,.10), transparent 60%)",
-          }}
-          aria-hidden
-        />
-        <div className="kq-pattern-ink absolute inset-0 -z-10 opacity-[0.035]" aria-hidden />
-        <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-12 text-center sm:px-8 sm:pb-24 sm:pt-16">
-          <span className="kq-rise mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-[#0B1F3A] text-teal-300 shadow-xl shadow-slate-900/20">
-            <ShieldCheck className="h-8 w-8" />
-          </span>
-          <h1 className="kq-display kq-hpage kq-rise kq-delay-1 mt-6 text-[#0B1F3A]">{t.verify.title}</h1>
-          <p className="kq-lead kq-rise kq-delay-2 mx-auto mt-3 max-w-xl text-slate-600">{t.verify.subtitle}</p>
-
-          <div className="kq-rise kq-delay-3 kq-shadow-lg mt-9 rounded-3xl border border-slate-200/80 bg-white p-5 text-start sm:p-8">
+      {/* Gehra sar: mohr + unwan; form ka card is ke kinare par "latka" hua. */}
+      <section className="kq-ink">
+        <div className="pointer-events-none absolute inset-0 -z-10 grid place-items-center overflow-hidden" aria-hidden>
+          <Rosette className="kq-spin-slow w-[52rem] max-w-none shrink-0 text-[#E3B755] opacity-[0.16]" />
+        </div>
+        <div className="mx-auto w-full max-w-3xl px-5 pb-24 pt-8 text-center sm:px-8 sm:pb-28 sm:pt-10">
+          <div className="kq-stamp mx-auto w-[4.75rem]">
+            <Seal className="w-full drop-shadow-[0_10px_18px_rgba(0,0,0,.5)]" />
+          </div>
+          <h1 className="kq-display kq-hpage kq-rise kq-delay-1 mt-4 text-white">{t.verify.title}</h1>
+          <p className="kq-lead kq-rise kq-delay-2 mx-auto mt-2 max-w-xl text-slate-300">{t.verify.subtitle}</p>
+        </div>
+      </section>
+      <section className="kq-paper">
+        <div className="mx-auto w-full max-w-3xl px-5 pb-14 sm:px-8 sm:pb-16">
+          <div className="kq-rise kq-delay-3 kq-shadow-lg kq-marks relative z-10 -mt-16 rounded-2xl border border-[#E4DDCC] bg-white p-5 sm:-mt-20 sm:p-8">
             <VerifyForm />
           </div>
-
-          <ol className="mt-6 grid gap-3 text-start sm:grid-cols-3">
+          <ol className="mt-5 grid gap-3 sm:grid-cols-3">
             {t.pages.certificate.verifySteps.map((step, index) => {
               const Icon = STEP_ICONS[index] || ShieldCheck;
               return (
-                <li key={step.title} className="kq-reveal rounded-3xl border border-slate-200/80 bg-white/80 p-4">
+                <li key={step.title} className="kq-reveal rounded-2xl border border-[#E4DDCC] bg-white p-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-teal-600/10">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#0B1F3A] text-[#E3B755]">
                       <Icon className="h-4 w-4" />
                     </span>
                     <h2 className="text-sm font-bold text-[#0B1F3A]">{step.title}</h2>
@@ -75,7 +73,7 @@ export default async function KabiliqVerifyPage() {
               );
             })}
           </ol>
-          <div className="mt-8">
+          <div className="mt-7 text-center">
             <MoreLink href={portalPath(base, "/certificate")} rtl={rtl}>
               {t.landing.certMore}
             </MoreLink>

@@ -63,17 +63,17 @@ export default async function KabiliqFaqPage() {
         subtitle={t.pages.faq.subtitle}
         current={t.nav.faq}
       />
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-5 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto w-full max-w-3xl space-y-5 px-5 py-10 sm:px-8 sm:py-14">
         <FaqList items={l.faq} />
         {email && (
-          <section className="kq-reveal flex flex-col gap-4 rounded-3xl bg-[#0B1F3A] p-6 text-white sm:flex-row sm:items-center sm:p-7">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10">
-              <Mail className="h-6 w-6 text-teal-300" />
+          <section className="kq-ink kq-reveal flex flex-col gap-4 overflow-hidden rounded-2xl p-6 ring-1 ring-[#E3B755]/35 sm:flex-row sm:items-center sm:p-7">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#E3B755]/15">
+              <Mail className="h-6 w-6 text-[#F3DC96]" />
             </span>
             <div className="min-w-0">
               <h2 className="kq-display kq-h3 text-white">{t.pages.faq.contactTitle}</h2>
               <p className="kq-prose mt-1 text-slate-300">{t.pages.faq.contactBody}</p>
-              <a href={`mailto:${email}`} className="mt-2 inline-flex items-center gap-2 break-all font-semibold text-teal-200 hover:text-white" dir="ltr">
+              <a href={`mailto:${email}`} className="mt-2 inline-flex items-center gap-2 break-all font-semibold text-[#F3DC96] hover:text-white" dir="ltr">
                 {email}
               </a>
             </div>
@@ -82,7 +82,7 @@ export default async function KabiliqFaqPage() {
       </div>
       <CtaBand
         rtl={rtl}
-        background="bg-[#F4F7FB]"
+        background="kq-paper"
         title={l.finalTitle}
         body={l.finalBody}
         primary={loggedIn ? { href: to("/dashboard"), label: t.home.goAccount } : { href: to("/guidelines"), label: t.home.start }}

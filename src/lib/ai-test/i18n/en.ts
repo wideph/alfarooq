@@ -52,8 +52,9 @@ export const en = {
   home: {
     eyebrow: "Technical & medical skills assessment",
     headline: "Prove your skills. Earn a verifiable certificate.",
-    subtitle:
-      "Take a proctored assessment in your own technical or medical field and at your own level — in Urdu, English or Arabic — and receive a certificate that anyone can verify online.",
+    subtitle: "Take a proctored test in your own field, at your own level — in Urdu, English or Arabic — and earn a certificate anyone can verify online.",
+    // Hero ki ginti: programs, technologies, levels, zabanen (isi tarteeb mein).
+    stats: ["Programs", "Technologies", "Levels", "Languages"],
     start: "Start registration",
     haveAccount: "I already have an account",
     goAccount: "Go to my account",
@@ -79,6 +80,21 @@ export const en = {
     verifyBody: "Employers and institutions can confirm any certificate instantly with its certificate number or QR code.",
     verifyCta: "Verify a certificate",
     certPreviewTitle: "Certificate of Competency",
+  },
+  // "Apna shoba talash karein" (hero, programs page, register).
+  finder: {
+    label: "Find your field",
+    placeholder: "Search your field — e.g. Civil, Electrician, Lab Technician",
+    hint: (count: number) => `Is your field here? Search ${count} technologies and trades`,
+    empty: "Nothing found. Try another word, or see all programs.",
+    loading: "Loading…",
+    choose: "Start",
+    all: "See all programs",
+    clear: "Clear",
+    count: (count: number) => `${count} technologies`,
+    results: (count: number) => `${count} found`,
+    chosen: "Your field",
+    change: "Change",
   },
   register: {
     title: "Create your candidate account",
@@ -441,6 +457,11 @@ export const en = {
       technicalTitle: "Technical programs",
       medicalTitle: "Medical and health programs",
       empty: "Programs will be listed here soon.",
+      filterAll: "All",
+      filterPlaceholder: "Filter by name…",
+      noMatch: "Nothing matches. Clear the filter to see every program.",
+      tapHint: "Open a program and tap your field to start registration with it.",
+      levelsNote: "You choose your level when you register, and you can change it before your test.",
     },
     certificate: {
       eyebrow: "The certificate",

@@ -203,3 +203,91 @@ footer chhup jate hain (`HideDuringTest`).
   `curl -sI https://www.kabiliq.com/ur`).
 - Admin domain badle to naya domain ~1 minute mein lag jata hai; magar thande isolate ki pehli request purane (build
   wale) domain par ja sakti hai — **domain badalne ke baad ek dafa redeploy** kar dein.
+
+## 7. 2026-12-20 / 21: naya roop — "security document" (sanad / currency note jaisa)
+
+Owner: "is design se bilkul mutmain nahi hun… har koshish mein kuch kharab karte ho… wow factor… most premium, easy to
+use, mobile friendly, unique… apni behtareen designing bana do."
+
+### 7.1 Kya ghalat tha (dekh kar pakra gaya)
+
+- Owner ki screen **1280 × ~500–560** hai (1920 × 1080 par 150% scaling). Pichla hero is oonchai mein poora nahi aata tha:
+  surkhi poori screen le leti, button aur tasveer neeche kat jate. Ab **har hissa isi oonchai ke hisaab se** bana hai
+  (surkhiyon ka size `min(vw, vh)` se — `.kq-h1 / .kq-hpage / .kq-h2`), hero ka button + talash pehli screen par.
+- Roop aam "SaaS template" jaisa tha (safed / sleti card, navy + teal). Koi apni pehchan nahi.
+
+### 7.2 Simt (ek hi baat, har jagah)
+
+Kabiliq **sanad** deta hai aur us ki **tasdeeq** karata hai — is liye poori website ek "security document" ki tarah:
+currency note / passport / sanad wali **bareek lakeeron ki guth (guilloche)**, **sunehri mohr**, gehra **ink** rang aur
+haathi-daant **kaghaz**. (Pakistani note par bhi yahi hota hai: Nastaliq + guilloche — owner ke "اصل قدر" wale jumle se juda hua.)
+
+| Cheez | Kaise | File |
+|-------|-------|------|
+| Guilloche phool, mohr, bareek tehreer | Hisaab se banta SVG (koi tasveer file nahi): layout mein ek dafa `<symbol>`, har jagah `<use>`; rang `currentColor` | `portal/guilloche.tsx` (`GuillocheDefs`, `Rosette`, `Seal`, `Microtext`) |
+| Rang | ink `#06111F` · navy `#0B1F3A` · teal `#0F766E` · gold `#E3B755` · kaghaz `#FAF8F3` / `#F2EDE1` · lakeer `#E4DDCC` | `portal/css.ts` (`.kq-root` ke variables), `portal/styles.ts` |
+| Khat | English surkhi **Cormorant Garamond**, labels **Cinzel** / **DM Mono** — wahi jo certificate par hain; Urdu Nastaliq, Arabic Kufi (pehle jaise) | `portal/fonts.ts`, `certificate/fonts.ts` |
+| Gehre hisse | `.kq-ink` (roshni + halka dana); us par sunehri button `.kq-btn-gold`, sunehri matn `.kq-gold-text` (foil ki chamak) | `portal/css.ts` |
+| Chhoti nishaniyan | `.kq-marks` (card ke konon ke nishan), `.kq-braid` (lehron ki patti), `.kq-label` (chhota unwan — zaban ke mutabiq), `.kq-num` (bare hindse) | `portal/css.ts` |
+
+**Yaad rakhein**: `.kq-ink` khud `position: relative` hai — is par `sticky` / `absolute` na lagayein (bahar ek wrapper).
+`kq-rise` (animation) wala hissa apna "stacking context" banata hai — us ke andar se bahar nikalne wali cheez (talash ki
+fehrist) ke liye wrapper par `relative z-20`.
+
+### 7.3 Pages
+
+| Page | Naya kya | File |
+|------|----------|------|
+| Header / footer | Hamesha gehra (ink), sunehri "Register" / "Mera account"; footer mein guilloche + bareek tehreer | `layout.tsx`, `portal/SiteNav.tsx`, `LanguageSwitcher.tsx` |
+| Home | Hero: safed + sunehri surkhi, do button, **apna shoba talash karein**, manzar (3D sanad jo "utarti" hai, mohr lagti hai, foil ki roshni, QR scan, phone par camera wala test — mouse ke saath halki gehrai); ginti ki patti (programs / technologies / levels / zabanen); shobon ki chalti patti; 4 qadam; programs ki fehrist + talash; **levels = paanch "note"** (har level ka apna rang, bara hindsa, seerhi ki tarah buland; maahir siyah + sunehri); sanad ka asal namoona (teeno zabanen) + tasdeeq; Kyun Kabiliq; sawal; dawat (mohr ke saath) | `page.tsx`, `portal/HeroVisual.tsx`, `portal/Motion.tsx`, `portal/marketing.tsx` |
+| `/programs` | Khulne wali fehrist (13 programs), shobe ke tabs, naam ka filter, zeli group; har technology par tap → hidayat → register (wahi chuni hui) | `programs/page.tsx`, `portal/ProgramExplorer.tsx` |
+| `/certificate` | Sar mein hi asal namoona (teeno zabanen) | `certificate/page.tsx`, `portal/SampleShowcase.tsx` |
+| `/verify` | Gehra sar + mohr; form ka card kinare par "latka" hua. Natija: valid = gehra sabz + mohr | `verify/page.tsx`, `verify/[code]/page.tsx` |
+| `/guidelines`, `/faq`, `/privacy` | Naya sar (`PageHero`), kaghaz jaise card | apne apne `page.tsx` |
+| Login / register | Saath gehra panel (guilloche); register mein **shobe ki talash** + program / technology ki fehrist (zeli group ke saath) | `portal/ui.tsx` (`AuthShell`), `AuthAside.tsx`, `RegisterForm.tsx` |
+| Dashboard / test | Naye rang; dashboard ka sar `.kq-ink` + guilloche | `StudentDashboard.tsx`, `TestRunner.tsx` |
+
+Harkat sab CSS se (`transform` / `opacity`), `prefers-reduced-motion` par band; JavaScript ke baghair bhi page poora hai
+(ginti asal number hi likhti hai, phir screen par aate hi 0 se barhti hai — `CountUp`).
+
+### 7.4 "Apna shoba talash karein"
+
+- `portal/TradeFinder.tsx` (hero, home ka programs hissa, `/programs`): likhte hi tamam technologies mein talash — Urdu /
+  English / Arabic kisi bhi zaban mein ("lab" likhne se "میڈیکل لیبارٹری ٹیکنیشن"). Fehrist `/api/ai-test/catalog?lang=…` se
+  pehli dafa chhoone par aati hai (page halka rahe; CDN par 2 minute).
+- Talash ka hisaab `src/lib/ai-test/search.ts` (Urdu / Arabic keyboard ke huroof barabar: ي = ی، ك = ک).
+- Chunne par `/guidelines?trade=<id>` → "Aap ka shoba: …" → `/register?trade=<id>` (wahi technology pehle se chuni hui).
+
+### 7.5 Jaanch
+
+Browser mein dekh kar: 1280 × 503 (owner ki screen jaisi) par home (ur / en / ar), programs (fehrist khol kar), certificate,
+verify, login, register (teeno qadam, talash), dashboard (fees / tayyar), test ka pehla safha; mobile 390 px par home (ur / en),
+programs, certificate, verify, guidelines (ar). Koi cheez screen se bahar nahi (`.kq-root` par `overflow-x: clip`).
+
+## 8. 2026-12-20 / 21: catalog (BBTE + BMFQ), Google Analytics
+
+### 8.1 Catalog
+
+Owner: "bbte.edu.pk ke courses mein se tamam categories aur un ki technologies add karo, aur bmfq.edu.pk se tamam medical trade."
+
+- `scripts/kabiliq-catalog/data.ts`: **13 programs, 324 technologies** (BBTE 11 categories / 283; BMFQ 2 saal 27 + 1 saal 14),
+  teeno zabanon ke naam. Kahan se, kaun se naam theek kiye — `scripts/kabiliq-catalog/README.md`.
+- `scripts/kabiliq-catalog/seed.ts`: database mein dalta hai, bar bar chal sakta hai; maujood cheez nahi chherta, kuch delete nahi karta.
+- **Zeli group** (DAE → "Civil and Construction" …): technology ke `i18n` mein har zaban ka `group` (`content.ts`:
+  `TECHNOLOGY_I18N_FIELDS`, `pickGroup`) — koi migration nahi. Admin naam badle to group mehfooz.
+- **BMFQ ke "Skills Taught"** har medical trade ke `aiTopics` mein → AI usi nisab par sawal banata hai.
+- BMFQ ke dono programs ka shoba Medical (certificate par "license nahi" wali line); BBTE ke sab Technical.
+- Admin → Diploma / Technology: ab har diploma ki technologies band rehti hain (fehrist lambi hai) + upar talash.
+
+### 8.2 Google Analytics (GA4)
+
+- Account **Kabiliq**, property **kabiliq.com**, stream `https://www.kabiliq.com` — Measurement ID `G-EKE9BSWJYM`
+  (wideph Google account). Vercel (alfarooq project, Production) env: `KABILIQ_GA_ID`. Sirf asal domain par chalta hai.
+- Report: <https://analytics.google.com/analytics/web/#/a421657794p571114119/reports/intelligenthome>
+  (foran dekhne ke liye "Realtime"). Data 24–48 ghante mein poora aata hai.
+- `portal/Analytics.tsx`: ishtihar ki ijazat hamesha "denied"; Europe (EEA / UK / CH) mein analytics cookie bhi "denied"
+  (wahan cookie ke baghair ginti); page ka address khud bhejta hai aur **certificate ka number us mein se nikal deta hai**
+  (`/verify/KQ-…` → `/verify/result`, `src/lib/ai-test/analytics.ts`). Is liye GA ki stream mein "Page changes based on
+  browser history events" aur "Form interactions" band hain (warna dohri ginti / asal address chala jata).
+- Account banate waqt Google ke saath ghair zaroori data sharing (modeling, recommendations, technical support) band rakhi.
+- Privacy page ka cookies wala jumla ab khud Analytics wala hai (`privacy.analytics`).

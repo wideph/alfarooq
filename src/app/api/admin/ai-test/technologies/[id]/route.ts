@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { mergeI18n, type I18nMap } from "@/lib/ai-test/content";
+import { TECHNOLOGY_I18N_FIELDS, mergeI18n, type I18nMap } from "@/lib/ai-test/content";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 
 export const preferredRegion = ["sin1"];
@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
     if (body.i18n !== undefined) {
       const current = await prisma.aiTestTechnology.findUnique({ where: { id }, select: { i18n: true } });
-      data.i18n = mergeI18n(current?.i18n, body.i18n, ["name"]);
+      data.i18n = mergeI18n(current?.i18n, body.i18n, TECHNOLOGY_I18N_FIELDS);
     }
     const technology = await prisma.aiTestTechnology.update({ where: { id }, data });
     return NextResponse.json({ technology });

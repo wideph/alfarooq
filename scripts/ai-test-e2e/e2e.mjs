@@ -139,6 +139,7 @@ ok(
   "home: hisse + naye pages ke links",
   ["how", "certificate", "programs", "levels", "why", "faq"].every((id) => head.includes(`id="${id}"`)) && ["/ur/programs", "/ur/certificate", "/ur/faq", "/ur/guidelines", "/ur/privacy", "/ur/verify"].every((href) => head.includes(`href="${href}"`))
 );
+ok("home: naya hero — talash ka khana, ginti ki patti, guilloche", head.includes('role="combobox"') && head.includes("kq-gold-text") && head.includes('id="kq-rosette"') && head.includes("kq-seal-edge"));
 ok("home: dilkash title (Urdu)", /<title>Kabiliq — آن لائن اسکل ٹیسٹ دیں، تصدیق شدہ سرٹیفکیٹ حاصل کریں<\/title>/.test(head), head.match(/<title>[^<]*<\/title>/)?.[0]);
 r = await call(jar(), "GET", "/en", undefined, from("PK", { base: DOMAIN_BASE }));
 ok("/en (Pakistan se bhi): English home, canonical /en, index, redirect nahi", r.status === 200 && /<link rel="canonical" href="[^"]*\/en"/.test(r.data) && r.data.includes("Frequently asked questions") && !r.res.headers.get("x-robots-tag"), r.status);
@@ -151,10 +152,34 @@ ok(
 );
 r = await call(jar(), "GET", "/ur/programs", undefined, { base: DOMAIN_BASE });
 ok(
-  "/ur/programs: technical + medical programs, levels, medical ki wazahat, index",
-  r.status === 200 && r.data.includes("ڈی اے ای") && r.data.includes("نرسنگ (e2e)") && r.data.includes("میڈیکل اور صحت کے پروگرام") && r.data.includes("میڈیکل سرٹیفکیٹ لائسنس نہیں") && r.data.includes('id="levels"') && !r.res.headers.get("x-robots-tag"),
+  "/ur/programs: technical + medical programs (khulne wali fehrist), levels, medical ki wazahat, index",
+  r.status === 200 && r.data.includes("ڈی اے ای") && r.data.includes("نرسنگ (e2e)") && r.data.includes(`id="p-${diplomaId}"`) && r.data.includes(`id="p-${medicalId}"`) && r.data.includes("میڈیکل سرٹیفکیٹ لائسنس نہیں") && r.data.includes('id="levels"') && !r.res.headers.get("x-robots-tag"),
   r.status
 );
+ok(
+  "/ur/programs: har technology ka naam HTML mein + us se registration ka link (?trade=)",
+  r.data.includes("کمپیوٹر انفارمیشن ٹیکنالوجی") && r.data.includes(`href="/ur/guidelines?trade=${techId}"`),
+  r.status
+);
+// "Apna shoba talash karein": fehrist ka API (zaban address mein) + chuna hua shoba hidayat → register tak.
+r = await call(jar(), "GET", "/api/ai-test/catalog?lang=ur");
+ok(
+  "catalog API (ur): programs + technologies [id, naam, English, program], CDN cache",
+  r.status === 200 && r.data.programs?.some((item) => item.id === medicalId && item.medical === true && item.name === "نرسنگ (e2e)") && r.data.trades?.some((item) => item[0] === techId && item[1] === "کمپیوٹر انفارمیشن ٹیکنالوجی" && item[2] === "Computer Information Technology") && (r.res.headers.get("cache-control") || "").includes("s-maxage"),
+  r.data
+);
+r = await call(jar(), "GET", "/api/ai-test/catalog?lang=en");
+ok("catalog API (en): English naam, dohraya hua English khali", r.data.trades?.some((item) => item[0] === techId && item[1] === "Computer Information Technology" && item[2] === ""), r.data.trades);
+r = await call(jar(), "GET", `/ur/guidelines?trade=${techId}`, undefined, { base: DOMAIN_BASE });
+ok(
+  "/ur/guidelines?trade=…: chuna hua shoba dikhta hai aur register ke link ke saath jata hai",
+  r.status === 200 && r.data.includes("کمپیوٹر انفارمیشن ٹیکنالوجی") && r.data.includes(`href="/ur/register?trade=${techId}"`) && /<link rel="canonical" href="[^"]*\/ur\/guidelines"/.test(r.data),
+  r.status
+);
+r = await call(jar(), "GET", "/ur/guidelines?trade=nahi-hai", undefined, { base: DOMAIN_BASE });
+ok("/ur/guidelines?trade=ghalat → aam page, saada register link", r.status === 200 && r.data.includes('href="/ur/register"') && !r.data.includes('href="/ur/register?trade='), r.status);
+r = await call(jar(), "GET", `/ur/register?trade=${techId}`, undefined, { base: DOMAIN_BASE });
+ok("/ur/register?trade=…: page khulta hai (noindex)", r.status === 200 && Boolean(r.res.headers.get("x-robots-tag")), r.status);
 ok("/ur/programs: levels par wazahati line nahi", !r.data.includes("شارٹ کورس") && !r.data.includes("پہلا سال"));
 r = await call(jar(), "GET", "/ar/certificate", undefined, { base: DOMAIN_BASE });
 ok("/ar/certificate: Arabic, index, canonical", r.status === 200 && r.data.includes("شهادة واحدة، ثلاث لغات") && /<link rel="canonical" href="[^"]*\/ar\/certificate"/.test(r.data) && !r.res.headers.get("x-robots-tag"), r.status);

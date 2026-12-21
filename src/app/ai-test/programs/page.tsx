@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import ProgramExplorer from "@/components/ai-test/portal/ProgramExplorer";
 import SetupMissing from "@/components/ai-test/portal/SetupMissing";
-import { CtaBand, LevelRows, LevelStairs, MedicalNote, PageHero, ProgramCard, SectionHeading } from "@/components/ai-test/portal/marketing";
+import TradeFinder from "@/components/ai-test/portal/TradeFinder";
+import { CtaBand, LevelNotes, LevelRows, MedicalNote, PageHero, SectionHeading } from "@/components/ai-test/portal/marketing";
 import { WRAP } from "@/components/ai-test/portal/styles";
-import { getActiveDiplomas, toProgramViews, type ProgramView } from "@/lib/ai-test/catalog";
+import { countTrades, finderSuggestions, getActiveDiplomas, toProgramViews, type FinderSuggestion, type ProgramView } from "@/lib/ai-test/catalog";
 import { LOCALE_INFO, getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
 import { getAllLevels, publicLevels } from "@/lib/ai-test/levels";
@@ -30,23 +32,20 @@ export default async function KabiliqProgramsPage() {
   let programs: ProgramView[] = [];
   let levels: ReturnType<typeof publicLevels> = [];
   let loggedIn = false;
+  let totalTrades = 0;
+  let suggestions: FinderSuggestion[] = [];
   try {
     const [diplomas, allLevels, student] = await Promise.all([getActiveDiplomas(), getAllLevels(), getCurrentStudent()]);
     programs = toProgramViews(diplomas, locale);
+    totalTrades = countTrades(diplomas);
+    suggestions = finderSuggestions(diplomas, locale);
     levels = publicLevels(allLevels, locale);
     loggedIn = Boolean(student);
   } catch {
     return <SetupMissing />;
   }
 
-  const technical = programs.filter((item) => item.field === "technical");
-  const medical = programs.filter((item) => item.field === "medical");
-  const groups = [
-    { key: "technical", title: p.technicalTitle, items: technical },
-    { key: "medical", title: p.medicalTitle, items: medical },
-  ].filter((group) => group.items.length > 0);
-  const labels = { technical: l.fieldTechnical, medical: l.fieldMedical, more: l.moreTrades };
-
+  const hasMedical = programs.some((item) => item.field === "medical");
   const seo = await getSeoContext();
   const crumbs = breadcrumbLd(seo, locale, [
     { name: t.nav.home, path: "/" },
@@ -56,38 +55,41 @@ export default async function KabiliqProgramsPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(crumbs) }} />
-      <PageHero rtl={rtl} home={{ href: to("/"), label: t.nav.home }} eyebrow={p.eyebrow} title={p.title} subtitle={p.subtitle} current={t.nav.programs} />
+      <PageHero rtl={rtl} home={{ href: to("/"), label: t.nav.home }} eyebrow={p.eyebrow} title={p.title} subtitle={p.subtitle} current={t.nav.programs}>
+        {!loggedIn && totalTrades > 0 && (
+          <div className="kq-rise kq-delay-3 relative z-20 mt-6 max-w-xl">
+            <TradeFinder total={totalTrades} suggestions={suggestions} />
+          </div>
+        )}
+      </PageHero>
 
-      <section className={`${WRAP} py-14 sm:py-20`}>
-        {groups.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">{p.empty}</p>
+      <section className={`${WRAP} py-10 sm:py-14`}>
+        {programs.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[#D8D0BC] bg-white p-8 text-center text-slate-500">{p.empty}</p>
         ) : (
-          <div className="space-y-12">
-            {groups.map((group) => (
-              <div key={group.key}>
-                {/* Ek hi qism ho to alag surkhi ki zaroorat nahi. */}
-                {groups.length > 1 && <h2 className="kq-display kq-h3 mb-5 text-[#0B1F3A]">{group.title}</h2>}
-                <ul className={`grid gap-5 ${group.items.length > 1 ? "md:grid-cols-2" : "max-w-3xl"}`}>
-                  {group.items.map((program) => (
-                    <ProgramCard key={program.id} program={program} labels={labels} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {medical.length > 0 && <MedicalNote title={l.disclaimerTitle} body={l.disclaimer} />}
+          <div className="space-y-6">
+            <ProgramExplorer programs={programs} loggedIn={loggedIn} />
+            {hasMedical && <MedicalNote title={l.disclaimerTitle} body={l.disclaimer} />}
           </div>
         )}
       </section>
 
       {levels.length > 0 && (
-        <section id="levels" className="border-t border-slate-200/70 bg-white">
-          <div className={`${WRAP} py-16 sm:py-24`}>
-            <SectionHeading eyebrow={l.levelsEyebrow} title={l.levelsTitle} subtitle={l.levelsSubtitle} />
-            <div className="mx-auto mt-12 hidden max-w-4xl md:block">
-              <LevelStairs levels={levels} legend={l.levelLegend} />
+        <section id="levels" className="kq-paper-2 border-t border-[#E4DDCC]">
+          <div className={`${WRAP} grid gap-x-12 gap-y-8 py-14 sm:py-16 lg:grid-cols-[.72fr_1.28fr] lg:items-center`}>
+            <div className="min-w-0">
+              <SectionHeading eyebrow={l.levelsEyebrow} title={l.levelsTitle} subtitle={l.levelsSubtitle} align="start" />
+              <p className="kq-reveal mt-4 text-sm leading-7 text-slate-500">
+                {l.levelLegend}. {p.levelsNote}
+              </p>
             </div>
-            <div className="mt-10 md:hidden">
-              <LevelRows levels={levels} questions={l.levelQuestions} />
+            <div className="min-w-0">
+              <div className="hidden md:block">
+                <LevelNotes levels={levels} questions={l.levelQuestions} />
+              </div>
+              <div className="md:hidden">
+                <LevelRows levels={levels} questions={l.levelQuestions} />
+              </div>
             </div>
           </div>
         </section>
@@ -95,7 +97,7 @@ export default async function KabiliqProgramsPage() {
 
       <CtaBand
         rtl={rtl}
-        background={levels.length > 0 ? "bg-white" : "bg-[#F4F7FB]"}
+        background={levels.length > 0 ? "kq-paper-2" : "kq-paper"}
         title={l.finalTitle}
         body={l.finalBody}
         primary={loggedIn ? { href: to("/dashboard"), label: t.home.goAccount } : { href: to("/guidelines"), label: t.home.start }}
