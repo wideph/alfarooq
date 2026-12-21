@@ -443,9 +443,18 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   Raste ki ghaltiyan: domain ki IP pabandi ne e2e ka `127.0.0.1` roka → sirf domain-check mein; AI ne JSON ke baad matn
   diya → balanced-brace; `isEvalSupported` pdf.js 5 mein nahi (build fail) → hata diya (advisory par asar hi nahi).
   Mashine par memory kam (~1 GB) hone se Chrome ke tab so jate the → screenshots headless Chrome se.
+- **Live** (commit `379898d`, wideph, push → Vercel ~3 min mein live): www.kabiliq.com par `/ur/outline`,
+  `/ur|en|ar/outline/civil-technology`, home, programs, hidayat, FAQ, verify, sitemap — sab 200; outline page par "aap ka
+  test hamesha isi outline se hoga", "is mein level 1 ke tamam topics bhi shamil", `level-1…5`, LearningResource JSON-LD,
+  `index, follow`; sitemap mein 285 outline × 3 zabanen; headers (CSP frame-ancestors, HSTS, nosniff, X-Frame-Options,
+  Permissions-Policy) maujood; doosri site se POST → 403. Main site **alfarooq-services.vercel.app**: home / courses /
+  settings / bot config / admin 200, `/api/courses?admin=true` → `private, no-store`, public `/api/settings` mein
+  `botSystemNote` khali, CSRF 403. Vercel (wideph Chrome) par `JWT_SECRET` Production + Preview dono mein maujood.
+  Note: `alfarooq.vercel.app` hamara domain nahi (wahan har route 500 — kisi aur ka project); pehle ghalat Chrome (zaati
+  account) khula tha — owner ke kehne par `switch_browser` se "wideph" chuna.
 - **Analytics ka link**: https://analytics.google.com/analytics/web/#/a421657794p571114119/reports/intelligenthome
   (property "kabiliq.com", `G-EKE9BSWJYM`).
 - **Next step (owner)**: (1) Sawalon ke bank par jawab (A / B / C) — ijazat ho to table + migration (live par bhi ijazat se).
   (2) Pakki rate limit ke liye database wali had ya Vercel Firewall ka rule (abhi har instance ki memory). (3) Vercel par
-  `JWT_SECRET` maujood hona lazmi (warna login band) — live check neeche. (4) pdf.js 6.x (bara version) baad mein. (5)
+  `JWT_SECRET` maujood rehna lazmi (hata diya to login band) — abhi maujood hai. (4) pdf.js 6.x (bara version) baad mein. (5)
   Office ke uploads ki file qisam (office module — wahan ke qaide se).
