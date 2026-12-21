@@ -34,6 +34,9 @@ import {
 import { analyticsPagePath } from "../src/lib/ai-test/analytics";
 import { buildFinderIndex, countFinder, normalizeSearch, searchFinder, type FinderTrade } from "../src/lib/ai-test/search";
 import { programIcon } from "../src/components/ai-test/portal/program-icons";
+import { guillocheSvg, guillocheUrl } from "../src/components/ai-test/portal/guilloche-paths";
+import { GUILLOCHE_URL } from "../src/components/ai-test/portal/guilloche-url";
+import { readFileSync } from "node:fs";
 import { CATALOG, GROUPS, catalogTotals, normalizeName } from "./kabiliq-catalog/data";
 import { cleanName, isLatinName, isNativeName } from "../src/lib/ai-test/names";
 import {
@@ -833,6 +836,31 @@ async function main() {
       programIcon({ en: "Medical Diploma (One Year)", field: "medical" }) !== programIcon({ en: "Medical Diploma (Two Years)", field: "medical" }) &&
       Boolean(programIcon({ en: "کوئی نیا پروگرام", field: "technical" }))
   );
+
+  // ── AI se zyada sawal mange, kam aaye: minimum tak qubool, us se kam par error ──────────────
+  const spareRaw = JSON.stringify({ mcqs: [
+    { question: "Q1?", options: ["a", "b", "c", "d"], correctIndex: 0 },
+    { question: "Q2?", options: ["a", "b", "c", "d"], correctIndex: 1 },
+    { question: "Q2?", options: ["a", "b", "c", "d"], correctIndex: 1 },
+    { question: "Q3?", options: ["a", "a", "c", "d"], correctIndex: 1 },
+  ] });
+  check("parse: 5 mange, 2 theek aaye, minimum 2 → 2 qubool", parseGeneratedQuestions(spareRaw, 0, 5, { mcq: 2 }).mcqs.length === 2);
+  let strictFailed = false;
+  try {
+    parseGeneratedQuestions(spareRaw, 0, 3);
+  } catch {
+    strictFailed = true;
+  }
+  check("parse: minimum na diya ho to poore chahiye (3 mange, 2 aaye → error)", strictFailed);
+
+  // ── Bareek naqsh ki file (public/kabiliq-guilloche.svg) — hisaab se bani ho aur address taaza ──
+  const guillocheFile = readFileSync("public/kabiliq-guilloche.svg", "utf8").replace(/\r\n/g, "\n");
+  check(
+    "guilloche: public/kabiliq-guilloche.svg aur us ka address hisaab ke mutabiq (warna: npx tsx scripts/kabiliq-guilloche.ts)",
+    guillocheFile === guillocheSvg() && GUILLOCHE_URL === guillocheUrl() && /^\/kabiliq-guilloche\.svg\?v=[a-z0-9]+$/.test(GUILLOCHE_URL),
+    { file: guillocheFile.length, expected: guillocheSvg().length, url: GUILLOCHE_URL }
+  );
+  check("guilloche: file mein dono phool (kq-rosette, kq-rosette-sm), rang currentColor", ["id=\"kq-rosette\"", "id=\"kq-rosette-sm\"", "currentColor"].every((part) => guillocheFile.includes(part)));
 
   // ── "Apna shoba talash karein" (src/lib/ai-test/search.ts) ────────────────────────────────
   const finderTrades: FinderTrade[] = [

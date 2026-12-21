@@ -46,6 +46,8 @@ export type QuestionPart = "short" | "mcq";
 
 export const AI_QUESTION_TIMEOUT_MS = 45_000;
 export const AI_QUESTION_BUDGET_MS = 52_000;
+// Har group se kitne faltu sawal (dohraye hue nikalne ke baad bhi tadaad poori rahe).
+export const BATCH_SPARE = 1;
 
 export function aiKeyProblem(settings: Pick<SiteSettings, "botApiKey" | "botModel">): string | null {
   if (!settings.botApiKey?.trim()) return "AI key set nahi hai (Admin → Settings → AI bot key)";
@@ -219,10 +221,12 @@ export function shuffleMcq(mcq: McqQuestion, pick: (max: number) => number = ran
 }
 
 // AI ka kacha jawab → saaf sawal. Kam sawal hon to error (dobara koshish).
+// `minimum` (ikhtiyari): itne theek sawal mil jayein to qubool (zyada mange the, kuch radd hue) — warna error.
 export function parseGeneratedQuestions(
   raw: string,
   shortCount: number,
-  mcqCount: number
+  mcqCount: number,
+  minimum?: { short?: number; mcq?: number }
 ): { shortQuestions: ShortQuestion[]; mcqs: McqQuestion[] } {
   const data = extractJsonObject(raw) as { shortQuestions?: unknown; mcqs?: unknown };
   const shortRaw = shortCount > 0 && Array.isArray(data.shortQuestions) ? data.shortQuestions : [];
@@ -254,7 +258,7 @@ export function parseGeneratedQuestions(
     mcqs.push(shuffleMcq({ question, options, correctIndex }));
   }
 
-  if (shortQuestions.length < shortCount || mcqs.length < mcqCount) {
+  if (shortQuestions.length < (minimum?.short ?? shortCount) || mcqs.length < (minimum?.mcq ?? mcqCount)) {
     throw new Error(
       `AI ne poore sawal nahi diye (short ${shortQuestions.length}/${shortCount}, MCQ ${mcqs.length}/${mcqCount})`
     );
@@ -367,7 +371,8 @@ export async function generateTestQuestions(
   const timeoutMs = options.timeoutMs ?? AI_QUESTION_TIMEOUT_MS;
 
   // Ek group (≤ QUESTION_BATCH_SIZE sawal) ki call; fail ho to sirf wahi dobara.
-  async function runBatch(part: QuestionPart, batch: QuestionBatch, req: QuestionRequest): Promise<QuestionItem[]> {
+  // `minimum`: itne theek sawal aa jayein to kaafi (batch.count zaroorat se zyada mangwaya ho).
+  async function runBatch(part: QuestionPart, batch: QuestionBatch, req: QuestionRequest, minimum = batch.count): Promise<QuestionItem[]> {
     const { system, user } = buildQuestionPrompt(req, part, batch);
     let lastError: unknown = null;
     for (let attempt = 0; attempt < tries; attempt += 1) {
@@ -384,8 +389,8 @@ export async function generateTestQuestions(
           { noThinking: true }
         );
         return part === "short"
-          ? parseGeneratedQuestions(raw, batch.count, 0).shortQuestions
-          : parseGeneratedQuestions(raw, 0, batch.count).mcqs;
+          ? parseGeneratedQuestions(raw, batch.count, 0, { short: minimum }).shortQuestions
+          : parseGeneratedQuestions(raw, 0, batch.count, { mcq: minimum }).mcqs;
       } catch (error) {
         lastError = error;
       }
@@ -437,8 +442,9 @@ export async function generateTestQuestions(
       try {
         fresh = await runBatch(
           part,
-          { index: 0, total: 1, count: bad.length },
-          { ...request, avoidQuestions: [...current.map((item) => item.question), ...(request.avoidQuestions || [])] }
+          { index: 0, total: 1, count: bad.length + BATCH_SPARE },
+          { ...request, avoidQuestions: [...current.map((item) => item.question), ...(request.avoidQuestions || [])] },
+          1
         );
       } catch {
         return current;
@@ -464,8 +470,10 @@ export async function generateTestQuestions(
   // waqt ho to mazeed calls se poore.
   async function runPart(part: QuestionPart, total: number): Promise<QuestionItem[]> {
     const sizes = splitBatches(total);
+    // Har group se ek sawal zyada (BATCH_SPARE) mangwao: AI aksar ek do sawal dohra deta hai (groups ke darmiyan ya
+    // pichle papers se) — faltu sawal se tadaad poori rehti hai, warna test shuru hi nahi hota tha (e2e: 14/15).
     const groups = await Promise.all(
-      sizes.map((count, index) => runBatch(part, { index, total: sizes.length, count }, request))
+      sizes.map((count, index) => runBatch(part, { index, total: sizes.length, count: count + BATCH_SPARE }, request, count))
     );
     // Pichle papers wala sawal lafz ba lafz wapas aa jaye to wahin nikaal do.
     const fresh = groups.map((group) => group.filter((item) => !earlierKeys.has(questionKey(item.question))));
@@ -478,8 +486,9 @@ export async function generateTestQuestions(
       const extra = await runBatch(
         part,
         { index: 0, total: 1, count: missing + 2 },
-        { ...request, avoidQuestions: [...(request.avoidQuestions || []), ...items.map((item) => item.question)] }
-      );
+        { ...request, avoidQuestions: [...(request.avoidQuestions || []), ...items.map((item) => item.question)] },
+        1
+      ).catch(() => [] as QuestionItem[]);
       items = mergeUniqueQuestions([items, extra.filter((item) => !earlierKeys.has(questionKey(item.question)))], total);
     }
     if (items.length < total) {

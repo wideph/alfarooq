@@ -139,7 +139,9 @@ ok(
   "home: hisse + naye pages ke links",
   ["how", "certificate", "programs", "levels", "why", "faq"].every((id) => head.includes(`id="${id}"`)) && ["/ur/programs", "/ur/certificate", "/ur/faq", "/ur/guidelines", "/ur/privacy", "/ur/verify"].every((href) => head.includes(`href="${href}"`))
 );
-ok("home: naya hero — talash ka khana, ginti ki patti, guilloche", head.includes('role="combobox"') && head.includes("kq-gold-text") && head.includes('id="kq-rosette"') && head.includes("kq-seal-edge"));
+ok("home: naya hero — talash ka khana, ginti ki patti, guilloche", head.includes('role="combobox"') && head.includes("kq-gold-text") && /href="\/kabiliq-guilloche\.svg\?v=[a-z0-9]+#kq-rosette"/.test(head) && head.includes("kq-seal-edge"));
+r = await call(jar(), "GET", "/kabiliq-guilloche.svg", undefined, { base: DOMAIN_BASE });
+ok("bareek naqsh ki file: SVG, saal bhar ka cache, dono phool", r.status === 200 && (r.res.headers.get("content-type") || "").includes("image/svg+xml") && (r.res.headers.get("cache-control") || "").includes("immutable") && r.data.includes('id="kq-rosette-sm"'), r.status);
 ok("home: dilkash title (Urdu)", /<title>Kabiliq — آن لائن اسکل ٹیسٹ دیں، تصدیق شدہ سرٹیفکیٹ حاصل کریں<\/title>/.test(head), head.match(/<title>[^<]*<\/title>/)?.[0]);
 r = await call(jar(), "GET", "/en", undefined, from("PK", { base: DOMAIN_BASE }));
 ok("/en (Pakistan se bhi): English home, canonical /en, index, redirect nahi", r.status === 200 && /<link rel="canonical" href="[^"]*\/en"/.test(r.data) && r.data.includes("Frequently asked questions") && !r.res.headers.get("x-robots-tag"), r.status);
