@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Award, ClipboardCheck, ExternalLink, GraduationCap, Layers, ListOrdered, Receipt, Settings, Tag, Users } from "lucide-react";
 import AttemptsTab from "@/components/ai-test/admin/AttemptsTab";
@@ -13,6 +12,7 @@ import PaymentsTab from "@/components/ai-test/admin/PaymentsTab";
 import SettingsTab from "@/components/ai-test/admin/SettingsTab";
 import StudentsTab from "@/components/ai-test/admin/StudentsTab";
 import type { Notify } from "@/components/ai-test/admin/shared";
+import { useAdminCounts } from "@/lib/admin-counts-client";
 
 const TABS = [
   { key: "tests", label: "Tests review", icon: ClipboardCheck },
@@ -36,13 +36,16 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const initial = searchParams.get("tab");
-  const [tab, setTab] = useState<TabKey>(isTab(initial) ? initial : "tests");
-
-  useEffect(() => {
-    const current = searchParams.get("tab");
-    if (current !== tab) router.replace(`${pathname}?tab=${tab}`, { scroll: false });
-  }, [tab, pathname, router, searchParams]);
+  // Tab URL se (?tab=…) — bell ki notification (doosre tab ka link) foran wahi tab khole.
+  const urlTab = searchParams.get("tab");
+  const tab: TabKey = isTab(urlTab) ? urlTab : "tests";
+  const setTab = (next: TabKey) => router.replace(`${pathname}?tab=${next}`, { scroll: false });
+  // Notification se aaye: ?attempt=<id> (review khul jaye) / ?payment=<id> (wo payment upar nazar aaye).
+  const focusAttempt = searchParams.get("attempt") || "";
+  const focusPayment = searchParams.get("payment") || "";
+  // Tabs par number (nav wali hi ginti, ek hi poll): review baqi tests, pending payments.
+  const counts = useAdminCounts(true)?.kabiliq;
+  const tabCount: Partial<Record<TabKey, number>> = { tests: counts?.reviews, payments: counts?.payments };
 
   return (
     <div className="space-y-5">
@@ -66,6 +69,7 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
       <div className="flex gap-2 overflow-x-auto pb-1">
         {TABS.map((item) => {
           const Icon = item.icon;
+          const count = tabCount[item.key] ?? 0;
           return (
             <button
               key={item.key}
@@ -77,14 +81,26 @@ export default function AiTestAdminPanel({ canWrite, notify }: { canWrite: boole
             >
               <Icon className="h-4 w-4" />
               {item.label}
+              {count > 0 && (
+                <span
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-amber-950"
+                  aria-label={`${count} baqi`}
+                >
+                  {count > 99 ? "99+" : count}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        {tab === "tests" && <AttemptsTab canWrite={canWrite} notify={notify} />}
+        {tab === "tests" && (
+          <AttemptsTab canWrite={canWrite} notify={notify} pendingCount={counts?.reviews} focusId={focusAttempt} />
+        )}
         {tab === "certificates" && <CertificatesTab canWrite={canWrite} notify={notify} />}
-        {tab === "payments" && <PaymentsTab canWrite={canWrite} notify={notify} />}
+        {tab === "payments" && (
+          <PaymentsTab canWrite={canWrite} notify={notify} pendingCount={counts?.payments} focusId={focusPayment} />
+        )}
         {tab === "students" && <StudentsTab canWrite={canWrite} notify={notify} />}
         {tab === "codes" && <CodesTab canWrite={canWrite} notify={notify} />}
         {tab === "catalog" && <CatalogTab canWrite={canWrite} notify={notify} />}

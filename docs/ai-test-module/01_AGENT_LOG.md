@@ -366,3 +366,86 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   nahi diya; network mein hits 204 ke saath ja rahe hain); Arab mulk se asal request; asli phone ka camera.
 - **Next step (owner)**: (1) Kal se Analytics mein data — Reports → Realtime / Pages. (2) Programs ke naam ek nazar dekh lein
   (Admin → Diploma / Technology) — Urdu / Arabic naam mere likhe hue hain. (3) Asli phone se ek test.
+
+
+## Entry 16 — 2026-12-22 — Course outlines, doosri technology, test ke dauran zaban, admin ginti, hifazat, token ki bachat
+
+- **Owner**: Analytics ka link; har course ka outline (sirf topics) likh kar website ka hissa banao aur likho ke test
+  hamesha isi outline se hoga — level 2 mein "level 1 ke topics shamil", level 3 mein "level 1 + 2", isi tarah 4 / 5; AI
+  inhi topics se random sawal banaye jo ratta lagane wala na kar sake, level ke saath mushkil; account / test ke baad
+  kisi aur technology mein test ka option; test ke dauran zaban badalna; hacking se hifazat; AI tokens zaya na hon
+  (magar performance na gire); sawalon ka "bank" — **pehle mashwara, ijazat ke baad lagana**. Darmiyan mein: admin mein
+  Kabiliq review / payment aur courses ke naye sawalon ki ginti tab par + notification, kaam mukammal hone par ginti kam.
+  Phir: "maximum agents lagao" — kaam agents mein baanta (neeche).
+- **A. Admin ginti / notification**: `src/lib/admin-alerts.ts`, `api/admin/nav-counts`, `src/lib/admin-counts-client.ts`;
+  `AdminNav` (Kabiliq + Courses tab par number), `AiTestAdminPanel` (tab address se, har tab par number), `PaymentsTab` /
+  `AttemptsTab` (focus par dobara, khamosh reload), `admin/page.tsx` (har course par number). Alert: payment aaye / review
+  ke liye test jama ho / course par naya sawal (`user-questions`, bot `queueBotQuestionForAdmin`); faisla, delete, jawab
+  par ginti khud kam (student / course delete par foran `refreshAdminCounts`). Ghanti (bell) sirf office users / super
+  admin ko (`notifyPermission`, office files nahi badli). "Moqa" dene par review wali slip khud reject **nahi** hoti
+  (ho sakta hai student ne waqai fees di ho) — Payments mein hi rehti hai.
+- **B. Doosri technology**: `state.ts` `examChangeMode` (change / new / locked); `api/ai-test/me/exam` (409
+  `tradeUnavailable` / `examLocked`, mode lock ke andar); dashboard: `ExamChooser` (`TradeFinder` + outline ka link), pass
+  ke baad "naya test" card, purane certificates ki fehrist; `certificates.ts` snapshot attempt ki technology se,
+  `getStudentCertificate` pehle aakhri pass test ka apna certificate; start route pichle papers sirf usi technology ke,
+  aur lock ke baad dobara parhta hai ke beech mein shoba / level / zaban to nahi badli. **Admin ka "dobara test band"
+  ab locked** — student khud naya test nahi khol sakta (pehle khol sakta tha), admin khole.
+- **C. Test ke dauran zaban**: `question-translate.ts` — short ek hissa + MCQ 6-6 ke hisse saath saath (level 5 bhi
+  waqt mein), har hissa alag jancha aur ek dafa dobara; AI ko `S1` / `M1` aur options ke number wapas likhne hote hain —
+  tarteeb badli to rad (warna ghalat jawab sahih / sahih ghalat ho jata); natija attempt ke JSON (`tr`) mein → wapas
+  purani zaban par koi AI nahi. `api/ai-test/attempt/language`: fi attempt 4 AI daur ki hadd, ek hi waqt do request →
+  ek hi AI call, row lock kar ke doosri zaban ka tarjuma mehfooz. `TestRunner` mein zaban ke button.
+- **D. Course outlines**: catalog ki 324 technologies → **285 alag courses** (ek hi English naam = ek outline,
+  `outline-key.ts`), har ek ke 5 levels, ur / en / ar, har level mein sirf **naye** topics (35–40 fi course).
+  `scripts/kabiliq-outlines/generate.ts` (DeepSeek, ek course ek call; Windows par `rename` EPERM → 20 dafa 250 ms ke
+  waqfe se dobara) + `check.ts` (285 / 285, invalid 0; ab ek level mein dohra topic bhi rad) + README. Data
+  `src/lib/ai-test/outlines.json` (1.34 MB, sirf server par), `outlines.ts` / `outline-shape.ts`. Jaiza (agent): koi dohra /
+  ghalat zaban nahi; sirf graphic-design level 2 ka ek Arabic topic dohra tha → theek. Level 5 ke ~23% topics nigrani /
+  quality / management qisam ke (vocational "mahir" level ke liye theek; chahein to 9 courses dobara).
+  Sawal: `questions.ts` prompt mein outline ke topics (~55% isi level, ~45% pichle levels), qaida 7–8 + `LEVEL_THINKING`.
+  Pages: `/outline` (talash + programs → outline) aur `/outline/<key>` — ek column: hero (register + "tamam outlines" +
+  shoba ek satar mein), "aap ka test hamesha isi outline se hoga" card, level par jane ke number, 5 level cards (3 column
+  topics "N.i", sunehri patti "is mein level 1 … ke tamam topics bhi shamil"). 1280 × 559 Urdu par dekha (headless Chrome).
+  Index ke qabil, sitemap (`/outline/*` 0.5), JSON-LD Breadcrumb + LearningResource. Link: programs ke chips, hidayat,
+  home, footer, register form. Lughat: `outline` + `seo.outline*`, FAQ 12, naye `dashboard` / `test` / `err` alfaz.
+- **Token ki bachat** (koi sakht had nahi): (1) "dohrana mat" fehrist — student ke apne purane sawal (sab) + doosron ke
+  sirf 3 paper, **usi level + zaban** ke, zyada se zyada 30 (pehle 12 paper har level / zaban, 90 sawal har call mein);
+  AI jaize ko sirf student ke apne sawal. (2) Prompt ki tarteeb DeepSeek prefix cache ke liye (qaide → technology →
+  fehrist → is call ki cheezen, Variation code aakhir mein). (3) Jaize ka doosra daur sirf badle hue sawal. (4) Reload /
+  doosre tab se do dafa "start" → ek hi paper (`papersInFlight`). (5) Tarjuma hisson mein, fi zaban ek dafa. (6)
+  `extractJsonObject` balanced-brace fallback. (7) Bot: chhote "samajh" / aam jawab wale calls mein reasoning band
+  (500 token ka budget reasoning mein khatam ho jata tha); har AI call ka `[ai-usage]` log (sirf ginti). Andaza: level 1
+  par ~10–17k, level 5 par ~25–35k token kam (Urdu / Arabic mein ~2×). E2E mein raftar: level 2 sawal 18.7s → 8.2s, zaban
+  badalna 9.0s → 3.4s, level 5 18.6s → 9.8s.
+- **E. Hifazat**: global headers (`next.config.ts`); `src/lib/csrf.ts` (doosri site se `/api` write → 403); `rate-limit.ts`
+  (memory; check ke foran baad ginti, kamyabi par `releaseAttempt`, memory bhare to purani aadhi chabiyan) — student
+  login (email 8 / IP 60 fi 15 min, sirf nakaam, email ≤ 160), register (IP 40 / ghanta), discount (15 ghalat / 30 min),
+  admin login (email 6 / IP 20), bot chat (IP 90 + visitor 30 / 10 min), course sawal (IP 30 / ghanta), visitors track
+  (IP 120 / 10 min); dummy bcrypt; `file-sniff.ts` (slip bytes se; recording whitelist); admin slip / chunk nosniff; SVG
+  sandbox CSP (`img-src data:`); domain-check sirf public naam (`0x…` / adad wala aakhri hissa bhi rad, redirect khud
+  follow nahi). **Agents ke jaize se**: sub-admin `admins:write` se apne aap ko har ikhtiyar (office samait) de sakta tha →
+  ab sirf apne wale, office kabhi nahi, apna role nahi, bare ko edit / delete nahi (`api/admin/users`); JWT ka "fallback"
+  secret → `src/lib/jwt-secret.ts` (Vercel par secret na ho to session hi nahi; sirf HS256); draft course ke sawal /
+  samples sirf admin ko; bot ki andar wali hidayat (`botSystemNote`) public page / `/api/settings` mein nahi; **Next.js
+  15.5.19 → 15.5.31** (critical advisory); pdf.js advisory sirf viewer scripting par — hum canvas par banate hain (asar
+  nahi); `.gitignore` har `.env*`. `03_SEO_DESIGN.md` §9.2–9.3.
+- **Agents** (owner ke kehne par): 6 jaiza / masauda (3 code review, outline data, sawal bank ka mashwara, yeh log) → 4
+  theek karne wale (har ek ki alag files) → 4 aur jaiza (poore project ke API, packages / secrets, AI tokens, theek kiye kaam
+  ka doosra jaiza) → 4 aur theek karne wale (Kabiliq tokens, bot tokens, admin ikhtiyarat, draft / track / settings).
+  Main ne har nateeja parh kar lagaya; ek tabdeeli wapas li ("Moqa" par slip khud reject).
+- **Sawalon ka bank — sirf mashwara, lagaya NAHI** (owner ki ijazat ka intezar): naya table (migration chahiye) —
+  technology + level + zaban + topic; har paper ~60% bank ke na-dekhe sawal + ~40% naye AI sawal (kabhi 25% se kam naye
+  nahi); ek student ko kabhi dohra sawal nahi; ~40 dafa istemal / leak / sab ke sahih ya sab ke ghalat → retire; MCQ ke
+  options har student ke liye alag tarteeb; tarjume bhi bank mein; bank test ke waqt se bahar bharna. Option A (owner ka
+  saada), B (mashwara — 2 qadam, pehle MCQ), C (table ke baghair, sirf chhoti fehrist — yeh hissa ab lag chuka).
+- **Koi migration nahi.** Live database mein koi tabdeeli nahi.
+- **Test**: tsc / lint saaf; logic **271/271**; `next build` 0; e2e **217/217** (local Postgres + asal AI key, 141s).
+  Raste ki ghaltiyan: domain ki IP pabandi ne e2e ka `127.0.0.1` roka → sirf domain-check mein; AI ne JSON ke baad matn
+  diya → balanced-brace; `isEvalSupported` pdf.js 5 mein nahi (build fail) → hata diya (advisory par asar hi nahi).
+  Mashine par memory kam (~1 GB) hone se Chrome ke tab so jate the → screenshots headless Chrome se.
+- **Analytics ka link**: https://analytics.google.com/analytics/web/#/a421657794p571114119/reports/intelligenthome
+  (property "kabiliq.com", `G-EKE9BSWJYM`).
+- **Next step (owner)**: (1) Sawalon ke bank par jawab (A / B / C) — ijazat ho to table + migration (live par bhi ijazat se).
+  (2) Pakki rate limit ke liye database wali had ya Vercel Firewall ka rule (abhi har instance ki memory). (3) Vercel par
+  `JWT_SECRET` maujood hona lazmi (warna login band) — live check neeche. (4) pdf.js 6.x (bara version) baad mein. (5)
+  Office ke uploads ki file qisam (office module — wahan ke qaide se).

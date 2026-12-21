@@ -8,6 +8,7 @@ import { isLocale } from "@/lib/ai-test/i18n";
 import { cleanName, isLatinName, isNativeName } from "@/lib/ai-test/names";
 import { deleteAiTestObjects } from "@/lib/ai-test/storage";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
+import { alertLinks, resolveAdminAlerts } from "@/lib/admin-alerts";
 
 export const preferredRegion = ["sin1"];
 
@@ -39,6 +40,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         where: { studentId: id, status: "approved" },
         orderBy: { createdAt: "desc" },
       });
+      // Note: is student ki koi slip review mein ho to woh "Payments" mein hi rehti hai (ginti samait) — admin khud
+      // approve / reject kare. Khud se reject nahi karte: ho sakta hai student ne waqai fees di ho.
       await prisma.$transaction(async (tx) => {
         if (latestApproved) {
           if (latestApproved.attemptsUsed >= latestApproved.attemptsAllowed) {
@@ -123,9 +126,10 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (denied) return denied;
   try {
     const { id } = await params;
-    const [payments, chunks] = await Promise.all([
-      prisma.aiTestPayment.findMany({ where: { studentId: id, slipKey: { not: null } }, select: { slipKey: true } }),
+    const [payments, chunks, attempts] = await Promise.all([
+      prisma.aiTestPayment.findMany({ where: { studentId: id }, select: { id: true, slipKey: true } }),
       prisma.aiTestRecordingChunk.findMany({ where: { attempt: { studentId: id } }, select: { storageKey: true } }),
+      prisma.aiTestAttempt.findMany({ where: { studentId: id }, select: { id: true } }),
     ]);
     const keys = [
       ...payments.map((payment) => payment.slipKey).filter((key): key is string => Boolean(key)),
@@ -133,6 +137,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     ];
     await deleteAiTestObjects(keys);
     await prisma.aiTestStudent.deleteMany({ where: { id } });
+    // Is student ki baqi notifications (slip / review) bhi band — number kam.
+    await resolveAdminAlerts([
+      ...payments.map((payment) => alertLinks.kabiliqPayment(payment.id)),
+      ...attempts.map((attempt) => alertLinks.kabiliqReview(attempt.id)),
+    ]);
     return NextResponse.json({ success: true });
   } catch (error) {
     return serverError(error);

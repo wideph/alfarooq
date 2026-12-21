@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, rateLimitWait, recordAttempt, releaseAttempt, retryMinutes } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { getFreshAdminSession, hasAnyPermission, requirePermission } from "@/lib/auth";
 import { saveUploadedFile, deleteUploadedFile } from "@/lib/storage";
 import { revalidateCourseCache } from "@/lib/revalidate-course";
 import { parseOrder } from "@/lib/parse-order";
+import { alertCourseQuestion, alertLinks, resolveAdminAlerts } from "@/lib/admin-alerts";
 import {
   findBlockedVisitorByIp,
   findOrCreateMergedVisitor,
@@ -130,10 +132,27 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Course nahi mila" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { question, whatsappNumber, visitorKey, previousVisitorKey } = body;
+    // Ek IP se ek ghante mein 30 sawal (spam / admin ki ghanti bharne se bachao). Mobile companiyan kai logon ko ek
+    // hi IP deti hain — is liye hadd khuli.
+    const limitKey = `user-question:ip:${clientIp(request)}`;
+    const wait = rateLimitWait([{ key: limitKey, limit: 30 }]);
+    if (wait) {
+      return NextResponse.json(
+        { error: `Bohat zyada sawal — ${retryMinutes(wait)} minute baad dobara bhejein.` },
+        { status: 429, headers: { "Retry-After": String(wait) } }
+      );
+    }
+    // Foran gino (await se pehle) — ek saath bheje gaye saikron sawal sab hadd ke andar na guzren. Sawal jama na hua
+    // (khali / blocked) to wapas.
+    recordAttempt([limitKey], 60 * 60 * 1000);
 
-    if (!question?.trim()) {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const question = typeof body.question === "string" ? body.question.slice(0, 2000) : "";
+    const whatsappNumber = typeof body.whatsappNumber === "string" ? body.whatsappNumber.slice(0, 30) : "";
+    const { visitorKey, previousVisitorKey } = body;
+
+    if (!question.trim()) {
+      releaseAttempt([limitKey]);
       return NextResponse.json(
         { error: "Sawal likhna zaroori hai" },
         { status: 400 }
@@ -154,6 +173,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     const blockedByIp = await findBlockedVisitorByIp(ipAddress);
     if (visitor?.status === "blocked" || blockedByIp) {
+      // Block shuda visitor ki koshish ginti mein rehti hai — warna woh bila hadd DB writes karwa sakta.
       if (visitor && visitor.status !== "blocked") {
         await prisma.visitor.update({
           where: { id: visitor.id },
@@ -170,12 +190,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       data: {
         courseId,
         question: question.trim(),
-        whatsappNumber: whatsappNumber?.trim() || null,
+        whatsappNumber: whatsappNumber.trim() || null,
         status: "pending",
         source: "user",
         visitorId: visitor?.id,
       },
     });
+    // Admin ko notification (bell) — kabhi fail nahi karta.
+    await alertCourseQuestion(userQuestion, course.title);
 
     return NextResponse.json(
       { success: true, id: userQuestion.id },
@@ -255,6 +277,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const updated = await prisma.userQuestion.findUnique({
       where: { id: body.questionId },
     });
+    // Jawab de diya → is sawal ki notification sab admins ke liye band (number kam).
+    if (isNewAnswer) await resolveAdminAlerts([alertLinks.courseQuestion(courseId, body.questionId)]);
 
     revalidateCourseCache(courseId);
 
@@ -292,6 +316,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   await prisma.userQuestion.deleteMany({
     where: { id: questionId, courseId },
   });
+  await resolveAdminAlerts([alertLinks.courseQuestion(courseId, questionId)]);
 
   revalidateCourseCache(courseId);
 

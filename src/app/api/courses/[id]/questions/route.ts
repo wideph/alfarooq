@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth";
+import { getFreshAdminSession, hasAnyPermission, requirePermission } from "@/lib/auth";
 import { saveUploadedFile, deleteUploadedFile } from "@/lib/storage";
 import { revalidateCourseCache } from "@/lib/revalidate-course";
 import { parseOrder } from "@/lib/parse-order";
@@ -67,12 +67,19 @@ async function applyAnswerMedia(
 export async function GET(_request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
+  // Draft (unpublished) course ke Q&A sirf admin dekh sake — warna course ki id se koi bhi parh leta.
+  const course = await prisma.course.findUnique({ where: { id }, select: { isPublished: true } });
+  const adminView = Boolean(course && !course.isPublished);
+  if (!course || (adminView && !hasAnyPermission(await getFreshAdminSession(), ["courses:read", "qa:read"]))) {
+    return NextResponse.json({ error: "Course nahi mila" }, { status: 404 });
+  }
+
   const questions = await prisma.question.findMany({
     where: { courseId: id },
     orderBy: { order: "asc" },
   });
 
-  return NextResponse.json(questions);
+  return NextResponse.json(questions, adminView ? { headers: { "Cache-Control": "private, no-store" } } : undefined);
 }
 
 export async function POST(request: NextRequest, { params }: RouteParams) {

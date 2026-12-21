@@ -2,10 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET || "fallback-secret-key"
-);
+import { JWT_ALGORITHMS, jwtSecretBytes } from "@/lib/jwt-secret";
 
 export const ADMIN_PERMISSIONS = [
   "settings:read",
@@ -132,7 +129,7 @@ export async function createSession(payload: AdminSession): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secret);
+    .sign(jwtSecretBytes());
 }
 
 // Shared cookie options so login + sliding refresh always set the exact
@@ -168,7 +165,7 @@ export async function refreshSessionCookie(
 
 export async function verifySession(token: string): Promise<AdminSession | null> {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, jwtSecretBytes(), { algorithms: JWT_ALGORITHMS });
     return payload as unknown as AdminSession;
   } catch {
     return null;

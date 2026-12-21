@@ -3,12 +3,24 @@
  * Chalayein: npm run test:ai-test
  */
 import { NextRequest } from "next/server";
-import { computeDashboardState, scoreMcqs, type PaymentStateInput } from "../src/lib/ai-test/state";
+import { computeDashboardState, examChangeMode, scoreMcqs, type PaymentStateInput } from "../src/lib/ai-test/state";
+import { outlineKey } from "../src/lib/ai-test/outline-key";
+import { isCrossSiteWrite } from "../src/lib/csrf";
+import { SAFE_SLIP_MIMES, recordingMime, sniffSlip } from "../src/lib/file-sniff";
+import { clearAttempts, rateLimitWait, recordAttempt, releaseAttempt } from "../src/lib/rate-limit";
+import { validateOutline, type OutlineFile } from "../src/lib/ai-test/outline-shape";
+import { createTopicDealer, getOutline, outlineCount, outlineTopicsForLevel, outlineView, technologyOutlineKey } from "../src/lib/ai-test/outlines";
+import { applyTranslation, buildTranslatePrompt, missingChunks, numbersIn, paperHasLanguage, parseTranslation, withTranslation } from "../src/lib/ai-test/question-translate";
 import { computeDiscount, discountCodeProblem, normalizeDiscountCode } from "../src/lib/ai-test/discount";
 import {
+  MAX_AVOID_QUESTIONS,
+  OTHER_AVOID_QUESTIONS,
   QUESTION_BATCH_SIZE,
+  buildAvoidList,
   buildQuestionPrompt,
   buildReviewPrompt,
+  extractJsonObject,
+  mapSubsetVerdicts,
   parseReview,
   reviewSummary,
   mergeUniqueQuestions,
@@ -17,7 +29,7 @@ import {
   splitBatches,
 } from "../src/lib/ai-test/questions";
 import { DEFAULT_LEVELS, LEVEL_MCQ_MAX, levelText, parseLevel, publicLevels, resolveLevel } from "../src/lib/ai-test/levels";
-import { localizedSettingsTexts, normalizeTestDomain, resolveAiTestSettings } from "../src/lib/ai-test/settings";
+import { isPublicDomainName, localizedSettingsTexts, normalizeTestDomain, resolveAiTestSettings } from "../src/lib/ai-test/settings";
 import { DICTS, LOCALES, formatDate, parseLocale } from "../src/lib/ai-test/i18n";
 import {
   TECHNOLOGY_I18N_FIELDS,
@@ -57,6 +69,7 @@ import {
   localePrefix,
   localizedPath,
   pickAutoLocale,
+  outlinePath,
   portalInnerPath,
   splitLocalePath,
 } from "../src/lib/ai-test/locale-path";
@@ -323,7 +336,7 @@ async function main() {
   const focusLast = buildQuestionPrompt(request, "mcq", undefined, (max) => max - 1).user;
   check(
     "har paper ko syllabus ke alag pehlu (focus)",
-    focusFirst.includes("extra weight to: definitions and basic terms") && !focusLast.includes("extra weight to: definitions and basic terms")
+    focusFirst.includes("extra weight to: using basic terms correctly in a real situation") && !focusLast.includes("extra weight to: using basic terms correctly")
   );
   const manyOld = Array.from({ length: 200 }, (_, index) => `Old question number ${index}?`);
   const capped = buildQuestionPrompt({ ...request, avoidQuestions: manyOld }, "short").user;
@@ -344,6 +357,70 @@ async function main() {
   );
   const shortReview = buildReviewPrompt(request, "short", [{ question: "Define current.", expectedAnswer: "Flow of charge." }]);
   check("jaiza prompt (zabani): expected answer, MCQ wali line nahi", shortReview.user.includes("Expected answer: Flow of charge.") && !shortReview.user.includes('"answer"'));
+
+  // Tokens ki bachat: "ye na dohrao" list chhoti + prompt ki tarteeb cache ke liye + doosre round mein sirf badle sawal.
+  const ownOld = Array.from({ length: 12 }, (_, index) => `Own question ${index}?`);
+  const othersOld = ["Own question 3?", ...Array.from({ length: 60 }, (_, index) => `Other question ${index}?`)];
+  const scoped = buildAvoidList(ownOld, othersOld);
+  check(
+    `avoid list: apne sawal pehle (sab), doosron ke hadd ${OTHER_AVOID_QUESTIONS}, dohraye nahi; jaiza ko sirf apne`,
+    scoped.avoidQuestions.length === 12 + OTHER_AVOID_QUESTIONS &&
+      scoped.avoidQuestions[0] === "Own question 0?" &&
+      scoped.avoidQuestions[12] === "Other question 0?" &&
+      scoped.avoidQuestions.filter((question) => question === "Own question 3?").length === 1 &&
+      scoped.ownQuestions.length === 12
+  );
+  const manyOwn = buildAvoidList(Array.from({ length: 120 }, (_, index) => `Mine ${index}?`), ["Theirs?"]);
+  check(
+    `avoid list: apne hi ${MAX_AVOID_QUESTIONS} se zyada → doosron ke liye jagah nahi, kul hadd ${MAX_AVOID_QUESTIONS}`,
+    manyOwn.avoidQuestions.length === MAX_AVOID_QUESTIONS && !manyOwn.avoidQuestions.includes("Theirs?")
+  );
+  const ordered = buildQuestionPrompt(
+    { ...request, avoidQuestions: ["Earlier one?"] },
+    "mcq",
+    { index: 0, total: 1, count: 2, inPaper: ["Already in paper?"] }
+  ).user;
+  const at = (text: string) => ordered.indexOf(text);
+  check(
+    "prompt ki tarteeb (cache): qaide → zaban → JSON → technology → pichle sawal → tadaad / isi paper ke sawal → variation code",
+    at("Rules (every question") === 0 &&
+      at("Rules (every question") < at("Write every question and option in clear, simple English") &&
+      at("JSON shape:") < at("Technology: Electrical") &&
+      at("Technology: Electrical") < at("- Earlier one?") &&
+      at("- Earlier one?") < at("exactly 2 multiple-choice") &&
+      at("exactly 2 multiple-choice") < at("- Already in paper?") &&
+      at("- Already in paper?") < at("Variation code:") &&
+      ordered.trimEnd().endsWith("Do not repeat any earlier question listed above.")
+  );
+  const groupA = buildQuestionPrompt({ ...request, avoidQuestions: ["Earlier one?"] }, "mcq", { index: 0, total: 2, count: 2 }).user;
+  const groupB = buildQuestionPrompt({ ...request, avoidQuestions: ["Earlier one?"] }, "mcq", { index: 1, total: 2, count: 2 }).user;
+  const sharedPrefix = groupA.slice(0, groupA.indexOf("Create exactly"));
+  check("ek paper ki calls: pichle sawal tak ka hissa bilkul ek jaisa (cache)", sharedPrefix.includes("- Earlier one?") && groupB.startsWith(sharedPrefix));
+  const ownOnlyReview = buildReviewPrompt(
+    { ...request, avoidQuestions: ["Someone else's?", "Mine before?"], ownQuestions: ["Mine before?"] },
+    "mcq",
+    [draft[1]],
+    ["Unit of resistance?"]
+  ).user;
+  check(
+    "jaiza: sirf apne pichle sawal + paper ke baqi sawal (sirf dohrao ke liye); draft aakhir mein",
+    ownOnlyReview.includes("- Mine before?") &&
+      !ownOnlyReview.includes("Someone else's?") &&
+      ownOnlyReview.includes("Other questions of this paper") &&
+      ownOnlyReview.indexOf("- Unit of resistance?") < ownOnlyReview.indexOf("Draft:") &&
+      ownOnlyReview.indexOf("JSON shape:") < ownOnlyReview.indexOf("Technology: Electrical") &&
+      ownOnlyReview.includes("1. Unit of current?") &&
+      !ownOnlyReview.includes("2. ")
+  );
+  const subsetVerdicts = mapSubsetVerdicts(
+    parseReview('{"review":[{"n":1,"ok":true,"answer":1},{"n":2,"ok":false,"reason":"wrong"}]}', [draft[1], draft[2]]),
+    [4, 9]
+  );
+  check(
+    "doosra round: sirf badle sawal parakhe — faisla paper ki asal jagah par",
+    subsetVerdicts.length === 2 && subsetVerdicts[0].index === 4 && subsetVerdicts[0].ok && subsetVerdicts[1].index === 9 && !subsetVerdicts[1].ok,
+    subsetVerdicts
+  );
   const verdicts = parseReview(
     '{"review":[{"n":1,"ok":true,"answer":2},{"n":2,"ok":true,"answer":3},{"n":3,"ok":false,"reason":"garbled"},{"n":9,"ok":false},{"n":1,"ok":false}]}',
     draft
@@ -440,8 +517,12 @@ async function main() {
   const crumbs = breadcrumbLd(seoCtx, "ar", [{ name: "الرئيسية", path: "/" }, { name: "البرامج", path: "/programs" }]);
   check("breadcrumb JSON-LD", crumbs.itemListElement.length === 2 && crumbs.itemListElement[1].item === "https://www.kabiliq.com/ar/programs" && crumbs.itemListElement[1].position === 2);
   check(
-    "index hone wale pages: home, programs, certificate, guidelines, faq, verify, privacy",
-    PORTAL_INDEXABLE_PATHS.length === 7 && isPortalIndexablePath("/") && isPortalIndexablePath("/programs") && isPortalIndexablePath("/faq") && !isPortalIndexablePath("/register") && !isPortalIndexablePath("/verify/KQ-1") && !isPortalIndexablePath("/dashboard")
+    "index hone wale pages: home, programs, outline, certificate, guidelines, faq, verify, privacy (+ har outline page)",
+    PORTAL_INDEXABLE_PATHS.length === 8 &&
+      isPortalIndexablePath("/outline") &&
+      isPortalIndexablePath(outlinePath("civil-technology")) &&
+      !isPortalIndexablePath("/outline/Civil Tech") &&
+      !isPortalIndexablePath("/outline/a/b") && isPortalIndexablePath("/") && isPortalIndexablePath("/programs") && isPortalIndexablePath("/faq") && !isPortalIndexablePath("/register") && !isPortalIndexablePath("/verify/KQ-1") && !isPortalIndexablePath("/dashboard")
   );
   for (const locale of LOCALES) {
     const seoText = DICTS[locale].seo;
@@ -916,6 +997,246 @@ async function main() {
       analyticsPagePath("/ur/verify") === "/ur/verify" &&
       analyticsPagePath("/en/guidelines?trade=abc") === "/en/guidelines" &&
       analyticsPagePath("") === "/"
+  );
+
+  // ── Course outlines ──────────────────────────────────────────────────────────────────────
+  console.log("\n▶ Course outlines (test isi outline se)");
+  check(
+    "outline key: qausain hat-te, & → and, sirf a-z 0-9 -",
+    outlineKey("Civil Technology (DAE)") === "civil-technology" &&
+      outlineKey("Heating, Ventilation & Air Conditioning") === "heating-ventilation-and-air-conditioning" &&
+      /^[a-z0-9-]+$/.test(outlineKey("Food & Beverage — Service"))
+  );
+  const outlineFile = JSON.parse(readFileSync("src/lib/ai-test/outlines.json", "utf8")) as OutlineFile;
+  const catalogKeys = [...new Set(CATALOG.flatMap((program) => program.trades.map((trade) => outlineKey(trade.en))))];
+  check("har catalog course ka outline maujood", catalogKeys.every((key) => Boolean(outlineFile.outlines[key])), catalogKeys.filter((key) => !outlineFile.outlines[key]));
+  const badOutlines = Object.entries(outlineFile.outlines).filter(([, entry]) => {
+    try {
+      validateOutline(entry);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  check(`tamam ${outlineCount()} outlines durust (5 level, teeno zabanen, koi topic dohraya nahi)`, badOutlines.length === 0, badOutlines.map(([key]) => key));
+  // Urdu / Arabic mein "SQL", "CAD/CAM" jaisi chand istilahat Latin mein hi likhi jati hain — 99% se zyada apne rasm-ul-khat mein.
+  const nativeTopics = Object.values(outlineFile.outlines).flatMap((entry) => entry.levels.flatMap((level) => [...level.ur, ...level.ar]));
+  check(
+    "outline: English topics mein Urdu / Arabic nahi; Urdu / Arabic topics apne rasm-ul-khat mein",
+    Object.values(outlineFile.outlines).every((entry) => entry.levels.every((level) => level.en.every((topic) => !hasArabicScript(topic)))) &&
+      nativeTopics.filter(hasArabicScript).length / nativeTopics.length > 0.99
+  );
+  check(
+    "technology → outline (i18n English naam, warna asal naam)",
+    technologyOutlineKey({ name: "سول ٹیکنالوجی", i18n: { en: { name: "Civil Technology" } } }) === "civil-technology" &&
+      technologyOutlineKey({ name: "Civil Technology" }) === "civil-technology" &&
+      technologyOutlineKey({ name: "Kuch bhi nahi 123" }) === null
+  );
+  const civil = getOutline("civil-technology")!;
+  const civilView = outlineView("civil-technology", "ur")!;
+  check("outline view: Urdu topics, 5 level", civilView.levels.length === 5 && civilView.levels[0].topics.every(hasArabicScript) && civilView.topicCount > 25);
+  const lvl1 = outlineTopicsForLevel(civil, 1);
+  const lvl4 = outlineTopicsForLevel(civil, 4);
+  check(
+    "level 4 = level 4 ke apne + level 1–3 ke tamam topics (English)",
+    lvl1.earlier.length === 0 &&
+      lvl4.current.join("|") === civil.levels[3].en.join("|") &&
+      lvl4.earlier.length === civil.levels.slice(0, 3).reduce((sum, level) => sum + level.en.length, 0)
+  );
+  let seed = 7;
+  const rng = (max: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % max;
+  };
+  const dealt = createTopicDealer(lvl4, rng).deal(23);
+  const fromCurrent = dealt.filter((topic) => lvl4.current.includes(topic)).length;
+  check("topics baantna: ~55% apne level se, baqi pichle levels se", dealt.length === 23 && fromCurrent >= 11 && fromCurrent <= 14, fromCurrent);
+  check("topics baantna: sab topics outline ke andar", dealt.every((topic) => lvl4.current.includes(topic) || lvl4.earlier.includes(topic)));
+  const firstRound = createTopicDealer(lvl4, rng).deal(lvl4.current.length);
+  check("topics baantna: chhote paper mein apne level ka koi topic do dafa nahi", new Set(firstRound.filter((topic) => lvl4.current.includes(topic))).size === firstRound.filter((topic) => lvl4.current.includes(topic)).length);
+  check("level 1: sirf apne topics", createTopicDealer(lvl1, rng).deal(8).every((topic) => lvl1.current.includes(topic)));
+  const outlinePrompt = buildQuestionPrompt({ ...request, outline: lvl4 }, "mcq", { index: 0, total: 1, count: 3, topics: dealt.slice(0, 3) }).user;
+  check(
+    "prompt: outline ke topics + ratta nahi; group / focus wali line nahi",
+    outlinePrompt.includes("COURSE OUTLINE") && dealt.slice(0, 3).every((topic) => outlinePrompt.includes(topic)) && !outlinePrompt.includes("extra weight") && !outlinePrompt.includes("Split the syllabus")
+  );
+  const outlineReview = buildReviewPrompt({ ...request, outline: lvl4 }, "mcq", [{ question: "Q?", options: ["a", "b", "c", "d"], correctIndex: 0 }]).user;
+  check("jaiza: outline se bahar wala sawal rad", outlineReview.includes("outside the course outline") && outlineReview.includes(lvl4.current[0]));
+
+  check(
+    "AI ka JSON: baad mein faltu matn / doosra object ho to pehla mukammal object (string ke andar } bhi theek)",
+    (extractJsonObject('{"mcqs":[{"q":"a } b"}]}\n{"extra":1}') as { mcqs: Array<{ q: string }> }).mcqs[0].q === "a } b" &&
+      (extractJsonObject('Here: {"a":1} note: use {x}') as { a: number }).a === 1
+  );
+
+  // ── Doosri technology mein test ──────────────────────────────────────────────────────────
+  console.log("\n▶ Doosri technology / naya test");
+  check(
+    "test chal raha / jaize mein → kuch nahi badal sakta",
+    examChangeMode("in_progress", "none") === "locked" && examChangeMode("under_review", "none") === "locked" && examChangeMode("ready", "none", false) === "locked"
+  );
+  check("pass / fail ke baad moqe khatam → naya test (nayi fees)", examChangeMode("passed", "passed") === "new" && examChangeMode("payment", "failed") === "new");
+  check("admin ka 'dobara test band' → locked (student khud nahi khol sakta)", examChangeMode("blocked", "failed") === "locked");
+  check("fees se pehle / intezar mein → sirf chunao badle", examChangeMode("payment", "none") === "change" && examChangeMode("ready", "none") === "change" && examChangeMode("waiting_allow", "none") === "change");
+
+  // ── Test ke dauran zaban ──────────────────────────────────────────────────────────────────
+  console.log("\n▶ Test ke dauran zaban badalna");
+  const paperShort = [{ question: "Why does a fuse blow?", expectedAnswer: "Overcurrent heats the element." }];
+  const paperMcqs = [{ question: "Unit of resistance?", options: ["Ohm", "Volt", "Watt", "Amp"], correctIndex: 0 }];
+  const translatePrompt = buildTranslatePrompt(paperShort, paperMcqs, "ur");
+  check("tarjume ka prompt: sawal + options, jawab ki kunji nahi", translatePrompt.user.includes("Why does a fuse blow?") && translatePrompt.user.includes("Watt") && !translatePrompt.user.includes("Overcurrent"));
+  const translated = parseTranslation('{"short":[{"id":"S1","q":"فیوز کیوں اڑتا ہے؟"}],"mcqs":[{"id":"M1","q":"مزاحمت کی اکائی؟","o":["1) اوہم","2) وولٹ","3) واٹ","4) ایمپیئر"]}]}', paperShort, paperMcqs);
+  check("tarjuma parhna: id + options ke number, number hata kar mehfooz", translated.short[0] === "فیوز کیوں اڑتا ہے؟" && translated.mcqs[0].options[0] === "اوہم" && translated.mcqs[0].options.length === 4);
+  let wrongCount = false;
+  try {
+    parseTranslation('{"short":[],"mcqs":[{"q":"x","o":["a","b","c","d"]}]}', paperShort, paperMcqs);
+  } catch {
+    wrongCount = true;
+  }
+  let wrongOptions = false;
+  try {
+    parseTranslation('{"short":[{"q":"x"}],"mcqs":[{"q":"x","o":["a","b","c"]}]}', paperShort, paperMcqs);
+  } catch {
+    wrongOptions = true;
+  }
+  check("tarjuma: ginti / options ghalat → rad", wrongCount && wrongOptions);
+  const mergedPaper = withTranslation(paperShort, paperMcqs, "ur", translated);
+  check(
+    "tarjuma mehfooz: sahih jawab wahi, asal sawal wahi; zaban maujood",
+    mergedPaper.mcqs[0].correctIndex === 0 &&
+      mergedPaper.mcqs[0].question === "Unit of resistance?" &&
+      paperHasLanguage("en", mergedPaper.short, mergedPaper.mcqs, "ur") &&
+      paperHasLanguage("en", mergedPaper.short, mergedPaper.mcqs, "en") &&
+      !paperHasLanguage("en", mergedPaper.short, mergedPaper.mcqs, "ar")
+  );
+  const freqMcqs = [{ question: "Mains frequency in Pakistan?", options: ["50 Hz", "60 Hz", "100 Hz", "25 Hz"], correctIndex: 0 }];
+  const throwsTr = (raw: string, s = paperShort, m: typeof freqMcqs = freqMcqs) => {
+    try {
+      parseTranslation(raw, s, m);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  check(
+    "tarjuma: sawal / options ki tarteeb badli → rad",
+    throwsTr('{"short":[{"id":"S1","q":"x"}],"mcqs":[{"id":"M2","q":"a","o":["1) 50","2) 60","3) 100","4) 25"]}]}') &&
+      throwsTr('{"short":[{"id":"S1","q":"x"}],"mcqs":[{"id":"M1","q":"a","o":["2) 60","1) 50","3) 100","4) 25"]}]}') &&
+      throwsTr('{"short":[{"q":"x"}],"mcqs":[{"q":"a","o":["50","60","100","25"]}]}')
+  );
+  check(
+    "tarjuma: number sahih magar adad doosre option ke (jagah badli) → rad; adad lafzon mein → theek",
+    throwsTr('{"short":[{"id":"S1","q":"x"}],"mcqs":[{"id":"M1","q":"a","o":["1) 25 Hz","2) 50 Hz","3) 60 Hz","4) 100 Hz"]}]}') &&
+      !throwsTr('{"short":[{"id":"S1","q":"x"}],"mcqs":[{"id":"M1","q":"a","o":["1) پچاس","2) ساٹھ","3) سو","4) پچیس"]}]}') &&
+      !throwsTr('{"short":[{"id":"S1","q":"x"}],"mcqs":[{"id":"M1","q":"a","o":["١) ٥٠ ہرٹز","٢) ٦٠ ہرٹز","3. 100 ہرٹز","(4) 25 ہرٹز"]}]}')
+  );
+  check("adad: Arabi hindse / hazar ka comma barabar", numbersIn("١٬٠٠٠ واٹ") === "1000" && numbersIn("1,000 W") === "1000" && numbersIn("٣٫٥ mm") === "3.5");
+  const bigShort = Array.from({ length: 8 }, (_, i) => ({ question: `S${i + 1}`, expectedAnswer: "x" }));
+  const bigMcqs = Array.from({ length: 15 }, (_, i) => ({ question: `Q${i + 1}`, options: ["a", "b", "c", "d"], correctIndex: 0 }));
+  const trChunks = missingChunks(bigShort, bigMcqs, "ar");
+  check(
+    "Level 5 paper: short ek hissa, MCQ 6-6 (asal number wahi)",
+    trChunks.length === 4 && trChunks[0].short.length === 8 && trChunks[2].mcqs.join() === "6,7,8,9,10,11" && buildTranslatePrompt(bigShort, bigMcqs, "ar", trChunks[2]).user.includes("M7. Q7")
+  );
+  const part = parseTranslation(
+    JSON.stringify({ short: [], mcqs: trChunks[2].mcqs.map((i) => ({ id: `M${i + 1}`, q: `ق${i + 1}`, o: ["1) أ", "2) ب", "3) ج", "4) د"] })) }),
+    bigShort,
+    bigMcqs,
+    trChunks[2]
+  );
+  const withUr = bigMcqs.map((m) => ({ ...m, tr: { ur: { question: "u", options: ["1", "2", "3", "4"] } } }));
+  const partial = applyTranslation(bigShort, withUr, "ar", [{ chunk: trChunks[2], paper: part }]);
+  check(
+    "aadha tarjuma: sirf woh hissa jura, doosri zaban mehfooz, zaban abhi nahi dikhti, agli dafa sirf baqi",
+    partial.mcqs[6].tr?.ar?.question === "ق7" &&
+      partial.mcqs[6].tr?.ur?.question === "u" &&
+      partial.mcqs[6].correctIndex === 0 &&
+      !paperHasLanguage("en", partial.short, partial.mcqs, "ar") &&
+      missingChunks(partial.short, partial.mcqs, "ar").flatMap((c) => c.mcqs).join() === "0,1,2,3,4,5,12,13,14"
+  );
+
+  // ── Hifazat ───────────────────────────────────────────────────────────────────────────────
+  console.log("\n▶ Hifazat (CSRF, file ki qisam, ghalat koshishon ki hadd)");
+  const hosts = ["www.kabiliq.com", null];
+  check(
+    "CSRF: doosri website se POST / DELETE rad; apni site, GET aur bina Origin theek",
+    isCrossSiteWrite("POST", "/api/ai-test/payment", "https://evil.example", hosts) &&
+      isCrossSiteWrite("DELETE", "/api/courses/1", "null", hosts) &&
+      !isCrossSiteWrite("POST", "/api/ai-test/payment", "https://www.kabiliq.com", hosts) &&
+      !isCrossSiteWrite("GET", "/api/ai-test/me", "https://evil.example", hosts) &&
+      !isCrossSiteWrite("POST", "/api/cron/x", null, hosts) &&
+      !isCrossSiteWrite("POST", "/ur/register", "https://evil.example", hosts)
+  );
+  const bytesOf = (text: string) => new Uint8Array(Buffer.from(text, "latin1"));
+  check(
+    "slip: asal bytes se qisam — JPG / PNG / WEBP / HEIC / PDF haan",
+    sniffSlip(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]))?.mime === "image/jpeg" &&
+      sniffSlip(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))?.mime === "image/png" &&
+      sniffSlip(bytesOf("RIFF\x00\x00\x00\x00WEBPVP8 "))?.mime === "image/webp" &&
+      sniffSlip(bytesOf("\x00\x00\x00\x18ftypheic\x00\x00"))?.mime === "image/heic" &&
+      sniffSlip(bytesOf("%PDF-1.7\n"))?.mime === "application/pdf"
+  );
+  check(
+    "slip: SVG / HTML / script (chahe naam .jpg ho) → rad",
+    sniffSlip(bytesOf('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')) === null &&
+      sniffSlip(bytesOf("<!doctype html><script>x</script>")) === null &&
+      sniffSlip(new Uint8Array([])) === null &&
+      !SAFE_SLIP_MIMES.has("image/svg+xml")
+  );
+  check(
+    "recording: sirf jaani pehchani video / audio qisam",
+    recordingMime("video/webm;codecs=vp9,opus") === "video/webm" && recordingMime("video/mp4") === "video/mp4" && recordingMime("text/html") === "video/webm" && recordingMime("video/../html") === "video/webm"
+  );
+  const rlKeys = ["test:email:a", "test:ip:1"];
+  clearAttempts(rlKeys);
+  const t0 = 1_000_000;
+  for (let index = 0; index < 5; index += 1) recordAttempt(rlKeys, 60_000, t0);
+  check(
+    "hadd: 5 ghalat koshishon ke baad ruk jao, waqt guzarne par phir ijazat",
+    rateLimitWait([{ key: rlKeys[0], limit: 5 }], t0 + 1000) === 59 &&
+      rateLimitWait([{ key: rlKeys[0], limit: 6 }], t0 + 1000) === 0 &&
+      rateLimitWait([{ key: rlKeys[0], limit: 5 }], t0 + 61_000) === 0
+  );
+  clearAttempts([rlKeys[0]]);
+  check("hadd: sahih login par email ki ginti saaf (IP ki baqi)", rateLimitWait([{ key: rlKeys[0], limit: 1 }], t0) === 0 && rateLimitWait([{ key: rlKeys[1], limit: 5 }], t0) > 0);
+  check(
+    "domain check: IP address / localhost / andar ke naam par server request nahi",
+    !isPublicDomainName("169.254.169.254") && !isPublicDomainName("127.0.0.1") && !isPublicDomainName("api.localhost") && !isPublicDomainName("db.internal") && isPublicDomainName("www.kabiliq.com")
+  );
+  const relKey = "test:release";
+  clearAttempts([relKey]);
+  recordAttempt([relKey], 60_000, t0);
+  recordAttempt([relKey], 60_000, t0);
+  releaseAttempt([relKey]);
+  check(
+    "hadd: sahih nikli koshish wapas (ginti ek kam)",
+    rateLimitWait([{ key: relKey, limit: 1 }], t0 + 1000) > 0 && rateLimitWait([{ key: relKey, limit: 2 }], t0 + 1000) === 0
+  );
+  releaseAttempt([relKey]);
+  releaseAttempt([relKey]);
+  recordAttempt([relKey], 60_000, t0);
+  check(
+    "hadd: wapsi zero se neeche nahi jati (phir ek koshish = ginti 1)",
+    rateLimitWait([{ key: relKey, limit: 1 }], t0 + 1000) > 0 && rateLimitWait([{ key: relKey, limit: 2 }], t0 + 1000) === 0
+  );
+  const tp = 5_000_000;
+  recordAttempt(["prune:first"], 3_600_000, tp);
+  for (let index = 0; index < 20_000; index += 1) recordAttempt([`prune:${index}`], 3_600_000, tp);
+  recordAttempt(["prune:last"], 3_600_000, tp);
+  check(
+    "hadd: memory bhar jaye to sirf purani aadhi chabiyan hatti hain (sab ki ginti saaf nahi)",
+    rateLimitWait([{ key: "prune:first", limit: 1 }], tp) === 0 &&
+      rateLimitWait([{ key: "prune:15000", limit: 1 }], tp) > 0 &&
+      rateLimitWait([{ key: "prune:19999", limit: 1 }], tp) > 0 &&
+      rateLimitWait([{ key: "prune:last", limit: 1 }], tp) > 0
+  );
+  check(
+    "domain check: 0x / hindson wale IP roop (0x7f.0.0.1, 2130706433, 10.0.0.1) bhi rad",
+    !isPublicDomainName("0x7f.0.0.1") && !isPublicDomainName("2130706433") && !isPublicDomainName("10.0.0.1") && !isPublicDomainName("app.0x7f.example.com") && !isPublicDomainName("")
+  );
+  check(
+    "domain check: asal domain theek (kabiliq.com, vercel.app)",
+    isPublicDomainName("kabiliq.com") && isPublicDomainName("www.kabiliq.com") && isPublicDomainName("test-your-skill.vercel.app")
   );
 
   console.log(`\n${passed} passed, ${failed} failed\n`);

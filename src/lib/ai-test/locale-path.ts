@@ -22,10 +22,19 @@ export const PORTAL_GEO_LOCALE_HEADER = "x-kq-geo-lang";
 // Search engine mein aane wale pages (portal ke andar ka raasta) — sitemap, hreflang aur
 // middleware ka "noindex" isi list se. Baqi (login, register, dashboard, test, verify ke
 // natije) index nahi hote.
-export const PORTAL_INDEXABLE_PATHS = ["/", "/programs", "/certificate", "/guidelines", "/faq", "/verify", "/privacy"] as const;
+export const PORTAL_INDEXABLE_PATHS = ["/", "/programs", "/outline", "/certificate", "/guidelines", "/faq", "/verify", "/privacy"] as const;
+
+// Har course ka outline page ("/outline/civil-technology") bhi index hota hai (sitemap mein alag se).
+const OUTLINE_PAGE = /^\/outline\/[a-z0-9-]{1,120}$/;
 
 export function isPortalIndexablePath(path: string): boolean {
-  return (PORTAL_INDEXABLE_PATHS as readonly string[]).includes(path || "/");
+  const rest = path || "/";
+  return (PORTAL_INDEXABLE_PATHS as readonly string[]).includes(rest) || OUTLINE_PAGE.test(rest);
+}
+
+// Outline page ka andar ka raasta.
+export function outlinePath(key: string): string {
+  return `/outline/${key}`;
 }
 
 export function isPortalLocale(value: unknown): value is PortalLocale {

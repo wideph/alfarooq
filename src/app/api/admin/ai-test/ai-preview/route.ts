@@ -6,6 +6,7 @@ import { getLevel, parseLevel } from "@/lib/ai-test/levels";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
 import { parseLocale } from "@/lib/ai-test/i18n";
 import { TEST_LANGUAGE_TO_QUESTION } from "@/lib/ai-test/texts";
+import { getOutline, outlineTopicsForLevel, technologyOutlineKey } from "@/lib/ai-test/outlines";
 
 export const preferredRegion = ["sin1"];
 export const maxDuration = 60;
@@ -23,12 +24,17 @@ export async function POST(request: Request) {
     if (!technology) return jsonError("Technology chunein");
     const [settings, level] = await Promise.all([getResolvedAiTestSettings(), getLevel(parseLevel(body.level) ?? 1)]);
     const language = parseLocale(body.language);
+    // Asal test jaisa: course outline ho to usi ke level 1…L ke topics se.
+    const outlineKey = technologyOutlineKey(technology);
+    const outlineEntry = outlineKey ? getOutline(outlineKey) : null;
+    const outline = outlineEntry ? outlineTopicsForLevel(outlineEntry, level.level) : undefined;
     const started = Date.now();
     const generated = await generateTestQuestions(
       {
         diplomaName: technology.diplomaType.name,
         technologyName: technology.name,
-        topics: technology.aiTopics,
+        topics: outline ? undefined : technology.aiTopics,
+        outline,
         language: TEST_LANGUAGE_TO_QUESTION[language],
         level: level.level,
         difficulty: level.difficulty,

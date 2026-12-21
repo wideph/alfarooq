@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus,
   BookOpen,
@@ -25,6 +25,7 @@ import {
   loadAdminSession,
 } from "@/lib/admin-session-client";
 import { isOfficeRole } from "@/lib/office/permissions";
+import { refreshAdminCounts, useAdminCounts, useCountChange } from "@/lib/admin-counts-client";
 
 interface Course {
   id: string;
@@ -86,6 +87,17 @@ function formatDateTime(value: string) {
     minute: "2-digit",
     second: "2-digit",
   }).format(new Date(value));
+}
+
+// URL ka ?course=…&question=… (bell ki notification) — badle to course kholo. Suspense ke andar (useSearchParams).
+function CourseLinkWatcher({ onLink }: { onLink: (course: string, question: string) => void }) {
+  const params = useSearchParams();
+  const course = params.get("course") || "";
+  const question = params.get("question") || "";
+  useEffect(() => {
+    if (course) onLink(course, question);
+  }, [course, question, onLink]);
+  return null;
 }
 
 export default function AdminDashboard() {
@@ -175,6 +187,56 @@ export default function AdminDashboard() {
     checkAuth();
   }, [checkAuth]);
 
+  // Har course ke pending sawal (user + bot) ka number — nav wali hi ginti (ek hi poll, 20 second).
+  const canSeeUserQuestions =
+    admin?.role === "admin" ||
+    Boolean(admin?.permissions?.some((permission) => permission === "userQuestions:read" || permission === "userQuestions:write"));
+  const adminCounts = useAdminCounts(canSeeUserQuestions);
+  const pendingByCourse = adminCounts?.courses?.byCourse ?? {};
+
+  // Notification (bell) se aaye (?course=…&question=…): wo course khul jaye aur sawal nazar mein aaye — isi page
+  // par hote hue bhi (CourseLinkWatcher URL dekhta hai).
+  const [pendingLink, setPendingLink] = useState<{ course: string; question: string } | null>(null);
+  const scrollTargetRef = useRef("");
+  const onCourseLink = useCallback((course: string, question: string) => setPendingLink({ course, question }), []);
+  useEffect(() => {
+    if (!pendingLink || courses.length === 0) return;
+    setPendingLink(null);
+    if (!courses.some((item) => item.id === pendingLink.course)) return;
+    scrollTargetRef.current = pendingLink.question;
+    void loadCourseDetail(pendingLink.course);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadCourseDetail har render naya; link + courses kaafi
+  }, [pendingLink, courses]);
+  useEffect(() => {
+    const question = scrollTargetRef.current;
+    if (!question || !courseDetail) return;
+    scrollTargetRef.current = "";
+    window.setTimeout(() => {
+      document.getElementById(`uq-${question}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 50);
+  }, [courseDetail]);
+
+  // Khule course mein naya sawal aaye (number badle) to us ke sawal chupke se taaza.
+  const selectedPending = selectedCourse ? pendingByCourse[selectedCourse] ?? 0 : undefined;
+  const selectedCourseRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedCourseRef.current = selectedCourse;
+  }, [selectedCourse]);
+  const refreshSelectedQuestions = useCallback(async () => {
+    const courseId = selectedCourseRef.current;
+    if (!courseId) return;
+    try {
+      const res = await fetch(`/api/courses/${courseId}?admin=true`);
+      if (!res.ok) return;
+      const data = (await res.json()) as { userQuestions?: UserQuestion[] };
+      if (selectedCourseRef.current !== courseId || !Array.isArray(data.userQuestions)) return;
+      setCourseDetail((prev) => (prev ? { ...prev, userQuestions: data.userQuestions as UserQuestion[] } : prev));
+    } catch {
+      // network — agli dafa
+    }
+  }, []);
+  useCountChange(selectedPending, refreshSelectedQuestions);
+
   async function loadCourseDetail(courseId: string) {
     setSelectedCourse(courseId);
     const res = await fetch(`/api/courses/${courseId}?admin=true`);
@@ -249,6 +311,8 @@ export default function AdminDashboard() {
     if (res.ok) {
       const updated = (await res.json()) as UserQuestion;
       setMessage("User ka sawal answer ho gaya aur frontend par show hoga!");
+      // Course aur nav ka number foran kam.
+      void refreshAdminCounts();
       setUserAnswerForm((prev) => {
         const next = { ...prev };
         delete next[questionId];
@@ -284,6 +348,7 @@ export default function AdminDashboard() {
 
     if (res.ok) {
       setMessage("User question delete ho gaya");
+      void refreshAdminCounts();
       if (editingAnsweredUser?.id === questionId) {
         setEditingAnsweredUser(null);
         setAnsweredUserEditForm({ question: "", answer: "", order: "1" });
@@ -396,6 +461,7 @@ export default function AdminDashboard() {
     const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
     if (res.ok) {
       setMessage("Course delete ho gaya");
+      void refreshAdminCounts();
       if (selectedCourse === id) {
         setSelectedCourse(null);
         setCourseDetail(null);
@@ -594,6 +660,9 @@ export default function AdminDashboard() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Toast toast={toast} onClose={() => setToast(null)} />
+        <Suspense fallback={null}>
+          <CourseLinkWatcher onLink={onCourseLink} />
+        </Suspense>
 
         {hasAny([
           "courses:read",
@@ -654,6 +723,14 @@ export default function AdminDashboard() {
                               #{course.order}
                             </span>
                             <p className="font-semibold text-slate-800 truncate">{course.title}</p>
+                            {(pendingByCourse[course.id] ?? 0) > 0 && (
+                              <span
+                                title="Jawab ke muntazir sawal"
+                                className="shrink-0 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-amber-950"
+                              >
+                                {pendingByCourse[course.id] > 99 ? "99+" : pendingByCourse[course.id]}
+                              </span>
+                            )}
                           </div>
                           <div className="flex gap-3 mt-1 text-xs text-slate-400">
                             <span>{course._count.samples} samples</span>
@@ -795,6 +872,9 @@ export default function AdminDashboard() {
                     <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-4">
                       <MessageCircle className="w-5 h-5 text-amber-600" />
                       User ke Sawal (Pending)
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-amber-950">
+                        {courseDetail.userQuestions.filter((q) => q.status === "pending").length}
+                      </span>
                     </h3>
                     <div className="space-y-4">
                       {courseDetail.userQuestions
@@ -802,7 +882,8 @@ export default function AdminDashboard() {
                         .map((q) => (
                           <div
                             key={q.id}
-                            className="p-4 rounded-xl bg-white border border-amber-100"
+                            id={`uq-${q.id}`}
+                            className="p-4 rounded-xl bg-white border border-amber-100 scroll-mt-24"
                           >
                             <div className="mb-2 flex flex-wrap items-center gap-2">
                               {q.source === "bot" && (

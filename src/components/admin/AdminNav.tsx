@@ -27,6 +27,8 @@ import NotificationBell, {
 } from "@/components/office/NotificationBell";
 import ScrollableNavStrip from "@/components/ui/ScrollableNavStrip";
 import { officeNavLocation } from "@/lib/office/case-nav";
+import type { AdminCounts } from "@/lib/admin-alerts";
+import { useAdminCounts } from "@/lib/admin-counts-client";
 
 export type { AdminPermission };
 
@@ -51,6 +53,8 @@ const navItems: Array<{
   permissions: AdminPermission[];
   // §W11.7: office nav-counts se amber bubble (sirf office destinations).
   countKey?: "cases" | "payments" | "remarks";
+  // Admin ke apne number (/api/admin/nav-counts): courses ke pending sawal, Kabiliq payment + review.
+  adminCountKey?: "courses" | "kabiliq";
 }> = [
   {
     href: "/admin",
@@ -66,6 +70,7 @@ const navItems: Array<{
       "userQuestions:read",
       "userQuestions:write",
     ],
+    adminCountKey: "courses",
   },
   {
     href: "/admin/settings",
@@ -95,6 +100,7 @@ const navItems: Array<{
     label: "Kabiliq Test",
     icon: ClipboardCheck,
     permissions: ["aiTest:read", "aiTest:write"],
+    adminCountKey: "kabiliq",
   },
   {
     href: "/admin/sub-admins",
@@ -149,16 +155,24 @@ const navItems: Array<{
 
 type NavItem = (typeof navItems)[number];
 
+function adminCount(counts: AdminCounts | null, key: NavItem["adminCountKey"]): number | null {
+  if (!counts || !key) return null;
+  if (key === "courses") return counts.courses?.pending ?? null;
+  return counts.kabiliq ? counts.kabiliq.payments + counts.kabiliq.reviews : null;
+}
+
 function NavLinkList({
   items,
   navPath,
   officeUser,
   counts,
+  adminCounts,
 }: {
   items: NavItem[];
   navPath: string;
   officeUser: boolean;
   counts: OfficeNavCounts | null;
+  adminCounts: AdminCounts | null;
 }) {
   return (
     <>
@@ -181,7 +195,11 @@ function NavLinkList({
           >
             <Icon className="h-4 w-4" />
             <span className="hidden md:inline">{item.label}</span>
-            {officeUser && <NavCountBubble count={item.countKey ? counts?.[item.countKey] : null} />}
+            {item.adminCountKey ? (
+              <NavCountBubble count={adminCount(adminCounts, item.adminCountKey)} />
+            ) : (
+              officeUser && <NavCountBubble count={item.countKey ? counts?.[item.countKey] : null} />
+            )}
           </Link>
         );
       })}
@@ -210,6 +228,10 @@ export default function AdminNav({
   // dekh sakte hain (warna nav-counts/notifications 403 dete).
   const officeUser = adminCanAny(admin, ["office:cases:read"]);
   const counts = useOfficeNavCounts(officeUser);
+  // Courses / Kabiliq ke number har us admin ke liye jo wo tab dekh sakta hai (office ho ya na ho).
+  const adminCounts = useAdminCounts(
+    adminCanAny(admin, ["userQuestions:read", "userQuestions:write", "aiTest:read", "aiTest:write"])
+  );
 
   // §W12.2 — 3-zone header: LEFT brand (shrink-0) | CENTER nav links (min-w-0
   // flex-1, hidden-scrollbar horizontal scroll) | RIGHT actions (shrink-0).
@@ -228,9 +250,17 @@ export default function AdminNav({
               ‹ › buttons, mouse wheel, khula page nazar mein. */}
           <ScrollableNavStrip label="Admin navigation">
             <Suspense
-              fallback={<NavLinkList items={visibleItems} navPath={pathname} officeUser={officeUser} counts={counts} />}
+              fallback={
+                <NavLinkList
+                  items={visibleItems}
+                  navPath={pathname}
+                  officeUser={officeUser}
+                  counts={counts}
+                  adminCounts={adminCounts}
+                />
+              }
             >
-              <NavLinksWithOrigin items={visibleItems} officeUser={officeUser} counts={counts} />
+              <NavLinksWithOrigin items={visibleItems} officeUser={officeUser} counts={counts} adminCounts={adminCounts} />
             </Suspense>
           </ScrollableNavStrip>
 

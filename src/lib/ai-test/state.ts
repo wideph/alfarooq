@@ -102,6 +102,21 @@ export function computeDashboardState(input: {
   return { ...base, stage: "payment", isRetake: failed };
 }
 
+// Student apna agla imtihan (technology / level / zaban) badal sakta hai?
+//   change — test se pehle (ya fail ke baad dobara moqe par): sirf chunao, fees wahi.
+//   new    — pass ke baad, ya fail ke baad moqe khatam: naya test, nayi fees (pichla natija mehfooz).
+//   locked — jari test, review, account band, ya admin ne "dobara test band" kiya (sirf admin hi kholta hai —
+//            warna student nayi fees de kar admin ka faisla, maslan naqal par, khud hi khatam kar deta).
+export type ExamChangeMode = "change" | "new" | "locked";
+
+export function examChangeMode(stage: DashboardStage, resultStatus: string, isActive = true): ExamChangeMode {
+  if (!isActive) return "locked";
+  if (stage === "in_progress" || stage === "under_review" || stage === "blocked") return "locked";
+  if (stage === "passed") return "new";
+  if (resultStatus === "failed" && stage === "payment") return "new";
+  return "change";
+}
+
 // MCQ score: sahih jawab ginti. answers[i] = chuna hua index ya null.
 export function scoreMcqs(
   mcqs: Array<{ correctIndex: number }>,

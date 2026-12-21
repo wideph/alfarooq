@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendVisitorSignal } from "@/lib/ad-signals";
+import { clientIp, rateLimitWait, recordAttempt } from "@/lib/rate-limit";
 import {
   canonicalizeTrackedUrl,
   findBlockedVisitorByIp,
@@ -34,7 +35,18 @@ function chooseReferrer(current: string | null | undefined, incoming: string | n
   return referrerRank(incoming) > referrerRank(current) ? incoming : current || incoming;
 }
 
+// Har IP se 10 minute mein zyada se zyada 120 track — warna script naye visitorKey bhej kar DB aur
+// Meta / Google / TikTok ke data mein bhar sakti. (Mobile network par kai log ek IP par — is liye hadd khuli.)
+const TRACK_IP_LIMIT = 120;
+const TRACK_WINDOW_MS = 10 * 60 * 1000;
+
 export async function POST(request: NextRequest) {
+  const limitKey = `track:ip:${clientIp(request)}`;
+  if (rateLimitWait([{ key: limitKey, limit: TRACK_IP_LIMIT }]) > 0) {
+    return NextResponse.json({ ok: false }, { status: 429 });
+  }
+  recordAttempt([limitKey], TRACK_WINDOW_MS);
+
   try {
     const body = await request.json();
     const visitorKey = clean(body.visitorKey);
@@ -124,7 +136,8 @@ export async function POST(request: NextRequest) {
       status: visitor.status,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Visitor track fail";
-    return NextResponse.json({ error: message }, { status: 500 });
+    // Asal ghalti sirf server log mein — public ko database ki tafseel nahi.
+    console.error("[visitors/track]", error);
+    return NextResponse.json({ error: "Visitor track nahi ho saka" }, { status: 500 });
   }
 }

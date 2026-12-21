@@ -295,3 +295,47 @@ Owner: "bbte.edu.pk ke courses mein se tamam categories aur un ki technologies a
   apne `event` mein dena kaafi nahi. Badlein to browser ke network mein `g/collect` ke `dl` / `dp` / `dr` dekh lein.
 - Account banate waqt Google ke saath ghair zaroori data sharing (modeling, recommendations, technical support) band rakhi.
 - Privacy page ka cookies wala jumla ab khud Analytics wala hai (`privacy.analytics`).
+
+## 9. 2026-12-22: course outlines, doosra shoba, hifazat
+
+### 9.1 Course outline pages (index hote hain)
+
+- `/outline` (tamam outlines: talash + programs ki fehrist) aur `/outline/<key>` (misal `/ur/outline/civil-technology`) —
+  `PORTAL_INDEXABLE_PATHS` mein `/outline`, aur `isPortalIndexablePath` `^/outline/[a-z0-9-]{1,120}$` ko bhi index manta hai.
+- Sitemap: 8 pages + har **chalu** shobe ka outline (ek key ek dafa) × 3 zabanen (live par ~285 × 3), priority 0.5.
+- Outline page: sar mein shoba, program, field; "Register for this field" (`/guidelines?trade=<id>`, nofollow) / login ho to
+  account; baen taraf (lg) "test hamesha isi outline se" + teen nuqte (random sawal, ratta nahi, har level pichle levels
+  samait) + levels ki chhalang; daen 5 level card (rangeen hindsa — `levelTone`, level ka naam admin wala, "naye topics"
+  ginti, level 2 se sunehri patti "Level 1 … N-1 ke tamam topics bhi shamil"). JSON-LD: `BreadcrumbList` + `LearningResource`
+  (har level `hasPart`, topics `teaches`) — `Course` nahi (Google ke "Course info" ke liye `offers` / `hasCourseInstance`
+  zaroori, warna Search Console mein ghalati).
+- Jo shoba chalu nahi (ya key ghalat) → 404 + noindex. `/outline?trade=<id>` → usi shobe ke outline par redirect
+  (talash, register form ka "outline dekhein", dashboard).
+- Links: `/programs` ke chips ab outline par (sab ke liye); home (programs + levels), footer, hidayat (chuna shoba ho to
+  usi ka outline), register form (chune shobe ka outline — naye tab mein), dashboard ka chunao. FAQ mein 2 naye sawal
+  ("test mein kya aata hai", "doosre shobe mein test").
+
+### 9.2 Hifazati headers (poori site, `next.config.ts`)
+
+`X-Frame-Options: SAMEORIGIN`, CSP `frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`
+(script / style par pabandi nahi — JSON-LD, Analytics aur Next ke inline scripts chalte rehte hain), `nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin` (apni site ke andar poora Referer — `localeFromReferer` theek),
+`Strict-Transport-Security: max-age=63072000`, `Permissions-Policy: camera=(self), microphone=(self)…` (test ka camera chalta
+hai, doosri site ke iframe mein nahi).
+
+### 9.3 Hifazat ka doosra daur (agents ka jaiza, wahi din)
+
+- **Admin ikhtiyarat** (`api/admin/users`): sub-admin sirf woh ikhtiyar de sakta hai jo khud us ke paas hai (office wale
+  kabhi nahi), apna role / ikhtiyar khud nahi badal sakta, apne se bare ikhtiyar wale ko edit / delete / password reset nahi.
+- **JWT** (`src/lib/jwt-secret.ts`): Vercel par `JWT_SECRET` na ho to session banta / khulta hi nahi (pehle "fallback"
+  secret se koi bhi admin token bana sakta tha); sirf HS256.
+- **Draft course** ke sawal / samples sirf admin ko (`courses/[id]/questions`, `samples`); `visitors/track` par IP ki hadd
+  (120 / 10 min) aur khaam error nahi; bot ki andar wali hidayat (`botSystemNote`) public page / API mein nahi.
+- **Ghalat koshishon ki hadd**: koshish check ke foran baad ginti (beech mein `await` nahi — ek saath 500 request bhi hadd
+  mein), kamyabi par `releaseAttempt`; memory bhare to sirf purani aadhi chabiyan hatti hain; mobile network (CGNAT) ke
+  liye IP ki hadd ~3× (student login IP 60, register 40, bot chat IP 90 + visitor 30, course sawal 30); student login
+  ka email 160 huroof tak.
+- **Domain check**: `0x…` / adad wale aakhri hisse rad, redirect khud follow nahi (sirf apne domain / www / https).
+- **Next.js 15.5.31** (critical advisory ka hal). pdf.js ki advisory sirf viewer ki scripting par — hum sirf canvas par
+  page banate hain, is liye asar nahi; agla bara version (6.x) baad mein.
+- `.gitignore`: har `.env*` (sirf `.env.example` commit).

@@ -54,6 +54,7 @@ const medicalId = r.data.diploma?.id;
 ok("medical diploma add (shoba i18n ke andar)", r.status === 200 && r.data.diploma?.i18n?.field === "medical" && r.data.diploma?.i18n?.ur?.name === "نرسنگ (e2e)", r.data);
 r = await call(admin, "POST", "/api/admin/ai-test/technologies", { diplomaTypeId: medicalId, name: "Nursing Assistant" });
 ok("medical diploma ki technology", r.status === 200, r.data);
+const medicalTechId = r.data.technology?.id;
 r = await call(admin, "PATCH", `/api/admin/ai-test/diplomas/${medicalId}`, { i18n: { en: { name: "Nursing (e2e, en)" } } });
 ok("naam ka tarjuma badla → shoba medical hi", r.data.diploma?.i18n?.field === "medical" && r.data.diploma?.i18n?.en?.name === "Nursing (e2e, en)" && r.data.diploma?.i18n?.ur?.name === "نرسنگ (e2e)", r.data);
 r = await call(admin, "PATCH", `/api/admin/ai-test/diplomas/${medicalId}`, { field: "x" });
@@ -148,8 +149,8 @@ ok("/en (Pakistan se bhi): English home, canonical /en, index, redirect nahi", r
 ok("/en: title English", /<title>Kabiliq — Prove Your Skills Online, Earn a Verified Certificate<\/title>/.test(r.data), r.data.match(/<title>[^<]*<\/title>/)?.[0]);
 r = await call(jar(), "GET", "/en/faq", undefined, { base: DOMAIN_BASE });
 ok(
-  "/en/faq: tamam 10 sawal + FAQPage + BreadcrumbList + index",
-  r.status === 200 && (r.data.match(/"@type":"Question"/g) || []).length === 10 && r.data.includes('"@type":"BreadcrumbList"') && r.data.includes("medical certificate a licence") && !r.res.headers.get("x-robots-tag"),
+  "/en/faq: tamam 12 sawal (outline + doosra shoba bhi) + FAQPage + BreadcrumbList + index",
+  r.status === 200 && (r.data.match(/"@type":"Question"/g) || []).length === 12 && r.data.includes("What does the test cover?") && r.data.includes('"@type":"BreadcrumbList"') && r.data.includes("medical certificate a licence") && !r.res.headers.get("x-robots-tag"),
   r.status
 );
 r = await call(jar(), "GET", "/ur/programs", undefined, { base: DOMAIN_BASE });
@@ -159,8 +160,8 @@ ok(
   r.status
 );
 ok(
-  "/ur/programs: har technology ka naam HTML mein + us se registration ka link (?trade=)",
-  r.data.includes("کمپیوٹر انفارمیشن ٹیکنالوجی") && r.data.includes(`href="/ur/guidelines?trade=${techId}"`),
+  "/ur/programs: har technology ka naam HTML mein; outline wali → us ka course outline, baqi → registration (?trade=)",
+  r.data.includes("کمپیوٹر انفارمیشن ٹیکنالوجی") && r.data.includes('href="/ur/outline/computer-information-technology"') && r.data.includes(`href="/ur/guidelines?trade=${medicalTechId}"`),
   r.status
 );
 // "Apna shoba talash karein": fehrist ka API (zaban address mein) + chuna hua shoba hidayat → register tak.
@@ -189,10 +190,52 @@ r = await call(jar(), "GET", "/robots.txt", undefined, { base: DOMAIN_BASE });
 ok("robots.txt (portal ki apni) + sitemap ka pata", r.status === 200 && r.data.includes("Disallow: /api/") && /Sitemap: http:\/\/127\.0\.0\.1:\d+\/sitemap\.xml/.test(r.data) && !r.data.includes("/admin"), r.data);
 r = await call(jar(), "GET", "/sitemap.xml", undefined, { base: DOMAIN_BASE });
 ok(
-  "sitemap.xml: 7 pages × 3 zabanen + hreflang",
-  r.status === 200 && (r.data.match(/<url>/g) || []).length === 21 && r.data.includes("/ar/verify</loc>") && r.data.includes("/ur/programs</loc>") && r.data.includes("/en/faq</loc>") && r.data.includes('hreflang="x-default"'),
+  "sitemap.xml: (8 pages + 1 course outline) × 3 zabanen + hreflang",
+  r.status === 200 && (r.data.match(/<url>/g) || []).length === 27 && r.data.includes("/en/outline/computer-information-technology</loc>") && r.data.includes("/ur/outline</loc>") && r.data.includes("/ar/verify</loc>") && r.data.includes("/ur/programs</loc>") && r.data.includes("/en/faq</loc>") && r.data.includes('hreflang="x-default"'),
   (r.data.match(/<loc>[^<]*<\/loc>/g) || []).join(" ")
 );
+console.log("\n▶ Course outline pages");
+r = await call(jar(), "GET", "/ur/outline/computer-information-technology", undefined, { base: DOMAIN_BASE });
+ok(
+  "/ur/outline/…: 200, index, canonical, 5 level, 'test isi outline se', level 2 / 3 mein pichle levels shamil",
+  r.status === 200 &&
+    !r.res.headers.get("x-robots-tag") &&
+    /<link rel="canonical" href="[^"]*\/ur\/outline\/computer-information-technology"/.test(r.data) &&
+    [1, 2, 3, 4, 5].every((n) => r.data.includes(`id="level-${n}"`)) &&
+    r.data.includes("آپ کا ٹیسٹ ہمیشہ اسی آؤٹ لائن سے ہو گا") &&
+    r.data.includes("اس میں لیول 1 کے تمام ٹاپکس بھی شامل ہیں") &&
+    r.data.includes("اس میں لیول 1 تا 4 کے تمام ٹاپکس بھی شامل ہیں"),
+  r.status
+);
+ok("outline page: register ka link (?trade=) + LearningResource + BreadcrumbList JSON-LD", r.data.includes(`href="/ur/guidelines?trade=${techId}"`) && r.data.includes('"@type":"LearningResource"') && r.data.includes('"@type":"BreadcrumbList"'));
+r = await call(jar(), "GET", "/en/outline/computer-information-technology", undefined, { base: DOMAIN_BASE });
+ok("/en/outline/…: English topics + title", r.status === 200 && r.data.includes("Also includes all the topics of Level 1") && /<title>Computer Information Technology — Course Outline, Levels 1–5 · Kabiliq<\/title>/.test(r.data), r.data.match(/<title>[^<]*<\/title>/)?.[0]);
+r = await call(jar(), "GET", "/en/outline/civil-technology", undefined, { base: DOMAIN_BASE });
+ok("outline jis ka shoba chalu nahi → 404", r.status === 404, r.status);
+r = await call(jar(), "GET", "/en/outline/NOT_A_KEY", undefined, { base: DOMAIN_BASE });
+ok("ghalat outline address → 404 + noindex", r.status === 404 && Boolean(r.res.headers.get("x-robots-tag")), r.status);
+r = await call(jar(), "GET", `/en/outline?trade=${techId}`, undefined, { base: DOMAIN_BASE });
+ok("/en/outline?trade=… → usi shobe ka outline (redirect)", [303, 307, 308].includes(r.status) && where(r.res) === "/en/outline/computer-information-technology", `${r.status} ${where(r.res)}`);
+r = await call(jar(), "GET", "/ar/outline", undefined, { base: DOMAIN_BASE });
+ok("/ar/outline: tamam outlines ki fehrist, index", r.status === 200 && r.data.includes('href="/ar/outline/computer-information-technology"') && !r.res.headers.get("x-robots-tag"), r.status);
+r = await call(jar(), "GET", "/ur", undefined, { base: DOMAIN_BASE });
+ok("home + footer par course outlines ka link", r.data.includes('href="/ur/outline"'));
+
+console.log("\n▶ Hifazat");
+ok(
+  "hifazati headers: X-Frame-Options, nosniff, Referrer-Policy, frame-ancestors, camera sirf apni site",
+  r.res.headers.get("x-frame-options") === "SAMEORIGIN" &&
+    r.res.headers.get("x-content-type-options") === "nosniff" &&
+    Boolean(r.res.headers.get("referrer-policy")) &&
+    (r.res.headers.get("content-security-policy") || "").includes("frame-ancestors 'self'") &&
+    (r.res.headers.get("permissions-policy") || "").includes("camera=(self)"),
+  Object.fromEntries(r.res.headers)
+);
+r = await call(jar(), "POST", "/api/ai-test/auth/login", { email: "x@y.z", password: "abc" }, { headers: { origin: "https://evil.example" } });
+ok("doosri website se POST (CSRF) → 403", r.status === 403, r.status);
+r = await call(jar(), "GET", "/api/courses?admin=true");
+ok("/api/courses?admin=true kabhi CDN cache nahi", (r.res.headers.get("cache-control") || "").includes("no-store"), r.res.headers.get("cache-control"));
+
 r = await call(jar(), "GET", "/og-image.png", undefined, { base: DOMAIN_BASE, raw: true });
 ok("share image PNG (1200×630)", r.status === 200 && (r.res.headers.get("content-type") || "").includes("image/png") && r.data[1] === 0x50 && r.data.length > 20000, r.status);
 r = await call(jar(), "GET", "/icon/180", undefined, { base: DOMAIN_BASE, raw: true });
@@ -257,12 +300,25 @@ r = await call(student, "POST", "/api/ai-test/me/level", { level: 2 });
 ok("level wapas 2 (zaban wahi ar)", r.status === 200 && r.data.testLanguage === "ar", r.data);
 r = await call(student, "POST", "/api/ai-test/attempt/start");
 ok("payment se pehle test start → 409", r.status === 409, r.status);
+r = await call(student, "GET", "/api/ai-test/me");
+ok("fees se pehle: shoba / level / zaban badal sakta (exam.mode change)", r.data.exam?.mode === "change" && r.data.exam?.technologyId === techId, r.data.exam);
+r = await call(student, "POST", "/api/ai-test/me/exam", { technologyId: medicalTechId, level: 2, testLanguage: "ar" });
+ok("doosra shoba chuna (Nursing Assistant)", r.status === 200 && r.data.mode === "change", r.data);
+r = await call(student, "GET", "/api/ai-test/me");
+ok("me → naya shoba + program", r.data.exam?.technologyId === medicalTechId && r.data.student.technologyName === "Nursing Assistant", r.data.student);
+r = await call(student, "POST", "/api/ai-test/me/exam", { technologyId: "nahi-hai", level: 2, testLanguage: "ar" });
+ok("ghalat shoba → 400", r.status === 400, r.data);
+r = await call(student, "POST", "/api/ai-test/me/exam", { technologyId: techId, level: 2, testLanguage: "ar" });
+ok("wapas Computer Information Technology", r.status === 200, r.data);
 
 console.log("\n▶ Payment: slip + discount + reject");
 r = await call(student, "POST", "/api/ai-test/discount", { code: "half" });
 ok("HALF → 500 baqi", r.data.amountDue === 500, r.data);
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
-let form = new FormData(); form.set("code", "HALF"); form.set("slip", new Blob([png], { type: "image/png" }), "slip.png");
+let form = new FormData(); form.set("slip", new Blob([Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')], { type: "image/png" }), "slip.png");
+r = await call(student, "POST", "/api/ai-test/payment", form);
+ok("script wali SVG slip (naam / type .png) → rad (asal bytes se jaanch)", r.status === 400, r.data);
+form = new FormData(); form.set("code", "HALF"); form.set("slip", new Blob([png], { type: "image/png" }), "slip.png");
 r = await call(student, "POST", "/api/ai-test/payment", form);
 ok("slip jama (50% code)", r.status === 200 && r.data.autoApproved === false, r.data);
 r = await call(student, "GET", "/api/ai-test/me");
@@ -295,6 +351,21 @@ ok(`AI sawal bane — level 2 ki tadaad 2 + 4 (${(aiMs / 1000).toFixed(1)}s)`, r
 ok("student ko sahih jawab / expected answer NAHI gaya", !JSON.stringify(r.data).includes("correctIndex") && !JSON.stringify(r.data).includes("expectedAnswer"));
 ok("sawal Arabic (Arabic huroof) mein", att && ARABIC_SCRIPT.test(att.shortQuestions[0].question) && ARABIC_SCRIPT.test(att.mcqs[0].question), att?.mcqs?.[0]);
 if (att) { console.log("     Q1:", att.shortQuestions[0].question); console.log("     MCQ1:", att.mcqs[0].question, "|", att.mcqs[0].options.join(" / ")); }
+s = Date.now();
+r = await call(student, "POST", "/api/ai-test/attempt/language", { attemptId: att.id, language: "en" });
+ok(
+  `test ke dauran zaban ar → en (${((Date.now() - s) / 1000).toFixed(1)}s): wahi sawal English mein, jawab ki kunji nahi`,
+  r.status === 200 && r.data.attempt?.language === "en" && r.data.attempt.shortQuestions.length === 2 && r.data.attempt.mcqs.length === 4 && !ARABIC_SCRIPT.test(r.data.attempt.mcqs[0].question) && r.data.attempt.mcqs[0].options.length === 4 && !JSON.stringify(r.data).includes("correctIndex"),
+  r.data
+);
+if (r.data.attempt) console.log("     MCQ1 (en):", r.data.attempt.mcqs[0].question);
+s = Date.now();
+r = await call(student, "POST", "/api/ai-test/attempt/language", { attemptId: att.id, language: "ar" });
+ok(`wapas Arabic: asal sawal, AI dobara nahi (${Date.now() - s} ms)`, r.status === 200 && r.data.attempt?.language === "ar" && r.data.attempt.mcqs[0].question === att.mcqs[0].question && Date.now() - s < 3000, r.data.attempt?.language);
+r = await call(student, "POST", "/api/ai-test/attempt/language", { attemptId: att.id, language: "xx" });
+ok("ghalat zaban → 400", r.status === 400);
+r = await call(student, "POST", "/api/ai-test/me/exam", { technologyId: medicalTechId, level: 2, testLanguage: "ar" });
+ok("jari test mein shoba badalna → 409", r.status === 409, r.data);
 r = await call(student, "POST", "/api/ai-test/me/level", { level: 5 });
 ok("jari test mein level badalna → 409", r.status === 409, r.data);
 r = await call(student, "POST", "/api/ai-test/attempt/start");
@@ -363,6 +434,7 @@ if (att2) {
   r = await call(student, "GET", "/api/ai-test/me");
   const cert = r.data.certificate;
   ok("me → passed + certificate (valid, link, teeno zabanon ke naam)", r.data.state.stage === "passed" && cert?.code === code && cert.status === "valid" && cert.verifyUrl === `https://127.0.0.1/verify/${code}` && cert.holderName === "Ali Raza" && cert.holderNameNative === "علی رضا" && cert.texts.ar.technology === "تقنية معلومات الحاسوب" && cert.texts.en.level === "Level 5 — Expert", cert);
+  ok("pass → naye test ka option (exam.mode new) + certificates ki fehrist", r.data.exam?.mode === "new" && r.data.certificates?.some((item) => item.code === code && item.valid), { exam: r.data.exam, certificates: r.data.certificates });
   r = await call(student, "POST", "/api/ai-test/me/level", { level: 1 });
   ok("pass ke baad level badalna → 409", r.status === 409);
   r = await call(student, "GET", "/kabiliq/ur/dashboard");
@@ -487,6 +559,24 @@ if (globalThis.__kqCode) {
   ok("purge ke baad bhi certificate verify hota (Revoked)", r.data.includes(globalThis.__kqCode) && r.data.includes("Certificate revoked"));
   r = await call(admin, "GET", `/api/admin/ai-test/attempts/${globalThis.__kqAttempt}`);
   ok("purge: certificate test se juda hi raha (delete nahi)", r.data.attempt?.certificate?.code === globalThis.__kqCode, r.data.attempt?.certificate);
+}
+
+console.log("\n▶ Naya test doosre shobe mein (blocked → band; admin khole to chunao)");
+r = await call(student, "GET", "/api/ai-test/me");
+ok("blocked → kuch nahi badal sakta (exam.mode locked)", r.data.exam?.mode === "locked", r.data.exam);
+r = await call(student, "POST", "/api/ai-test/me/exam", { technologyId: medicalTechId, level: 2, testLanguage: "en" });
+ok("blocked → naya test 409 (sirf admin kholta hai)", r.status === 409, r.data);
+r = await call(admin, "PATCH", `/api/admin/ai-test/students/${detail.student.id}`, { retakeBlocked: false });
+r = await call(student, "GET", "/api/ai-test/me");
+ok("admin ne khola → phir ready (diya hua moqa), chunao badal sakta", r.data.state.stage === "ready" && r.data.exam?.mode === "change", { state: r.data.state, exam: r.data.exam });
+r = await call(student, "POST", "/api/ai-test/me/exam", { technologyId: medicalTechId, level: 2, testLanguage: "en" });
+ok("shoba badla: Nursing Assistant, level 2", r.status === 200 && r.data.mode === "change", r.data);
+r = await call(student, "GET", "/api/ai-test/me");
+ok("shoba naya, moqa wahi", r.data.state.stage === "ready" && r.data.student.technologyName === "Nursing Assistant", r.data.state);
+if (globalThis.__kqCode) {
+  ok("purana certificate fehrist mein (Revoked hi)", r.data.certificates?.some((item) => item.code === globalThis.__kqCode && !item.valid), r.data.certificates);
+  r = await call(jar(), "GET", `/kabiliq/en/verify/${globalThis.__kqCode}`);
+  ok("naye test ke baad bhi purana certificate wahi shoba dikhata (Computer Information Technology)", r.data.includes("Computer Information Technology") && !r.data.includes("Nursing Assistant"));
 }
 
 console.log("\n▶ Admin pages + cleanup");

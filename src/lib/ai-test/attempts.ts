@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { deleteAiTestObjects } from "@/lib/ai-test/storage";
 import { ATTEMPT_MAX_MS, scoreMcqs } from "@/lib/ai-test/state";
 import type { McqQuestion, ShortQuestion } from "@/lib/ai-test/questions";
+import { alertKabiliqReview } from "@/lib/admin-alerts";
+import { parseLocale, type Locale } from "@/lib/ai-test/i18n";
+import { paperHasLanguage } from "@/lib/ai-test/question-translate";
 
 export type AttemptEvent = { seg: number; t: number; type: string; index: number };
 
@@ -48,18 +51,27 @@ export function sanitizeEvents(value: unknown): AttemptEvent[] {
   return readEvents((Array.isArray(value) ? value : []) as Prisma.JsonValue).slice(0, 200);
 }
 
-// Student ko sawal — sahih jawab / expected answer KABHI nahi.
-export function studentAttemptView(attempt: AiTestAttempt) {
+// Student ko sawal — sahih jawab / expected answer KABHI nahi. `display`: student ki chuni hui zaban — us ka
+// tarjuma (test ke dauran zaban badli ho) mojood ho to wahi, warna asal zaban.
+export function studentAttemptView(attempt: AiTestAttempt, display?: Locale) {
   const shortQuestions = readShortQuestions(attempt.shortQuestions);
   const mcqs = readMcqs(attempt.mcqs);
+  const original = parseLocale(attempt.language);
+  const language = display && paperHasLanguage(original, shortQuestions, mcqs, display) ? display : original;
+  const translated = language !== original;
   return {
     id: attempt.id,
     status: attempt.status,
     step: attempt.step,
     startedAt: attempt.startedAt.toISOString(),
     levelName: attempt.levelName,
-    shortQuestions: shortQuestions.map((item) => ({ question: item.question })),
-    mcqs: mcqs.map((item) => ({ question: item.question, options: item.options })),
+    // Sawal is waqt kis zaban mein dikh rahe hain.
+    language,
+    shortQuestions: shortQuestions.map((item) => ({ question: (translated && item.tr?.[language]) || item.question })),
+    mcqs: mcqs.map((item) => {
+      const tr = translated ? item.tr?.[language] : undefined;
+      return tr ? { question: tr.question, options: tr.options } : { question: item.question, options: item.options };
+    }),
     mcqAnswers: readMcqAnswers(attempt.mcqAnswers, mcqs.length),
   };
 }
@@ -71,7 +83,8 @@ export async function submitAttempt(
   attemptId: string,
   data: { mcqAnswers?: Array<number | null>; events?: AttemptEvent[]; incomplete?: boolean }
 ) {
-  return prisma.$transaction(async (tx) => {
+  let studentName = "";
+  const result = await prisma.$transaction(async (tx) => {
     const attempt = await tx.aiTestAttempt.findUnique({ where: { id: attemptId } });
     if (!attempt || attempt.status !== "in_progress") return attempt;
     const mcqs = readMcqs(attempt.mcqs);
@@ -89,12 +102,17 @@ export async function submitAttempt(
         ...(events ? { events } : {}),
       },
     });
-    await tx.aiTestStudent.update({
+    const student = await tx.aiTestStudent.update({
       where: { id: attempt.studentId },
       data: { resultStatus: "pending", resultReason: "", resultAt: null },
+      select: { name: true },
     });
+    studentName = student.name;
     return updated;
   });
+  // Abhi jama hua (pehle se jama nahi tha) → admin ko notification: review ke liye. Kabhi fail nahi karta.
+  if (studentName && result) await alertKabiliqReview(result, studentName);
+  return result;
 }
 
 // 3 ghante se purane adhoore tests khud jama (adhoora) — student "review" mein.

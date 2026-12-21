@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, rateLimitWait, recordAttempt, retryMinutes } from "@/lib/rate-limit";
 import { createHash } from "node:crypto";
 import {
   BOT_QUICK_TIMEOUT_MS,
@@ -35,6 +36,7 @@ import { understandVisitorMessage } from "@/lib/bot-understanding";
 import { fetchPrivateSiteSettingsFromDb } from "@/lib/get-site-settings";
 import { stripBotInstructions } from "@/lib/strip-instructions";
 import { prisma } from "@/lib/prisma";
+import { alertCourseQuestion } from "@/lib/admin-alerts";
 import {
   findBlockedVisitorByIp,
   findOrCreateMergedVisitor,
@@ -101,7 +103,7 @@ async function queueBotQuestionForAdmin({
   const existing = pending.find((item) => normalize(item.question) === normalizedMessage);
   if (existing) return;
 
-  await prisma.userQuestion.create({
+  const created = await prisma.userQuestion.create({
     data: {
       courseId,
       question: message,
@@ -111,7 +113,10 @@ async function queueBotQuestionForAdmin({
       botConversationId: conversationId,
       publishForUsers: true,
     },
+    include: { course: { select: { title: true } } },
   });
+  // Admin ko notification (bell) — bot jawab na de saka. Kabhi fail nahi karta.
+  await alertCourseQuestion(created, created.course.title);
 }
 
 async function saveAiRecoveredTraining(
@@ -162,12 +167,22 @@ async function generateGeneralChatReply(
     'Reply to the visitor\'s LATEST message with ONLY one JSON object: {"reply":"<your brief warm reply>"}.',
   ].join("\n");
 
-  const raw = await callBotJson(settings, buildGeneralChatSystemPrompt(botName, settings.botSystemNote), userPrompt, '{"reply"', 500, BOT_QUICK_TIMEOUT_MS);
+  // Chhota jawab (500 tokens / 8s): "sochna" band, warna sara budget reasoning mein khatam aur jawab khali.
+  const raw = await callBotJson(settings, buildGeneralChatSystemPrompt(botName, settings.botSystemNote), userPrompt, '{"reply"', 500, BOT_QUICK_TIMEOUT_MS, {
+    noThinking: true,
+    label: "bot-general",
+  });
   const parsed = parseBotJsonObject(raw);
   const reply = parsed && typeof parsed.reply === "string" ? parsed.reply.trim() : "";
   const cleaned = stripBotInstructions(reply);
   return cleaned === BOT_FALLBACK_ANSWER ? "" : cleaned;
 }
+
+// AI ka kharcha bachane ke liye: ek visitor se 10 minute mein 30 paighamat (insaan ke liye kaafi; script ruk jaye).
+// IP ki hadd 90 — mobile companiyan / college lab kai logon ko ek hi IP deti hain.
+const CHAT_WINDOW_MS = 10 * 60 * 1000;
+const CHAT_LIMIT = 30;
+const CHAT_IP_LIMIT = 90;
 
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
@@ -189,6 +204,20 @@ export async function POST(request: NextRequest) {
     if (!message) {
       return NextResponse.json({ error: "Message zaroori hai" }, { status: 400 });
     }
+
+    const limits = [
+      { key: `bot-chat:ip:${clientIp(request)}`, limit: CHAT_IP_LIMIT },
+      ...(visitorKey ? [{ key: `bot-chat:visitor:${visitorKey}`, limit: CHAT_LIMIT }] : []),
+    ];
+    const limitKeys = limits.map((item) => item.key);
+    const wait = rateLimitWait(limits);
+    if (wait) {
+      return NextResponse.json(
+        { error: `Aap bohat tezi se sawal bhej rahe hain — ${retryMinutes(wait)} minute baad dobara likhein.` },
+        { status: 429, headers: { "Retry-After": String(wait) } }
+      );
+    }
+    recordAttempt(limitKeys, CHAT_WINDOW_MS);
 
     const visitor = await findOrCreateVisitor(visitorKey, previousVisitorKey, ipAddress);
     const requestedConversation = conversationId ? await prisma.botConversation.findUnique({ where: { id: conversationId } }) : null;

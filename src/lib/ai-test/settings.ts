@@ -33,6 +33,17 @@ export function normalizeTestDomain(value: string): string {
   return host;
 }
 
+// Admin "Domain check" server se isi domain par request bhejta hai — sirf asal (public) domain naam par:
+// IP address (misal 169.254.169.254, "0x7f.0.0.1", "2130706433") ya "localhost" / andar ke naam par nahi (andar ke
+// network tak pohanch na ho). Asal domain ka aakhri hissa (.com, .pk) kabhi sirf hindse nahi hota.
+export function isPublicDomainName(host: string): boolean {
+  if (!host || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return false;
+  const labels = host.split(".");
+  if (/^\d+$/.test(labels[labels.length - 1])) return false;
+  if (labels.some((label) => /^0x/i.test(label))) return false;
+  return !/(^|\.)localhost$/.test(host) && !/\.(local|internal|lan|home)$/.test(host);
+}
+
 // Middleware ke liye (via /api/ai-test/host): data cache + tag, settings save
 // par revalidateTag(AI_TEST_HOST_TAG). Table na ho (migration baqi) to "".
 export const getCachedTestDomain = unstable_cache(

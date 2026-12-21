@@ -4,13 +4,17 @@ import {
   Armchair,
   ArrowLeft,
   ArrowRight,
+  BookOpenCheck,
+  Brain,
   ChevronLeft,
   ChevronRight,
   IdCard,
+  Layers,
   MonitorSmartphone,
   Plus,
   Scale,
   ShieldCheck,
+  Shuffle,
   Wifi,
 } from "lucide-react";
 import { Rosette, Seal } from "@/components/ai-test/portal/guilloche";
@@ -176,6 +180,11 @@ const NOTE_TONES = [
   "from-[#17346A] to-[#0B1F3A]",
   "from-[#141C2E] to-[#04080F]",
 ];
+
+// Level ka rang (note, outline ke level card).
+export function levelTone(level: number): string {
+  return NOTE_TONES[Math.min(NOTE_TONES.length, Math.max(1, Math.round(level))) - 1];
+}
 
 // Paanch "note": currency ke note ki tarah har level ka apna rang aur bara hindsa; jitna ooncha level utna
 // buland note (seerhi) — aakhri (maahir) siyah aur sunehri.
@@ -384,5 +393,112 @@ export function MoreLink({ href, rtl, children, tone = "light" }: { href: string
       {children}
       <Arrow className="h-4 w-4 transition group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
     </Link>
+  );
+}
+
+// ── Course outline ──────────────────────────────────────────────────────────
+
+// "Test hamesha isi outline se": wada + teen nuqte (random sawal / samajh, ratta nahi / har level pichle levels samait).
+// outline page, outline index aur hidayat — sab par ek hi baat.
+export function OutlinePromise({
+  title,
+  body,
+  points,
+  note,
+  link,
+  rtl,
+}: {
+  title: string;
+  body: string;
+  points: string[];
+  note?: string;
+  link?: { href: string; label: string };
+  rtl: boolean;
+}) {
+  const icons = [Shuffle, Brain, Layers];
+  return (
+    <div className="kq-ink kq-reveal overflow-hidden rounded-2xl p-5 ring-1 ring-[#E3B755]/35 sm:p-6">
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+        <Rosette small className="absolute -end-16 -top-16 w-52 text-[#E3B755] opacity-[0.16]" />
+      </div>
+      <p className="flex items-center gap-2.5 text-[#E3B755]">
+        <BookOpenCheck className="h-5 w-5 shrink-0" />
+        <span className="kq-display text-lg leading-7 text-white sm:text-xl">{title}</span>
+      </p>
+      <p className="mt-2 text-sm leading-7 text-slate-300">{body}</p>
+      <ul className="mt-4 grid gap-2.5 sm:grid-cols-3">
+        {points.map((point, index) => {
+          const Icon = icons[index % icons.length];
+          return (
+            <li key={point} className="flex gap-2.5 rounded-xl bg-white/[0.06] p-3 text-sm leading-6 text-slate-200 ring-1 ring-white/10">
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#E3B755]" />
+              <span>{point}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {note && <p className="mt-3 text-xs leading-6 text-slate-400">{note}</p>}
+      {link && (
+        <div className="mt-4">
+          <MoreLink href={link.href} rtl={rtl} tone="dark">
+            {link.label}
+          </MoreLink>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Outline ka ek level: rangeen hindsa, level ka naam, "Level 1…N-1 ke topics bhi shamil" (level 2 se), topics ki fehrist.
+export function OutlineLevel({
+  level,
+  name,
+  includes,
+  newTopics,
+  topics,
+  notOffered,
+}: {
+  level: number;
+  name: string;
+  includes: string;
+  newTopics: string;
+  topics: string[];
+  notOffered?: string;
+}) {
+  const { tag, label } = splitLevelName(name);
+  return (
+    <section id={`level-${level}`} aria-labelledby={`level-${level}-title`} className="kq-reveal kq-shadow scroll-mt-24 overflow-hidden rounded-2xl border border-[#E4DDCC] bg-white">
+      <header className="flex items-center gap-3.5 border-b border-[#EEE8DA] p-4 sm:gap-4 sm:p-5">
+        <span className={`kq-num grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-b text-2xl text-white sm:h-14 sm:w-14 sm:text-3xl ${levelTone(level)}`} dir="ltr">
+          {level}
+        </span>
+        <div className="min-w-0 flex-1">
+          {tag && <p className="kq-label text-slate-500">{tag}</p>}
+          <h2 id={`level-${level}-title`} className="kq-display kq-h3 text-[#0B1F3A]" dir={hasArabicScript(label) ? "rtl" : "ltr"}>
+            {label}
+          </h2>
+        </div>
+        <span className="flex shrink-0 flex-col items-end gap-1 text-end">
+          <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800 ring-1 ring-teal-700/15">{newTopics}</span>
+          {notOffered && <span className="text-xs font-semibold text-slate-400">{notOffered}</span>}
+        </span>
+      </header>
+      {includes && (
+        <p className="flex items-center gap-2.5 border-b border-[#F1E3B5] bg-[#FBF3D9] px-4 py-2.5 text-sm font-bold text-[#6B4E0E] sm:px-5">
+          <Layers className="h-4 w-4 shrink-0 text-[#B8892A]" />
+          {includes}
+        </p>
+      )}
+      <ol className="grid gap-x-8 gap-y-2.5 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+        {topics.map((topic, index) => (
+          <li key={`${index}-${topic}`} className="flex gap-3 text-[0.95rem] leading-7 text-slate-800">
+            <span className="kq-mono mt-0.5 w-8 shrink-0 text-xs leading-6 text-slate-400" dir="ltr">
+              {level}.{index + 1}
+            </span>
+            <span className="min-w-0">{topic}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

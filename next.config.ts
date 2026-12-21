@@ -16,6 +16,26 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Har jawab par hifazati headers: koi doosri site humara page iframe mein chhupa kar click na karwa sake
+        // (clickjacking), browser file ki qisam khud na badle (nosniff), hamesha https, doosri sites ko poora
+        // address na jaye, aur camera / mic sirf apni site (Kabiliq test) ko.
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+          },
+        ],
+      },
+      {
         // Kabiliq portal ke bareek naqsh: address mein `v` hai (matn badle to badal jata hai) — saal bhar yaad.
         source: "/kabiliq-guilloche.svg",
         headers: [

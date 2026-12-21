@@ -8,7 +8,17 @@ import { SITE_SETTINGS_ID } from "@/lib/site-settings";
 
 export async function GET() {
   const settings = await fetchSiteSettingsFromDb();
-  return NextResponse.json(settings);
+  // Bot ki andar wali hidayat (botSystemNote) sirf settings dekh sakne wale admin ke liye — admin panel isi
+  // GET se form bharta hai. Baqi sab ko khali.
+  let isSettingsAdmin = false;
+  try {
+    await requirePermission("settings:read");
+    isSettingsAdmin = true;
+  } catch {
+    isSettingsAdmin = false;
+  }
+  if (!isSettingsAdmin) return NextResponse.json({ ...settings, botSystemNote: "" });
+  return NextResponse.json(settings, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PUT(request: NextRequest) {

@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, IdCard, Search, Stethoscope, Wrench, X } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, Check, IdCard, Search, Stethoscope, Wrench, X } from "lucide-react";
 import { RegisterAside } from "@/components/ai-test/portal/AuthAside";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
@@ -448,6 +448,23 @@ export default function RegisterForm({
                   </Field>
                 </div>
               </div>
+            )}
+            {technology && (
+              // Chune hue shobe ka course outline (naye tab mein — form ka likha hua mehfooz rahe).
+              <p className="flex items-start gap-2 rounded-xl border border-[#E3B755]/50 bg-[#FBF3D9] px-3.5 py-2.5 text-sm leading-6 text-[#5B4410]">
+                <BookOpenCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#B8892A]" />
+                <span>
+                  {t.outline.alwaysTitle}.{" "}
+                  <a
+                    href={`${href("/outline")}?trade=${encodeURIComponent(technology.id)}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="font-bold text-[#0B1F3A] underline underline-offset-4"
+                  >
+                    {t.outline.seeOutline}
+                  </a>
+                </span>
+              </p>
             )}
             <div>
               <span className="mb-2 block text-sm font-semibold text-slate-800">{t.register.levelLabel}</span>

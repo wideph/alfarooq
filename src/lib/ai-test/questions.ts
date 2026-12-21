@@ -3,12 +3,20 @@ import type { SiteSettings } from "@prisma/client";
 import { callBotJson } from "@/lib/bot-ai";
 import { fetchPrivateSiteSettingsFromDb } from "@/lib/get-site-settings";
 import type { QuestionLanguage } from "@/lib/ai-test/texts";
+import type { Locale } from "@/lib/ai-test/i18n";
+import { createTopicDealer, outlineSummary, type OutlineTopics, type TopicDealer } from "@/lib/ai-test/outlines";
 
 // AI se test ke sawal — website bot wali maujooda AI key / provider / model
 // (SiteSettings.botProvider / botModel / botApiKey) hi istemal hoti hai.
 
-export type ShortQuestion = { question: string; expectedAnswer: string };
-export type McqQuestion = { question: string; options: string[]; correctIndex: number };
+// `tr`: test ke dauran student ne zaban badli to us zaban ka tarjuma (ek dafa AI se, phir isi attempt mein mehfooz).
+export type ShortQuestion = { question: string; expectedAnswer: string; tr?: Partial<Record<Locale, string>> };
+export type McqQuestion = {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  tr?: Partial<Record<Locale, { question: string; options: string[] }>>;
+};
 
 export type GeneratedQuestions = {
   shortQuestions: ShortQuestion[];
@@ -39,7 +47,12 @@ export type QuestionRequest = {
   shortCount: number;
   mcqCount: number;
   extraNote?: string;
+  // Pichle sawal jo dohraye na jayein (prompt mein "ye na dohrao" + server par lafz ba lafz wapas aaye to nikaal do).
   avoidQuestions?: string[];
+  // Sirf isi student ke apne pichle sawal — jaiza (review) ko sirf yehi bheje jate hain. Na ho to avoidQuestions.
+  ownQuestions?: string[];
+  // Technology ka course outline (level 1…L ke topics, English) — ho to har sawal isi ke ek random topic par.
+  outline?: OutlineTopics;
 };
 
 export type QuestionPart = "short" | "mcq";
@@ -55,7 +68,7 @@ export function aiKeyProblem(settings: Pick<SiteSettings, "botApiKey" | "botMode
   return null;
 }
 
-const LANGUAGE_RULES: Record<QuestionLanguage, string> = {
+export const LANGUAGE_RULES: Record<QuestionLanguage, string> = {
   english: "Write every question and option in clear, simple English.",
   urdu: "Write every question and option in Urdu script (اردو). Keep technical terms (for example HTML, CPU, AutoCAD) in English letters.",
   arabic:
@@ -78,7 +91,7 @@ const SYSTEM_PROMPT = [
 
 // Har paper / group ko syllabus ke alag pehlu — do paper ek jaise na banein.
 export const FOCUS_ANGLES = [
-  "definitions and basic terms",
+  "using basic terms correctly in a real situation",
   "working principles",
   "tools, instruments and equipment",
   "materials and their properties",
@@ -111,8 +124,21 @@ function questionRules(part: QuestionPart): string[] {
       : "4. Exactly 4 options and exactly ONE correct. The three wrong options are clearly wrong to a competent person yet believable. Never use 'all of the above' or 'none of the above'; keep the options similar in length and do not hint at the answer.",
     "5. Variety: every question is about a different sub-topic of the syllabus.",
     "6. New paper: do not reuse or reword any earlier question listed below; a candidate must never see the same question twice and two candidates must not get the same paper.",
+    "7. Understanding, not rote memory (ratta): the candidate must APPLY the knowledge — a realistic situation at a Pakistani workshop, site, factory, clinic, lab or office; a 'why' or 'what will happen if'; what is wrong and what should be done next; choosing the right method, tool, material or value; reading a result; or a short calculation. NEVER ask for a bare definition, a list, the full form of an abbreviation, a date, an inventor's name or a textbook sentence that someone who only memorised the book could answer.",
+    part === "mcq"
+      ? "8. The wrong options must be the believable mistakes of a person who memorised without understanding (common misconceptions, wrong order of steps, a value with the wrong unit), never silly or obviously false."
+      : "8. The expected answer must show understanding (the reason / the decision), not a memorised sentence.",
   ];
 }
+
+// Level ke hisaab se sochne ki gehrai (har level pichle se mushkil) — admin ki mushkil wali hidayat ke ilawa.
+export const LEVEL_THINKING: Record<number, string> = {
+  1: "Depth for level 1: one basic idea used in a simple, everyday work situation (which tool / what to do first / what is unsafe here). No calculation.",
+  2: "Depth for level 2: one idea plus its reason, or a one-step calculation, in a realistic job situation.",
+  3: "Depth for level 3: combine two ideas — a standard procedure, a calculation of two or three steps, or finding the likely cause of a common fault from its symptoms.",
+  4: "Depth for level 4: multi-step reasoning — troubleshooting from several symptoms, choosing and justifying a method / material / component, checking work against a standard or a safety rule.",
+  5: "Depth for level 5: a complex workplace scenario with several factors and constraints — analysis, the best decision among close alternatives, planning or supervising the job, preventing the problem from happening again.",
+};
 
 // Ek call mein zyada se zyada itne sawal; zyada sawal → kai calls saath saath
 // (level 5: 2 short + 4 MCQ calls). DeepSeek ka "sochna" band (callBotJson
@@ -120,6 +146,19 @@ function questionRules(part: QuestionPart): string[] {
 export const QUESTION_BATCH_SIZE = 4;
 // Pichle sawal (isi student ke + isi technology ke haliya papers) jo prompt mein "ye na dohrao" ke tor par jate hain.
 export const MAX_AVOID_QUESTIONS = 90;
+// Doosre students ke haliya papers se zyada se zyada itne sawal (sirf isi technology + level + zaban ke) — har call
+// mein yehi list jati hai, is liye chhoti rakhi (pehle 90 tak bharti thi = input tokens ka bara hissa).
+export const OTHER_AVOID_QUESTIONS = 30;
+
+// "Ye na dohrao" list: student ke apne sawal pehle (kabhi dobara na aayein — sab levels / zabanon ke), phir doosron ke
+// (hadd OTHER_AVOID_QUESTIONS), kul hadd MAX_AVOID_QUESTIONS. `ownQuestions` alag — jaiza sirf unhi ko dekhta hai.
+export function buildAvoidList(own: string[], others: string[]): { avoidQuestions: string[]; ownQuestions: string[] } {
+  const ownQuestions = [...new Set(own.filter(Boolean))].slice(0, MAX_AVOID_QUESTIONS);
+  const taken = new Set(ownQuestions);
+  const room = Math.max(0, Math.min(OTHER_AVOID_QUESTIONS, MAX_AVOID_QUESTIONS - ownQuestions.length));
+  const fromOthers = [...new Set(others.filter((question) => question && !taken.has(question)))].slice(0, room);
+  return { avoidQuestions: [...ownQuestions, ...fromOthers], ownQuestions };
+}
 
 // count → barabar hisse, misal 15 → [4, 4, 4, 3], 8 → [4, 4].
 export function splitBatches(count: number, size = QUESTION_BATCH_SIZE): number[] {
@@ -130,7 +169,10 @@ export function splitBatches(count: number, size = QUESTION_BATCH_SIZE): number[
   return Array.from({ length: parts }, (_, index) => base + (index < extra ? 1 : 0));
 }
 
-export type QuestionBatch = { index: number; total: number; count: number };
+// `topics`: course outline ke topics (har sawal ke liye ek, isi tarteeb mein) — server random baant-ta hai.
+// `inPaper`: isi paper ke pehle se bane sawal (top-up / badle hue sawal ki call) — "ye bhi na dohrao", pichli list
+// ke baad (taake pichli list wala hissa cache se aaye aur hadd 90 mein kat na jaye).
+export type QuestionBatch = { index: number; total: number; count: number; topics?: string[]; inPaper?: string[] };
 
 // Ek call ka prompt: ek hissa (short ya MCQ) aur us ka ek group. Group alag
 // alag syllabus ke hisson se poochte hain taa ke saath bane sawal na dohrayen.
@@ -141,6 +183,7 @@ export function buildQuestionPrompt(
   pick: (max: number) => number = randomInt
 ) {
   const avoid = (request.avoidQuestions || []).filter(Boolean).slice(0, MAX_AVOID_QUESTIONS);
+  const inPaper = (batch?.inPaper || []).filter(Boolean);
   const count = batch?.count ?? (part === "short" ? request.shortCount : request.mcqCount);
   const task =
     part === "short"
@@ -153,7 +196,15 @@ export function buildQuestionPrompt(
           `Create exactly ${count} multiple-choice questions, each with exactly 4 short options and exactly one correct option.`,
           "Cover different sub-topics; never ask two questions about the same point.",
         ];
-  if (batch && batch.total > 1) {
+  const topics = (batch?.topics || []).filter(Boolean);
+  if (topics.length > 0) {
+    // Course outline: har sawal ek diye gaye topic par (server ne random chune) — test hamesha outline ke andar.
+    task.push(
+      `COURSE OUTLINE: the test must come ONLY from the official course outline of this technology. Base the questions on these outline topics, one question per topic, in this order${topics.length > count ? " (use the first ones; the rest are spare)" : ""}:`,
+      ...topics.map((topic, index) => `  ${index + 1}. ${topic}`),
+      "Stay inside the topic; if a topic is broad, choose a specific practical point within it."
+    );
+  } else if (batch && batch.total > 1) {
     task.push(
       `These questions are group ${batch.index + 1} of ${batch.total} made at the same time. Split the syllabus of this technology into ${batch.total} parts in its usual teaching order and ask ONLY from part ${batch.index + 1}, so that the groups do not overlap.`
     );
@@ -163,47 +214,86 @@ export function buildQuestionPrompt(
       ? '{"shortQuestions":[{"question":"...","expectedAnswer":"..."}]}'
       : '{"mcqs":[{"question":"...","options":["...","...","...","..."],"correctIndex":0}]}';
 
+  // Tarteeb DeepSeek ke "prefix cache" ke liye: jo hissa calls mein bilkul ek jaisa hai woh pehle — qaide, zaban, JSON
+  // shape (har hisse + zaban ke liye ek), phir technology / level, phir pichle sawal (isi paper ki sab calls mein wahi).
+  // Har call ka apna hissa (tadaad, outline ke topics, focus, isi paper ke sawal, variation code) sab se aakhir mein —
+  // is tarah groups / top-up / badle hue sawal ki calls ka shuru wala bara hissa cache se (sasta aur tez). Matn wahi.
   const lines = [
-    `Diploma: ${request.diplomaName}`,
-    `Technology: ${request.technologyName}`,
-    request.topics?.trim() ? `Syllabus / topics to use: ${request.topics.trim()}` : "",
-    `Test level: ${request.level} of 5 (1 = easiest, 5 = hardest).`,
-    `Difficulty for this level (follow it exactly - not easier, not harder): ${request.difficulty.trim()}`,
-    "",
-    ...task,
     ...questionRules(part),
-    `For this paper give extra weight to: ${pickFocus(pick).join("; ")}.`,
     LANGUAGE_RULES[request.language],
     // Examiner (admin) English / Urdu parhta hai — Arabic / Urdu test mein bhi key points English mein.
     part === "short" && request.language !== "english"
       ? 'Exception: "expectedAnswer" is only for the examiner, so ALWAYS write "expectedAnswer" in simple English (Latin letters), even though the question itself is in another language.'
       : "",
     request.extraNote?.trim() ? `Extra instruction from the institute: ${request.extraNote.trim()}` : "",
-    `Variation code: ${randomInt(100000, 999999)} - use it to choose a different mix of sub-topics each time.`,
-    avoid.length > 0
-      ? `Do NOT repeat or closely paraphrase any of these earlier questions:\n- ${avoid.join("\n- ")}`
-      : "",
     "",
     "JSON shape:",
     shape,
+    "",
+    `Diploma: ${request.diplomaName}`,
+    `Technology: ${request.technologyName}`,
+    request.topics?.trim() ? `Syllabus / topics to use: ${request.topics.trim()}` : "",
+    `Test level: ${request.level} of 5 (1 = easiest, 5 = hardest).`,
+    `Difficulty for this level (follow it exactly - not easier, not harder): ${request.difficulty.trim()}`,
+    LEVEL_THINKING[request.level] || "",
+    avoid.length > 0
+      ? `\nDo NOT repeat or closely paraphrase any of these earlier questions:\n- ${avoid.join("\n- ")}`
+      : "",
+    "",
+    ...task,
+    topics.length > 0 ? "" : `For this paper give extra weight to: ${pickFocus(pick).join("; ")}.`,
+    inPaper.length > 0 ? `Questions already in this paper (do not repeat these either):\n- ${inPaper.join("\n- ")}` : "",
+    `Variation code: ${randomInt(100000, 999999)} - use it to choose a different mix of sub-topics each time.`,
+    avoid.length > 0 || inPaper.length > 0 ? "Do not repeat any earlier question listed above." : "",
   ];
 
   return { system: SYSTEM_PROMPT, user: lines.filter((line, index, all) => line || all[index - 1]).join("\n") };
 }
 
-function cleanText(value: unknown, max = 600): string {
+export function cleanText(value: unknown, max = 600): string {
   return String(value ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 }
 
-function extractJsonObject(raw: string): unknown {
+export function extractJsonObject(raw: string): unknown {
   const text = raw.replace(/```(?:json)?/gi, "").trim();
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start === -1 || end <= start) throw new Error("AI ka jawab JSON nahi tha");
-  return JSON.parse(text.slice(start, end + 1));
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch (error) {
+    // AI ne JSON ke baad kuch aur bhi likh diya (doosra object / wazahat) — pehla mukammal object kaafi hai
+    // (warna poori call zaya, aur dobara call = dobara tokens).
+    const first = firstJsonObject(text, start);
+    if (first === null) throw error;
+    return JSON.parse(first);
+  }
+}
+
+// `start` wale "{" se us ka jora "}" tak (string ke andar ke qausain nazar-andaz).
+function firstJsonObject(text: string, start: number): string | null {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return null;
 }
 
 // Options ko random tarteeb mein (AI aksar pehla option sahih rakhta hai).
@@ -282,8 +372,12 @@ const LANGUAGE_LABELS: Record<QuestionLanguage, string> = {
   roman_urdu: "Roman Urdu",
 };
 
-export function buildReviewPrompt(request: QuestionRequest, part: QuestionPart, items: QuestionItem[]) {
-  const earlier = (request.avoidQuestions || []).filter(Boolean).slice(0, MAX_AVOID_QUESTIONS);
+// `others`: isi paper ke baqi sawal (pehle hi parakhe hue) — doosre round mein sirf badle hue sawal parakhte hain, baqi
+// sirf "dohrao na ho" ke liye saath. `earlier`: sirf student ke apne pichle sawal (ownQuestions) — doosron ke papers
+// se lafz ba lafz wapas aaya sawal server khud nikaal deta hai.
+export function buildReviewPrompt(request: QuestionRequest, part: QuestionPart, items: QuestionItem[], others: string[] = []) {
+  const earlier = (request.ownQuestions ?? request.avoidQuestions ?? []).filter(Boolean).slice(0, MAX_AVOID_QUESTIONS);
+  const otherInPaper = others.filter(Boolean);
   const draft = items
     .map((item, index) => {
       if ("options" in item) {
@@ -293,33 +387,44 @@ export function buildReviewPrompt(request: QuestionRequest, part: QuestionPart, 
       return `${index + 1}. ${item.question}\n   Expected answer: ${item.expectedAnswer}`;
     })
     .join("\n");
+  // Tarteeb (prefix cache): pehle sabit hidayat + JSON shape, phir technology / outline / level, phir pichle sawal,
+  // aakhir mein draft (har call ka apna).
   const lines = [
-    `Diploma: ${request.diplomaName}`,
-    `Technology: ${request.technologyName}`,
-    request.topics?.trim() ? `Syllabus / topics: ${request.topics.trim()}` : "",
-    `Test level: ${request.level} of 5 (1 = easiest, 5 = hardest). Difficulty: ${request.difficulty.trim()}`,
-    `Required language of the questions: ${LANGUAGE_LABELS[request.language]}.`,
-    "",
     'Check every draft question below. Mark "ok": false when ANY of these is true:',
     part === "short"
       ? "- it contains a factual or technical error, or the expected answer is wrong;"
       : "- it contains a factual or technical error; the marked option is wrong; more than one option is correct; or no option is correct;",
     "- it is ambiguous, incomplete, garbled or meaningless, or needs a figure / table that is not given;",
     "- it is not about this technology, or is not part of what is taught in Pakistan for it;",
+    request.outline ? "- it is outside the course outline given below;" : "",
+    "- it can be answered by rote memory alone (a bare definition, a list, the full form of an abbreviation, a date or a name) instead of understanding and applying the knowledge;",
     "- it is far too easy or far too hard for the stated level;",
     "- it is not written in the required language;",
-    "- it asks the same thing as another question in this draft (keep the first one, reject the later one) or as one of the earlier questions listed at the end.",
+    "- it asks the same thing as another question in this draft (keep the first one, reject the later one), as one of the other questions of this paper or as one of the earlier questions listed below.",
     'Otherwise mark "ok": true. Do not rewrite anything. Give a short reason (in English) only when "ok" is false.',
     part === "mcq" ? 'For every question also return "answer": the number (1-4) of the option that YOU find correct.' : "",
     "",
-    "Draft:",
-    draft,
+    "JSON shape:",
+    part === "mcq" ? '{"review":[{"n":1,"ok":true,"answer":2,"reason":""}]}' : '{"review":[{"n":1,"ok":true,"reason":""}]}',
+    "",
+    `Diploma: ${request.diplomaName}`,
+    `Technology: ${request.technologyName}`,
+    request.outline
+      ? `Course outline for this level (the ONLY allowed topics): ${outlineSummary(request.outline)}`
+      : request.topics?.trim()
+        ? `Syllabus / topics: ${request.topics.trim()}`
+        : "",
+    `Test level: ${request.level} of 5 (1 = easiest, 5 = hardest). Difficulty: ${request.difficulty.trim()}`,
+    `Required language of the questions: ${LANGUAGE_LABELS[request.language]}.`,
     earlier.length > 0
       ? `\nEarlier questions (already given to this candidate or used in recent papers):\n- ${earlier.join("\n- ")}`
       : "",
+    otherInPaper.length > 0
+      ? `\nOther questions of this paper (already checked - do not judge them; only reject a draft question that asks the same thing as one of them):\n- ${otherInPaper.join("\n- ")}`
+      : "",
     "",
-    "JSON shape:",
-    part === "mcq" ? '{"review":[{"n":1,"ok":true,"answer":2,"reason":""}]}' : '{"review":[{"n":1,"ok":true,"reason":""}]}',
+    "Draft:",
+    draft,
   ];
   return { system: REVIEW_SYSTEM_PROMPT, user: lines.filter((line, index, all) => line || all[index - 1]).join("\n") };
 }
@@ -347,6 +452,14 @@ export function parseReview(raw: string, items: QuestionItem[]): ReviewVerdict[]
     verdicts.set(index, { index, ok, reason: ok ? "" : reason || "rejected by reviewer" });
   }
   return [...verdicts.values()].sort((a, b) => a.index - b.index);
+}
+
+// Doosre round mein sirf kuch sawal parakhe (`indexes` = paper mein un ki jagah) — faisle ka number wapas paper ki
+// jagah par.
+export function mapSubsetVerdicts(verdicts: ReviewVerdict[], indexes: number[]): ReviewVerdict[] {
+  return verdicts
+    .filter((verdict) => verdict.index >= 0 && verdict.index < indexes.length)
+    .map((verdict) => ({ ...verdict, index: indexes[verdict.index] }));
 }
 
 // Admin ko (review screen / AI check) ek line mein.
@@ -399,18 +512,21 @@ export async function generateTestQuestions(
     throw new Error(`${part === "short" ? "short" : "MCQ"}: ${message.slice(0, 280)}`);
   }
 
-  const earlierKeys = new Set((request.avoidQuestions || []).map(questionKey));
+  const earlierKeys = new Set([...(request.avoidQuestions || []), ...(request.ownQuestions || [])].map(questionKey));
   const review: QuestionReview = { checked: 0, rejected: 0, replaced: 0, skipped: "", notes: [] };
+  // Course outline ho to har sawal ka topic yahin se (random; short + MCQ ek hi dealer — paper mein topics phail jayein).
+  const dealer: TopicDealer | null = request.outline ? createTopicDealer(request.outline) : null;
+  const topicsFor = (count: number) => (dealer ? dealer.deal(count) : undefined);
 
   // Chief examiner ka jaiza (ek call). Nakaam ho to null — test phir bhi chalta hai.
-  async function reviewItems(part: QuestionPart, items: QuestionItem[]): Promise<ReviewVerdict[] | null> {
+  async function reviewItems(part: QuestionPart, items: QuestionItem[], others: string[] = []): Promise<ReviewVerdict[] | null> {
     const remaining = deadline - Date.now();
     if (remaining < 12_000) {
       review.skipped = review.skipped || "waqt kam tha";
       return null;
     }
     try {
-      const { system, user } = buildReviewPrompt(request, part, items);
+      const { system, user } = buildReviewPrompt(request, part, items, others);
       const raw = await callBotJson(settings, system, user, '{"review"', 2000, Math.min(25_000, remaining - 5_000), {
         noThinking: true,
       });
@@ -426,11 +542,16 @@ export async function generateTestQuestions(
   // Radd shuda sawal → naye (isi paper aur pichle sawalon se alag), phir un ka bhi jaiza (waqt ho to).
   async function reviewAndFix(part: QuestionPart, items: QuestionItem[]): Promise<QuestionItem[]> {
     let current = items;
+    // Pehla round: poora draft. Doosra round: sirf badle hue sawal (baqi pehle hi parakhe ja chuke — un par doosre
+    // round ka faisla waise bhi istemal nahi hota tha); baqi sawal sirf "dohrao na ho" ke liye matn ki shakal mein.
+    let subset = items.map((_, index) => index);
     for (let round = 0; round < 2; round += 1) {
-      // Doosre round mein sirf naye (badle hue) sawal dobara parakhne ki zaroorat — magar
-      // dohrao pakarne ke liye poora draft bhejte hain.
-      const verdicts = await reviewItems(part, current);
-      if (!verdicts) return current;
+      if (subset.length === 0) return current;
+      const picked = new Set(subset);
+      const others = round === 0 ? [] : current.filter((_, index) => !picked.has(index)).map((item) => item.question);
+      const raw = await reviewItems(part, subset.map((index) => current[index]), others);
+      if (!raw) return current;
+      const verdicts = mapSubsetVerdicts(raw, subset);
       const bad = verdicts.filter((verdict) => !verdict.ok);
       if (round === 0) review.rejected += bad.length;
       if (bad.length === 0) return current;
@@ -440,10 +561,17 @@ export async function generateTestQuestions(
       if (round === 1 || deadline - Date.now() < 14_000) return current;
       let fresh: QuestionItem[];
       try {
+        // Pichli list wahi (cache), isi paper ke sawal alag "inPaper" mein (hadd 90 mein kat-te nahi).
         fresh = await runBatch(
           part,
-          { index: 0, total: 1, count: bad.length + BATCH_SPARE },
-          { ...request, avoidQuestions: [...current.map((item) => item.question), ...(request.avoidQuestions || [])] },
+          {
+            index: 0,
+            total: 1,
+            count: bad.length + BATCH_SPARE,
+            topics: topicsFor(bad.length + BATCH_SPARE),
+            inPaper: current.map((item) => item.question),
+          },
+          request,
           1
         );
       } catch {
@@ -451,6 +579,7 @@ export async function generateTestQuestions(
       }
       const taken = new Set(current.map((item) => questionKey(item.question)));
       const next = [...current];
+      const replacedAt: number[] = [];
       for (const verdict of bad) {
         const replacement = fresh.find((item) => {
           const key = questionKey(item.question);
@@ -459,9 +588,11 @@ export async function generateTestQuestions(
         if (!replacement) continue;
         taken.add(questionKey(replacement.question));
         next[verdict.index] = replacement;
+        replacedAt.push(verdict.index);
         review.replaced += 1;
       }
       current = next;
+      subset = replacedAt;
     }
     return current;
   }
@@ -473,7 +604,14 @@ export async function generateTestQuestions(
     // Har group se ek sawal zyada (BATCH_SPARE) mangwao: AI aksar ek do sawal dohra deta hai (groups ke darmiyan ya
     // pichle papers se) — faltu sawal se tadaad poori rehti hai, warna test shuru hi nahi hota tha (e2e: 14/15).
     const groups = await Promise.all(
-      sizes.map((count, index) => runBatch(part, { index, total: sizes.length, count: count + BATCH_SPARE }, request, count))
+      sizes.map((count, index) =>
+        runBatch(
+          part,
+          { index, total: sizes.length, count: count + BATCH_SPARE, topics: topicsFor(count + BATCH_SPARE) },
+          request,
+          count
+        )
+      )
     );
     // Pichle papers wala sawal lafz ba lafz wapas aa jaye to wahin nikaal do.
     const fresh = groups.map((group) => group.filter((item) => !earlierKeys.has(questionKey(item.question))));
@@ -485,8 +623,8 @@ export async function generateTestQuestions(
       const missing = total - items.length;
       const extra = await runBatch(
         part,
-        { index: 0, total: 1, count: missing + 2 },
-        { ...request, avoidQuestions: [...(request.avoidQuestions || []), ...items.map((item) => item.question)] },
+        { index: 0, total: 1, count: missing + 2, topics: topicsFor(missing + 2), inPaper: items.map((item) => item.question) },
+        request,
         1
       ).catch(() => [] as QuestionItem[]);
       items = mergeUniqueQuestions([items, extra.filter((item) => !earlierKeys.has(questionKey(item.question)))], total);

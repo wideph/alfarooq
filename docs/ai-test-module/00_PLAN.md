@@ -112,6 +112,11 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
 | SEO | `src/lib/ai-test/{seo,locale-path}.ts` (index hone wale pages, mulk → zaban); routes `src/app/ai-test/{robots.txt,sitemap.xml,manifest.webmanifest,og-image.png,icon/[size]}/route.ts(x)`; `privacy/page.tsx`; fonts `portal/fonts.ts`; home ka namoona `portal/SampleCertificate.tsx` |
 | Design | `portal/{css,styles}.ts` (design system — "security document" andaaz, `03_SEO_DESIGN.md` §7), `portal/guilloche{,-paths,-url}.ts(x)` + `public/kabiliq-guilloche.svg` (bareek naqsh, mohr; file `scripts/kabiliq-guilloche.ts` se), `portal/marketing.tsx` (mushtarka hisse), `portal/HeroVisual.tsx`, `portal/Motion.tsx` (halki harkat, ginti), `portal/SiteNav.tsx` (menu, mobile menu, zaban ka mashwara), `portal/AuthAside.tsx`, `portal/SampleShowcase.tsx`; pages `src/app/ai-test/{guidelines,programs,certificate,faq}/page.tsx` |
 | Catalog + talash | `scripts/kabiliq-catalog/{data,seed}.ts` + `README.md` (BBTE + BMFQ: 13 programs, 324 technologies), `src/lib/ai-test/{catalog,search}.ts`, `api/ai-test/catalog`, `portal/{TradeFinder,ProgramExplorer}.tsx`, `portal/program-icons.ts` |
+| Course outlines | `src/lib/ai-test/{outlines.json,outlines,outline-key,outline-shape}.ts` (285 courses × 5 level; topics baantna), `scripts/kabiliq-outlines/{generate,check}.ts` + `README.md`; pages `src/app/ai-test/outline/{page,[key]/page}.tsx`, `portal/marketing.tsx` `OutlinePromise` / `OutlineLevel`; AI prompt `questions.ts` (outline topics, ratta nahi, level ke hisaab se gehrai) |
+| Doosra shoba / naya test | `state.ts` `examChangeMode`, `api/ai-test/me/exam`, `StudentDashboard.tsx` `ExamChooser` (shoba + level + zaban; pass ke baad / moqe khatam hone par naya test; admin ka "dobara test band" ho to locked; purane certificates ki fehrist) |
+| Test ke dauran zaban | `question-translate.ts` (short ek hissa + MCQ 6-6 ke hisse saath saath, id / options ke number se tarteeb ki hifazat, attempt mein mehfooz; fi attempt 4 AI daur ki hadd), `api/ai-test/attempt/language`, `TestRunner.tsx` (zaban ke button), admin review mein "lang" nishan |
+| Admin ginti / ghanti | `src/lib/admin-alerts.ts`, `api/admin/nav-counts`, `src/lib/admin-counts-client.ts`; AdminNav, Kabiliq tabs, courses page par ginti; notification bell (office users) |
+| Hifazat | `next.config.ts` (headers), `src/lib/{csrf,rate-limit,file-sniff,jwt-secret}.ts`, middleware (CSRF), login / register / discount / bot chat / course sawal / visitors track par hadd, slip ki qisam bytes se, admin ikhtiyarat (`api/admin/users`) — `03_SEO_DESIGN.md` §9.2–9.3 |
 | Analytics | `portal/Analytics.tsx`, `src/lib/ai-test/analytics.ts`, env `KABILIQ_GA_ID` (`03_SEO_DESIGN.md` §8.2) |
 | Levels | API `api/admin/ai-test/levels` (+`[level]`), `api/ai-test/me/level`; UI `admin/LevelsTab.tsx`, `portal/LevelPicker.tsx` |
 | Middleware | `src/middleware.ts` (domain rewrite / redirect, zaban), `src/lib/ai-test/test-host.ts` (domain ki pehchan), `next.config.ts` (build ke waqt ka domain) |
@@ -165,9 +170,12 @@ Student ki technology ke mutabiq AI se test. Alag domain / subdomain par (admin 
   groups, domain, middleware, dictionaries ur / en / ar, tarjume, naam, certificate number, PDF,
   zaban ke URL, mulk → zaban, hreflang / canonical, SEO ke matn ki lambai, shoba (medical / technical),
   thande isolate par domain ki pehchan, sakht qaide + AI jaiza, catalog ka data, talash, zeli group, Analytics ka
-  raasta, naqsh ki file, AI ke faltu sawal) — 226 checks.
+  raasta, naqsh ki file, AI ke faltu sawal, course outlines (285 durust, topics baantna, prompt), doosra shoba,
+  test ke dauran tarjuma (tarteeb ki hifazat, 6-6 ke hisse), CSRF, slip ki qisam, ghalat koshishon ki hadd (wapsi, memory),
+  domain ke IP roop, AI ka JSON, chhoti "dohrana mat" fehrist + prompt ki tarteeb, jaize ka doosra daur) — 271 checks.
 - E2E (local Postgres + asal AI key): `scripts/ai-test-e2e/README.md` — 188 checks (levels, level 5
   ke 8 + 15 sawal, Arabic / English test, pass → certificate → verify → revoke / restore / refresh,
   medical diploma ki line, mulk ke hisaab se zaban (QR link bhi), naye pages, SEO: robots / sitemap /
   share image / JSON-LD / favicon, purge = sirf recording + sawal / jawab, catalog API, chuna hua shoba
-  hidayat → register tak).
+  hidayat → register tak, course outline pages + sitemap, shoba badalna / naya test, test ke dauran zaban, SVG slip rad,
+  CSRF 403, hifazati headers, "dobara test band" wala student khud naya test nahi khol sakta) — 217 checks.

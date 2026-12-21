@@ -8,12 +8,32 @@ export type BotChatMessage = {
 type OpenAiLikeResponse = {
   choices?: Array<{ message?: { content?: string } }>;
   error?: { message?: string };
+  usage?: { prompt_tokens?: number; prompt_cache_hit_tokens?: number; completion_tokens?: number };
 };
 
 type ClaudeResponse = {
   content?: Array<{ type?: string; text?: string }>;
   error?: { message?: string };
+  usage?: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number };
 };
+
+// Har AI call ka kharcha ek chhoti line mein (Vercel logs): asal tokens, cache se kitne mile, jawab kitna.
+// Sirf ginti — prompt, key ya visitor ka koi data kabhi log nahi hota.
+function logUsage(label: string | undefined, prompt?: number, cacheHit?: number, out?: number) {
+  if (prompt === undefined && out === undefined) return;
+  const tag = label ? ` ${label.replace(/[^\w:-]/g, "").slice(0, 40)}` : "";
+  console.info(`[ai-usage]${tag} prompt=${prompt ?? "?"} cacheHit=${cacheHit ?? 0} out=${out ?? "?"}`);
+}
+
+function logOpenAiUsage(label: string | undefined, data: OpenAiLikeResponse) {
+  const usage = data.usage;
+  if (usage) logUsage(label, usage.prompt_tokens, usage.prompt_cache_hit_tokens, usage.completion_tokens);
+}
+
+function logClaudeUsage(label: string | undefined, data: ClaudeResponse) {
+  const usage = data.usage;
+  if (usage) logUsage(label, usage.input_tokens, usage.cache_read_input_tokens, usage.output_tokens);
+}
 
 async function readError(response: Response) {
   const text = await response.text().catch(() => "");
@@ -61,6 +81,7 @@ async function callOpenAiLike(
   const data = (await response.json()) as OpenAiLikeResponse;
   const providerError = data.error?.message;
   if (providerError) throw new Error(providerError);
+  logOpenAiUsage("bot-answer", data);
 
   return data.choices?.[0]?.message?.content || "";
 }
@@ -108,6 +129,7 @@ async function callClaude(
   const data = (await response.json()) as ClaudeResponse;
   const providerError = data.error?.message;
   if (providerError) throw new Error(providerError);
+  logClaudeUsage("bot-answer", data);
 
   const text = data.content?.find((item) => item.type === "text")?.text || "";
   return text ? `${jsonPrefill}${text}` : "";
@@ -143,7 +165,8 @@ export async function callBotJson(
   // DeepSeek v4 pehle andar "sochta" hai (reasoning tokens): mushkil kaam par
   // max_tokens wahin khatam, jawab khali / adhoora aur 30s+. AI Test ke sawal
   // isay band kar ke maangta hai (website bot par koi asar nahi).
-  options: { noThinking?: boolean } = {}
+  // label: sirf "[ai-usage]" log line ke liye (kis kaam ka kharcha) — jawab par koi asar nahi.
+  options: { noThinking?: boolean; label?: string } = {}
 ) {
   if (settings.botProvider === "claude") {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -170,6 +193,7 @@ export async function callBotJson(
     if (!response.ok) throw new Error(await readError(response));
     const data = (await response.json()) as ClaudeResponse;
     if (data.error?.message) throw new Error(data.error.message);
+    logClaudeUsage(options.label, data);
     const text = data.content?.find((item) => item.type === "text")?.text || "";
     return text ? `${prefillKey}${text}` : "";
   }
@@ -202,5 +226,6 @@ export async function callBotJson(
   if (!response.ok) throw new Error(await readError(response));
   const data = (await response.json()) as OpenAiLikeResponse;
   if (data.error?.message) throw new Error(data.error.message);
+  logOpenAiUsage(options.label, data);
   return data.choices?.[0]?.message?.content || "";
 }

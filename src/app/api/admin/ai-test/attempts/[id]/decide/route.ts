@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { deleteAttemptRecording } from "@/lib/ai-test/attempts";
 import { issueCertificateForAttempt, revokeCertificateForAttempt } from "@/lib/ai-test/certificates";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
+import { alertLinks, resolveAdminAlerts } from "@/lib/admin-alerts";
 
 export const preferredRegion = ["sin1"];
 export const maxDuration = 60;
@@ -59,6 +60,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       certificateError = "Certificate jari nahi ho saka — Certificates tab se dobara koshish karein";
     }
 
+    // Review mukammal → is test ki notification sab admins ke liye band (number kam).
+    await resolveAdminAlerts([alertLinks.kabiliqReview(id)]);
     const recording = await deleteAttemptRecording(id);
     return NextResponse.json({ success: true, recording, certificate, certificateError });
   } catch (error) {

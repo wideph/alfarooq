@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Eye, IdCard, PlayCircle, RefreshCw, Trash2, Video, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, IdCard, Languages, PlayCircle, RefreshCw, Trash2, Video, XCircle } from "lucide-react";
+import { refreshAdminCounts, useCountChange } from "@/lib/admin-counts-client";
 import {
   Badge,
   Btn,
@@ -357,6 +358,20 @@ function AttemptReview({
                   )}
                   <span className="text-xs">Naam aur chehra card se milayein — har hisse (dobara judne) par card dobara dikhaya jata hai.</span>
                 </div>
+                {attempt.events.some((event) => event.type === "lang") && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+                    <Languages className="h-5 w-5 shrink-0" />
+                    <span className="font-semibold">Student ne test ke dauran sawalon ki zaban badli:</span>
+                    {attempt.events
+                      .filter((event) => event.type === "lang")
+                      .map((event) => (
+                        <Btn key={`lang-${event.seg}-${event.t}`} onClick={() => seekRef.current?.(event.seg, event.t)}>
+                          <PlayCircle className="h-4 w-4" /> {["Urdu", "English", "Arabic"][event.index] || "?"} · {fmtClock(event.t)}
+                        </Btn>
+                      ))}
+                    <span className="text-xs">Neeche sawal asal zaban mein hain; student ne wahi sawal (tarjuma) nayi zaban mein dekhe.</span>
+                  </div>
+                )}
               </>
             )}
           </section>
@@ -604,27 +619,55 @@ function PurgeBox({ notify, onDone }: { notify: Notify; onDone: () => void }) {
   );
 }
 
-export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; notify: Notify }) {
+export default function AttemptsTab({
+  canWrite,
+  notify,
+  pendingCount,
+  focusId = "",
+}: {
+  canWrite: boolean;
+  notify: Notify;
+  // Nav wali ginti (har 20 second) — badle to list chupke se taaza (naya jama test foran nazar aaye).
+  pendingCount?: number;
+  // Notification se aaya test — review khud khul jaye.
+  focusId?: string;
+}) {
   const [status, setStatus] = useState<Status>("submitted");
   const [rows, setRows] = useState<AttemptRow[] | null>(null);
   const [pending, setPending] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => focusId || null);
+  // Isi tab par hote hue bell se doosre test ki notification kholi → wo review khule.
+  const lastFocus = useRef(focusId);
+  useEffect(() => {
+    if (focusId && focusId !== lastFocus.current) setOpenId(focusId);
+    lastFocus.current = focusId;
+  }, [focusId]);
 
-  const load = useCallback(async () => {
-    setRows(null);
-    try {
-      const data = await api<{ attempts: AttemptRow[]; pendingReview: number }>(`/api/admin/ai-test/attempts?status=${status}`);
-      setRows(data.attempts);
-      setPending(data.pendingReview);
-    } catch (err) {
-      notify(errorText(err), "error");
-      setRows([]);
-    }
-  }, [status, notify]);
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setRows(null);
+      try {
+        const data = await api<{ attempts: AttemptRow[]; pendingReview: number }>(`/api/admin/ai-test/attempts?status=${status}`);
+        setRows(data.attempts);
+        setPending(data.pendingReview);
+      } catch (err) {
+        if (!quiet) {
+          notify(errorText(err), "error");
+          setRows([]);
+        }
+      }
+    },
+    [status, notify]
+  );
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const quietReload = useCallback(() => {
+    void load(true);
+  }, [load]);
+  useCountChange(pendingCount, quietReload);
 
   return (
     <div>
@@ -640,7 +683,7 @@ export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; n
             { value: "all", label: "Sab" },
           ]}
         />
-        <Btn kind="ghost" onClick={load} title="Refresh">
+        <Btn kind="ghost" onClick={() => load()} title="Refresh">
           <RefreshCw className="h-4 w-4" />
         </Btn>
       </div>
@@ -704,7 +747,7 @@ export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; n
         </div>
       )}
 
-      {canWrite && <PurgeBox notify={notify} onDone={load} />}
+      {canWrite && <PurgeBox notify={notify} onDone={() => load()} />}
 
       {openId && (
         <AttemptReview
@@ -715,6 +758,8 @@ export default function AttemptsTab({ canWrite, notify }: { canWrite: boolean; n
           onDecided={() => {
             setOpenId(null);
             load();
+            // Nav / tab ka number foran kam.
+            void refreshAdminCounts();
           }}
         />
       )}

@@ -1,4 +1,7 @@
+import { getActiveDiplomas } from "@/lib/ai-test/catalog";
 import { LOCALES } from "@/lib/ai-test/i18n";
+import { outlinePath } from "@/lib/ai-test/locale-path";
+import { technologyOutlineKey } from "@/lib/ai-test/outlines";
 import { INDEXABLE_PATHS, absoluteUrl, getSeoContext, languageAlternates } from "@/lib/ai-test/seo";
 
 export const dynamic = "force-dynamic";
@@ -7,11 +10,27 @@ function escapeXml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-// Test domain ka sitemap: index hone wale pages × teen zabanen, hreflang ke saath.
+// Chalu shobon ke course outline pages (ek outline kai programs mein ho to ek hi dafa).
+async function outlinePaths(): Promise<string[]> {
+  try {
+    const keys = new Set<string>();
+    for (const diploma of await getActiveDiplomas()) {
+      for (const tech of diploma.technologies) {
+        const key = technologyOutlineKey(tech);
+        if (key) keys.add(key);
+      }
+    }
+    return [...keys].sort().map(outlinePath);
+  } catch {
+    return [];
+  }
+}
+
+// Test domain ka sitemap: index hone wale pages + course outlines × teen zabanen, hreflang ke saath.
 export async function GET() {
   const context = await getSeoContext();
   const entries: string[] = [];
-  for (const path of INDEXABLE_PATHS) {
+  for (const path of [...INDEXABLE_PATHS, ...(await outlinePaths())]) {
     const alternates = Object.entries(languageAlternates(context, path))
       .map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${escapeXml(href)}"/>`)
       .join("\n");
@@ -22,7 +41,7 @@ export async function GET() {
           `    <loc>${escapeXml(absoluteUrl(context, locale, path))}</loc>`,
           alternates,
           `    <changefreq>${path === "/" ? "weekly" : "monthly"}</changefreq>`,
-          `    <priority>${path === "/" ? "1.0" : "0.6"}</priority>`,
+          `    <priority>${path === "/" ? "1.0" : path.startsWith("/outline/") ? "0.5" : "0.6"}</priority>`,
           "  </url>",
         ].join("\n")
       );

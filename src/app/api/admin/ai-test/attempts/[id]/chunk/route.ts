@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { readAiTestObject } from "@/lib/ai-test/storage";
 import { guardAiTestAdmin, jsonError, serverError } from "@/lib/ai-test/http";
+import { recordingMime } from "@/lib/file-sniff";
 
 export const preferredRegion = ["sin1"];
 
@@ -16,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const bytes = await readAiTestObject(chunk.storageKey);
     if (!bytes) return jsonError("Recording ki file nahi mili", 404);
     return new Response(new Uint8Array(bytes), {
-      headers: { "Content-Type": chunk.mimeType, "Cache-Control": "private, max-age=600" },
+      headers: { "Content-Type": recordingMime(chunk.mimeType), "Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff" },
     });
   } catch (error) {
     return serverError(error);

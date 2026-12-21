@@ -41,7 +41,10 @@ export async function understandVisitorMessage(
       userPrompt,
       '{"corrected"',
       500,
-      BOT_QUICK_TIMEOUT_MS
+      BOT_QUICK_TIMEOUT_MS,
+      // 500 tokens / 8s mein "sochna" (reasoning) sara budget kha jata — jawab khali, paise zaya. Yeh chhota
+      // kaam hai: sochna band, label log ke liye.
+      { noThinking: true, label: "bot-understand" }
     );
     const parsed = parseBotJsonObject(raw);
     

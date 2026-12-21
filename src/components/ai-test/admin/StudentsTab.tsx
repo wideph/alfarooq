@@ -18,6 +18,7 @@ import {
   type AdminLocale,
   type Notify,
 } from "@/components/ai-test/admin/shared";
+import { refreshAdminCounts } from "@/lib/admin-counts-client";
 
 type StudentRow = {
   id: string;
@@ -120,6 +121,7 @@ export default function StudentsTab({ canWrite, notify }: { canWrite: boolean; n
     try {
       await api(`/api/admin/ai-test/students/${student.id}`, { method: "DELETE" });
       notify("Student delete ho gaya");
+      void refreshAdminCounts();
       setDeleting(null);
       load();
     } catch (err) {

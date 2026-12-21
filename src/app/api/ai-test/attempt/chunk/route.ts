@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { putAiTestObject } from "@/lib/ai-test/storage";
 import { LATE_CHUNK_MS } from "@/lib/ai-test/state";
 import { guardStudent, jsonError, studentServerError } from "@/lib/ai-test/http";
+import { recordingMime } from "@/lib/file-sniff";
 import { getServerDict } from "@/lib/ai-test/i18n-server";
 
 export const preferredRegion = ["sin1"];
@@ -34,8 +35,8 @@ export async function POST(request: Request) {
     if (attempt.status !== "in_progress" && !lateOk) return jsonError((await getServerDict()).t.err.recordingClosed, 409);
     if (segment >= attempt.segmentCount) return jsonError("غلط segment");
 
-    const contentType = (request.headers.get("content-type") || "video/webm").split(";")[0].trim().toLowerCase();
-    const mimeType = contentType.startsWith("video/") || contentType.startsWith("audio/") ? contentType : "video/webm";
+    // Sirf jaani pehchani video / audio qisam (src/lib/file-sniff.ts).
+    const mimeType = recordingMime(request.headers.get("content-type"));
     const body = Buffer.from(await request.arrayBuffer());
     if (body.length === 0) return NextResponse.json({ success: true, skipped: true });
     if (body.length > CHUNK_MAX_BYTES) return jsonError((await getServerDict()).t.err.chunkTooBig, 413);

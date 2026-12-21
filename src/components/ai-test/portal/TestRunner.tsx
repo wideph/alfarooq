@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CheckCircle2, IdCard, Loader2, Mic, ShieldAlert } from "lucide-react";
+import { Camera, CheckCircle2, IdCard, Languages, Loader2, Mic, ShieldAlert } from "lucide-react";
 import { usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
 import {
   Alert,
@@ -16,7 +16,7 @@ import {
   Title,
   postJson,
 } from "@/components/ai-test/portal/ui";
-import type { Dict } from "@/lib/ai-test/i18n";
+import { LOCALES, LOCALE_INFO, type Dict, type Locale } from "@/lib/ai-test/i18n";
 import type { StudentAttemptView } from "@/lib/ai-test/attempts";
 import type { StudentDashboardData } from "@/lib/ai-test/dashboard";
 
@@ -73,6 +73,9 @@ export default function TestRunner() {
   const [upload, setUpload] = useState({ done: 0, pending: 0 });
   const [declared, setDeclared] = useState(false);
   const [idLeft, setIdLeft] = useState(ID_SECONDS);
+  // Sawalon ki zaban badal rahi hai (us zaban ka code) / masla.
+  const [switchingLang, setSwitchingLang] = useState<Locale | null>(null);
+  const [langError, setLangError] = useState("");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -360,6 +363,31 @@ export default function TestRunner() {
     setShownAt(Date.now());
     setNow(Date.now());
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Test ke dauran sawalon ki zaban badalna — qadam / jawab wahi rehte hain, sirf sawal nayi zaban mein.
+  async function switchLanguage(language: Locale) {
+    if (!attempt || language === attempt.language || switchingLang) return;
+    setSwitchingLang(language);
+    setLangError("");
+    try {
+      const result = await postJson<{ attempt: StudentAttemptView }>(
+        "/api/ai-test/attempt/language",
+        { attemptId: attemptIdRef.current, language },
+        t.test.languageFailed
+      );
+      setAttempt((current) =>
+        current
+          ? { ...current, language: result.attempt.language, shortQuestions: result.attempt.shortQuestions, mcqs: result.attempt.mcqs }
+          : result.attempt
+      );
+      // Admin review: recording mein yahan zaban badli (agli progress save ke saath jata hai).
+      addEvent("lang", LOCALES.indexOf(language));
+    } catch (err) {
+      setLangError(err instanceof Error ? err.message : t.test.languageFailed);
+    } finally {
+      setSwitchingLang(null);
+    }
   }
 
   function chooseAnswer(mcqIndex: number, option: number) {
@@ -650,6 +678,32 @@ export default function TestRunner() {
           <div className="h-2 overflow-hidden rounded-full bg-[#F2EDE1]">
             <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-[#0B1F3A] transition-all rtl:bg-gradient-to-l" style={{ width: `${progress}%` }} />
           </div>
+          {/* Sawalon ki zaban — test ke dauran bhi badal sakte hain (qadam / jawab wahi rehte hain). */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t.test.questionLanguage}>
+            <Languages className="h-4 w-4 text-slate-500" aria-hidden />
+            <span className="me-1 text-slate-500">{t.test.questionLanguage}</span>
+            {LOCALES.map((code) => {
+              const active = attempt.language === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  lang={code}
+                  aria-pressed={active}
+                  disabled={Boolean(switchingLang)}
+                  onClick={() => void switchLanguage(code)}
+                  className={`inline-flex min-h-8 items-center gap-1 rounded-full px-3 py-1 font-semibold transition disabled:opacity-60 ${
+                    active ? "bg-[#0B1F3A] text-white" : "bg-[#F2EDE1] text-slate-700 hover:bg-[#E9E1CC]"
+                  }`}
+                >
+                  {switchingLang === code && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {LOCALE_INFO[code].label}
+                </button>
+              );
+            })}
+            {switchingLang && <span className="text-slate-500">{t.test.switchingLanguage}</span>}
+          </div>
+          {langError && <p className="mt-2 text-xs font-semibold text-red-700">{langError}</p>}
         </div>
         {cameraLost && (
           <div className="mb-4">

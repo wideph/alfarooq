@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import {
   ADMIN_PERMISSIONS,
+  hasPermission,
   parsePermissions,
   requirePermission,
   type AdminPermission,
@@ -20,6 +21,30 @@ function sanitizePermissions(value: unknown) {
   return value.filter((item): item is AdminPermission =>
     ADMIN_PERMISSIONS.includes(item as AdminPermission)
   );
+}
+
+// Hifazat: super admin har ikhtiyar de sakta hai. Sub-admin (admins:write) sirf woh ikhtiyar de sakta hai
+// jo khud us ke paas ho — "office:" wale kabhi nahi. Warna woh khud ko / naye user ko sab kuch de deta.
+function canGrant(session: AdminSession, permission: AdminPermission) {
+  if (session.role === "admin") return true;
+  return !permission.startsWith("office:") && hasPermission(session, permission);
+}
+
+function notGrantable(session: AdminSession, permissions: AdminPermission[]) {
+  return permissions.filter((permission) => !canGrant(session, permission));
+}
+
+function grantError(blocked: AdminPermission[]) {
+  return NextResponse.json(
+    { error: `Yeh ikhtiyarat sirf super admin de sakta hai (aap ke apne paas nahi): ${blocked.join(", ")}` },
+    { status: 403 }
+  );
+}
+
+// Jis user ke paas aise ikhtiyarat hon jo editor nahi de sakta, us ka password / email / ikhtiyarat sirf super
+// admin badle — warna sub-admin us ka password badal kar us ke zyada ikhtiyarat hasil kar leta.
+function outranks(session: AdminSession, target: { permissions: string }) {
+  return session.role !== "admin" && notGrantable(session, parsePermissions(target.permissions)).length > 0;
 }
 
 const adminSelect = {
@@ -125,6 +150,8 @@ export async function POST(request: NextRequest) {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const permissions = sanitizePermissions(body.permissions);
+    const blocked = notGrantable(session, permissions);
+    if (blocked.length > 0) return grantError(blocked);
 
     if (!name || !email || password.length < 6) {
       return NextResponse.json(
@@ -187,11 +214,26 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    const isSelf = existing.id === session.adminId;
+    if (!isSelf && outranks(session, existing)) {
+      return NextResponse.json(
+        { error: "Is user ke paas aise ikhtiyarat hain jo aap ke paas nahi — isay sirf super admin edit kar sakta hai" },
+        { status: 403 }
+      );
+    }
+
     const password = typeof body.password === "string" ? body.password : "";
     const permissions = sanitizePermissions(body.permissions);
 
+    // Sub-admin apna role / ikhtiyarat / active khud nahi badal sakta (naam, email, password badal sakta hai).
+    const canChangeAccess = existing.role !== "admin" && !(isSelf && session.role !== "admin");
+    if (canChangeAccess) {
+      const blocked = notGrantable(session, permissions);
+      if (blocked.length > 0) return grantError(blocked);
+    }
+
     let roleData: { role: string; bookingOfficeId: string | null } | null = null;
-    if (existing.role !== "admin") {
+    if (canChangeAccess) {
       const resolved = await resolveRole(
         session,
         body.role ?? existing.role,
@@ -252,6 +294,13 @@ export async function DELETE(request: NextRequest) {
   if (isOfficeRole(existing.role) && session.role !== "admin") {
     return NextResponse.json(
       { error: "Office users sirf super admin delete kar sakta hai" },
+      { status: 403 }
+    );
+  }
+
+  if (outranks(session, existing)) {
+    return NextResponse.json(
+      { error: "Is user ke paas aise ikhtiyarat hain jo aap ke paas nahi — isay sirf super admin delete kar sakta hai" },
       { status: 403 }
     );
   }

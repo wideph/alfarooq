@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { guardAiTestAdmin, jsonError, readJson, serverError, str } from "@/lib/ai-test/http";
+import { alertLinks, resolveAdminAlerts } from "@/lib/admin-alerts";
 
 export const preferredRegion = ["sin1"];
 
@@ -32,6 +33,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
         await tx.aiTestStudent.update({ where: { id: payment.studentId }, data: { testAllowed: true } });
       });
+      await resolveAdminAlerts([alertLinks.kabiliqPayment(id)]);
       return NextResponse.json({ success: true });
     }
 
@@ -55,6 +57,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           });
         }
       });
+      await resolveAdminAlerts([alertLinks.kabiliqPayment(id)]);
       return NextResponse.json({ success: true });
     }
 

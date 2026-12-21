@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Award, Check, CheckCircle2, Clock, IdCard, Loader2, PlayCircle, Upload, XCircle } from "lucide-react";
+import { Award, Check, CheckCircle2, Clock, IdCard, Loader2, PlayCircle, PlusCircle, Upload, XCircle } from "lucide-react";
 import CertificateCard from "@/components/ai-test/certificate/CertificateCard";
 import LevelPicker, { TestLanguagePicker } from "@/components/ai-test/portal/LevelPicker";
+import TradeFinder from "@/components/ai-test/portal/TradeFinder";
 import { Rosette } from "@/components/ai-test/portal/guilloche";
 import { useLocale, usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider";
 import {
@@ -244,29 +245,43 @@ function PaymentSection({ data, onDone }: { data: StudentDashboardData; onDone: 
   );
 }
 
-// Level + test ki zaban chunna / badalna (test shuru hone se pehle).
+// Agla imtihan chunna / badalna: technology (kisi bhi program ki — talash se), level aur test ki zaban.
+// Test se pehle = sirf chunao; pass ke baad (ya moqe khatam) = naya test, nayi fees (server faisla karta hai).
 function ExamChooser({
   data,
   onDone,
   onCancel,
+  withTrade = true,
 }: {
   data: StudentDashboardData;
   onDone: () => Promise<void>;
   onCancel?: () => void;
+  withTrade?: boolean;
 }) {
   const t = useT();
+  const href = usePortalHref();
   const [level, setLevel] = useState<number | null>(data.student.level);
   const [language, setLanguage] = useState<Locale | null>(data.student.testLanguage);
+  const [trade, setTrade] = useState<{ id: string; name: string; program: string } | null>(
+    data.exam.technologyId
+      ? { id: data.exam.technologyId, name: data.student.technologyName, program: data.student.diplomaTypeName }
+      : null
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   async function save() {
+    if (withTrade && !trade) return setError(t.err.technology);
     if (!level) return setError(t.err.level);
     if (!language) return setError(t.err.language);
     setSaving(true);
     setError("");
     try {
-      await postJson("/api/ai-test/me/level", { level, testLanguage: language }, t.dashboard.saveFailed);
+      await postJson(
+        "/api/ai-test/me/exam",
+        { level, testLanguage: language, ...(withTrade && trade ? { technologyId: trade.id } : {}) },
+        t.dashboard.saveFailed
+      );
       await onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : t.dashboard.saveFailed);
@@ -277,6 +292,34 @@ function ExamChooser({
 
   return (
     <div className="space-y-5 text-start">
+      {withTrade && (
+        <div className="relative z-20">
+          <span className="mb-2 block text-sm font-semibold text-slate-800">{t.dashboard.tradePick}</span>
+          <TradeFinder total={0} tone="light" onPick={setTrade} />
+          {trade && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+              <span>
+                <span className="font-bold text-slate-900" dir="auto">
+                  {trade.name}
+                </span>
+                <span className="block text-xs text-slate-600" dir="auto">
+                  {trade.program}
+                </span>
+              </span>
+            </p>
+          )}
+          {trade && (
+            <Link
+              href={`${href("/outline")}?trade=${encodeURIComponent(trade.id)}`}
+              target="_blank"
+              className="kq-link mt-2 inline-block text-xs"
+            >
+              {t.outline.seeOutline}
+            </Link>
+          )}
+        </div>
+      )}
       <div>
         <span className="mb-2 block text-sm font-semibold text-slate-800">{t.register.levelLabel}</span>
         <LevelPicker levels={data.levels} value={level} onChange={setLevel} />
@@ -313,6 +356,7 @@ export default function StudentDashboard() {
   const [data, setData] = useState<StudentDashboardData | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [startingNew, setStartingNew] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -356,12 +400,22 @@ export default function StudentDashboard() {
   if (!data) return <Spinner />;
 
   const { student, state, settings } = data;
-  const canChange =
-    !["in_progress", "under_review", "passed"].includes(state.stage) && student.resultStatus !== "pending" && data.levels.length > 0;
+  // Test se pehle: technology / level / zaban badlein. Pass ke baad: alag "naya test" card. "Dobara test band"
+  // (blocked) par server "locked" deta hai — wahan koi chunao / naya test nahi (sirf admin kholta hai).
+  const canChange = data.exam.mode !== "locked" && data.levels.length > 0;
+  const showNewTestCard = canChange && state.stage === "passed";
+  // "Pass" card ka unwan certificate se (jis test ka certificate hai) — student ka maujooda chunao baad mein badal
+  // sakta hai (naya test / admin ka purana attempt dobara pass karna), certificate ka shoba / level nahi badalta.
+  const passedHeading = data.certificate
+    ? [data.certificate.texts[locale].technology, data.certificate.texts[locale].level].filter(Boolean).join(" — ")
+    : [student.technologyName, student.levelName].filter(Boolean).join(" — ");
   const choiceDone = async () => {
     await load();
     setEditing(false);
+    setStartingNew(false);
   };
+  // Pichle certificates (naya test shuru karne ke baad bhi) — "passed" par upar wala bara certificate alag.
+  const otherCertificates = data.certificates.filter((item) => item.code !== data.certificate?.code);
   const facts: Array<[string, string]> = [
     [t.dashboard.fatherName, [student.fatherName, student.fatherNameNative].filter(Boolean).join(" · ")],
     [t.dashboard.program, student.diplomaTypeName],
@@ -404,7 +458,7 @@ export default function StudentDashboard() {
                 </div>
               ))}
             </dl>
-            {canChange && !editing && student.level && (
+            {canChange && !showNewTestCard && !editing && student.level && (
               <button type="button" onClick={() => setEditing(true)} className="kq-link mt-4 text-sm">
                 {t.dashboard.change}
               </button>
@@ -413,8 +467,9 @@ export default function StudentDashboard() {
               <p className="kq-label mb-4 text-slate-500">{t.dashboard.progress}</p>
               <Timeline stage={state.stage} />
             </div>
-            {editing && canChange && (
+            {editing && canChange && !showNewTestCard && (
               <div className="mt-6 border-t border-[#EEE8DA] pt-6">
+                {data.exam.mode === "new" && <p className="mb-4 text-sm leading-7 text-slate-600">{t.dashboard.newFeeNote}</p>}
                 <ExamChooser data={data} onDone={choiceDone} onCancel={() => setEditing(false)} />
               </div>
             )}
@@ -519,9 +574,8 @@ export default function StudentDashboard() {
               </span>
               <div>
                 <h2 className="kq-display text-2xl text-emerald-800">{t.dashboard.passedTitle}</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  {student.technologyName}
-                  {student.levelName ? ` — ${student.levelName}` : ""}
+                <p className="mt-1 text-sm text-slate-600" dir="auto">
+                  {passedHeading}
                 </p>
               </div>
             </div>
@@ -553,6 +607,58 @@ export default function StudentDashboard() {
                 <p className="text-sm text-slate-600">{t.dashboard.noRetake}</p>
               </div>
             </div>
+          </Card>
+        )}
+
+        {/* ── Naya test: doosri technology ya agla level (pass ke baad / dobara test band) ── */}
+        {showNewTestCard && (
+          <Card>
+            <div className="flex items-start gap-4">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F2EDE1] ring-1 ring-[#E3B755]/40">
+                <PlusCircle className="h-6 w-6 text-[#8A6A1F]" />
+              </span>
+              <div className="min-w-0 flex-1 space-y-2">
+                <h2 className="kq-display text-xl text-slate-900">{t.dashboard.newTestTitle}</h2>
+                <p className="text-base leading-8 text-slate-700">{t.dashboard.newTestBody}</p>
+                {!startingNew && (
+                  <PrimaryButton className="mt-2" onClick={() => setStartingNew(true)}>
+                    {t.dashboard.newTestButton}
+                  </PrimaryButton>
+                )}
+              </div>
+            </div>
+            {startingNew && (
+              <div className="mt-6 border-t border-[#EEE8DA] pt-6">
+                <p className="mb-4 text-sm leading-7 text-slate-600">{t.dashboard.newFeeNote}</p>
+                <ExamChooser data={data} onDone={choiceDone} onCancel={() => setStartingNew(false)} />
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* ── Pichle certificates (har technology / level ka apna) ── */}
+        {otherCertificates.length > 0 && (
+          <Card>
+            <h2 className="kq-display mb-4 text-xl text-slate-900">{t.dashboard.certificatesTitle}</h2>
+            <ul className="divide-y divide-[#EEE8DA]">
+              {otherCertificates.map((item) => (
+                <li key={item.code} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <span className="min-w-0">
+                    <span className="block font-bold text-slate-900" dir="auto">
+                      {item.technology}
+                      {item.level ? <span className="ms-2 text-sm font-semibold text-slate-500">· {t.dashboard.levelN(item.level)}</span> : null}
+                    </span>
+                    <span className="kq-mono block text-xs text-slate-500" dir="ltr">
+                      {item.code}
+                      {!item.valid && ` · ${t.dashboard.certificateRevoked}`}
+                    </span>
+                  </span>
+                  <Link href={href(`/verify/${item.code}`)} className="kq-link text-sm">
+                    {t.dashboard.viewCertificate}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </Card>
         )}
       </div>

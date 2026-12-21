@@ -59,3 +59,10 @@ const getCachedSiteSettings = unstable_cache(
 );
 
 export const getSiteSettings = cache(getCachedSiteSettings);
+
+// Public pages (browser tak jane wala data) ke liye — bot ki andar wali hidayat (botSystemNote) sirf server /
+// admin ke liye hai, har visitor ke page mein nahi.
+export async function getPublicSiteSettings(): Promise<SiteSettingsData> {
+  const settings = await getSiteSettings();
+  return { ...settings, botSystemNote: "" };
+}

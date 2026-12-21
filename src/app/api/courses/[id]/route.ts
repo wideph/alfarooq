@@ -4,6 +4,7 @@ import { getFreshAdminSession, hasAnyPermission, requirePermission } from "@/lib
 import { deleteUploadedFile } from "@/lib/storage";
 import { revalidateCourseCache } from "@/lib/revalidate-course";
 import { parseOrder } from "@/lib/parse-order";
+import { alertLinks, resolveAdminAlerts } from "@/lib/admin-alerts";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -63,7 +64,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: "Course nahi mila" }, { status: 404 });
   }
 
-  return NextResponse.json(course);
+  // Admin view (visitor ke sawal samait) kabhi kahin cache na ho.
+  return NextResponse.json(course, adminView ? { headers: { "Cache-Control": "private, no-store" } } : undefined);
 }
 
 export async function PUT(request: NextRequest, { params }: RouteParams) {
@@ -133,6 +135,8 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     }
 
     await prisma.course.delete({ where: { id } });
+    // Is course ke pending sawalon ki notifications bhi band.
+    await resolveAdminAlerts(course.userQuestions.map((uq) => alertLinks.courseQuestion(id, uq.id)));
 
     revalidateCourseCache(id);
 

@@ -288,9 +288,12 @@ export default async function KabiliqHomePage() {
               <div className="kq-reveal relative z-20 mt-6">
                 <TradeFinder total={totalTrades} tone="light" target={loggedIn ? "/programs" : "/guidelines"} suggestions={suggestions} />
               </div>
-              <div className="mt-5">
+              <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
                 <MoreLink href={to("/programs")} rtl={rtl}>
                   {l.programsAll}
+                </MoreLink>
+                <MoreLink href={to("/outline")} rtl={rtl}>
+                  {t.outline.allOutlines}
                 </MoreLink>
               </div>
             </div>
@@ -306,6 +309,14 @@ export default async function KabiliqHomePage() {
             <div className="min-w-0">
               <SectionHeading eyebrow={l.levelsEyebrow} title={l.levelsTitle} subtitle={l.levelsSubtitle} align="start" />
               <p className="kq-reveal mt-4 text-sm text-slate-500">{l.levelLegend}</p>
+              <p className="kq-reveal mt-4 border-s-2 border-[#E3B755] ps-3 text-sm leading-7 text-slate-600">
+                {t.outline.indexSubtitle} {t.outline.points[2]}
+              </p>
+              <div className="mt-3">
+                <MoreLink href={to("/outline")} rtl={rtl}>
+                  {t.outline.allOutlines}
+                </MoreLink>
+              </div>
             </div>
             <div className="min-w-0">
               <div className="hidden md:block">

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, RefreshCw, X } from "lucide-react";
 import { Badge, Btn, Chips, Empty, Modal, Spinner, api, errorText, fmtDate, input, type Notify } from "@/components/ai-test/admin/shared";
+import { refreshAdminCounts, useCountChange } from "@/lib/admin-counts-client";
 
 type Status = "pending" | "approved" | "rejected";
 
@@ -29,29 +30,59 @@ function money(value: number) {
   return `Rs ${value.toLocaleString("en-US")}`;
 }
 
-export default function PaymentsTab({ canWrite, notify }: { canWrite: boolean; notify: Notify }) {
+export default function PaymentsTab({
+  canWrite,
+  notify,
+  pendingCount: livePending,
+  focusId = "",
+}: {
+  canWrite: boolean;
+  notify: Notify;
+  // Nav wali ginti (har 20 second) — badle to list chupke se taaza (nayi slip foran nazar aaye).
+  pendingCount?: number;
+  // Notification se aayi payment — upar nazar aaye.
+  focusId?: string;
+}) {
   const [status, setStatus] = useState<Status>("pending");
   const [rows, setRows] = useState<PaymentRow[] | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [busyId, setBusyId] = useState("");
   const [rejecting, setRejecting] = useState<PaymentRow | null>(null);
   const [note, setNote] = useState("");
+  // Kaun si payment nazar mein laayi ja chuki (bell se nayi aaye to dobara).
+  const focusedRef = useRef("");
 
-  const load = useCallback(async () => {
-    setRows(null);
-    try {
-      const data = await api<{ payments: PaymentRow[]; pendingCount: number }>(`/api/admin/ai-test/payments?status=${status}`);
-      setRows(data.payments);
-      setPendingCount(data.pendingCount);
-    } catch (err) {
-      notify(errorText(err), "error");
-      setRows([]);
-    }
-  }, [status, notify]);
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setRows(null);
+      try {
+        const data = await api<{ payments: PaymentRow[]; pendingCount: number }>(`/api/admin/ai-test/payments?status=${status}`);
+        setRows(data.payments);
+        setPendingCount(data.pendingCount);
+      } catch (err) {
+        if (!quiet) {
+          notify(errorText(err), "error");
+          setRows([]);
+        }
+      }
+    },
+    [status, notify]
+  );
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const quietReload = useCallback(() => {
+    void load(true);
+  }, [load]);
+  useCountChange(livePending, quietReload);
+
+  useEffect(() => {
+    if (!focusId || focusedRef.current === focusId || !rows?.some((row) => row.id === focusId)) return;
+    focusedRef.current = focusId;
+    document.getElementById(`kq-payment-${focusId}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [rows, focusId]);
 
   async function act(payment: PaymentRow, action: "approve" | "reject", rejectNote = "") {
     setBusyId(payment.id);
@@ -61,6 +92,8 @@ export default function PaymentsTab({ canWrite, notify }: { canWrite: boolean; n
       setRejecting(null);
       setNote("");
       load();
+      // Nav / tab ka number foran kam.
+      void refreshAdminCounts();
     } catch (err) {
       notify(errorText(err), "error");
     } finally {
@@ -80,7 +113,7 @@ export default function PaymentsTab({ canWrite, notify }: { canWrite: boolean; n
             { value: "rejected", label: "Rejected" },
           ]}
         />
-        <Btn kind="ghost" onClick={load} title="Refresh">
+        <Btn kind="ghost" onClick={() => load()} title="Refresh">
           <RefreshCw className="h-4 w-4" />
         </Btn>
       </div>
@@ -96,7 +129,13 @@ export default function PaymentsTab({ canWrite, notify }: { canWrite: boolean; n
           const slipUrl = `/api/admin/ai-test/payments/${payment.id}/slip`;
           const isImage = payment.slipMime?.startsWith("image/");
           return (
-            <div key={payment.id} className="rounded-2xl border border-slate-200 p-4">
+            <div
+              key={payment.id}
+              id={`kq-payment-${payment.id}`}
+              className={`rounded-2xl border p-4 ${
+                payment.id === focusId ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200"
+              }`}
+            >
               <div className="mb-2 flex items-start justify-between gap-2">
                 <div>
                   <div className="font-bold text-slate-900">{payment.student.name}</div>

@@ -10,6 +10,7 @@ import {
   splitLocalePath,
 } from "@/lib/ai-test/locale-path";
 import { createTestHostResolver } from "@/lib/ai-test/test-host";
+import { isCrossSiteWrite } from "@/lib/csrf";
 
 // Canonical-host redirect is OPT-IN per deployment: it only runs when the
 // Vercel project sets NEXT_PUBLIC_SITE_URL (or SITE_PUBLIC_URL). A hardcoded
@@ -163,6 +164,16 @@ function portalPage(request: NextRequest, publicPrefix: "" | typeof PUBLIC_PREFI
 }
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
+  // Doosri website se data badalne wali API request (CSRF) — src/lib/csrf.ts.
+  if (
+    isCrossSiteWrite(request.method, request.nextUrl.pathname, request.headers.get("origin"), [
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
+      request.nextUrl.host,
+    ])
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const canonical = parseCanonical(CANONICAL_SITE_URL);
   const host = (request.headers.get("host") || request.nextUrl.host).split(":")[0].toLowerCase();
   const acceptsHtml = request.headers.get("accept")?.includes("text/html");

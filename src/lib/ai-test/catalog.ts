@@ -3,11 +3,13 @@ import { pickGroup, pickName, readI18n, readProgramField, type ProgramField } fr
 import type { CertificateView } from "@/lib/ai-test/certificates";
 import { LOCALES, getDict, type Locale } from "@/lib/ai-test/i18n";
 import { levelNames, type LevelConfig } from "@/lib/ai-test/levels";
+import { technologyOutlineKey } from "@/lib/ai-test/outlines";
 
 // Student ko dikhne wale programs (diploma types) aur un ke shobe — home, /programs,
 // /certificate (namoona) aur register teeno yahin se.
 
-export type TradeView = { id: string; name: string };
+// outline: course outline page ki key ("/outline/<key>"); outline na ho to null.
+export type TradeView = { id: string; name: string; outline: string | null };
 // Board ki zeli taqseem (misal DAE → "Civil and Construction"); group na ho to naam "".
 export type ProgramGroup = { name: string; trades: TradeView[] };
 export type ProgramView = {
@@ -47,7 +49,7 @@ export function toProgramViews(diplomas: ActiveDiploma[], locale: Locale): Progr
     for (const tech of item.technologies) {
       const groupName = pickGroup(tech.i18n, locale);
       const last = groups[groups.length - 1];
-      const trade = { id: tech.id, name: pickName(tech.name, tech.i18n, locale) };
+      const trade = { id: tech.id, name: pickName(tech.name, tech.i18n, locale), outline: technologyOutlineKey(tech) };
       if (last && last.name === groupName) last.trades.push(trade);
       else groups.push({ name: groupName, trades: [trade] });
     }

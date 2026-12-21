@@ -3,11 +3,13 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, BadgeCheck, CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import SetupMissing from "@/components/ai-test/portal/SetupMissing";
-import { IdCallout, NeedList, PageHero } from "@/components/ai-test/portal/marketing";
+import { IdCallout, NeedList, OutlinePromise, PageHero } from "@/components/ai-test/portal/marketing";
 import { onDarkPrimaryLinkClass, onDarkSecondaryLinkClass } from "@/components/ai-test/portal/styles";
 import { hasArabicScript, pickName, pickText } from "@/lib/ai-test/content";
 import { LOCALE_INFO, getDict } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
+import { outlinePath } from "@/lib/ai-test/locale-path";
+import { technologyOutlineKey } from "@/lib/ai-test/outlines";
 import { getPortalBase, portalPath } from "@/lib/ai-test/portal-server";
 import { breadcrumbLd, getSeoContext, jsonLd, portalMetadata } from "@/lib/ai-test/seo";
 import { getCurrentStudent } from "@/lib/ai-test/session";
@@ -33,7 +35,7 @@ export default async function KabiliqGuidelinesPage({ searchParams }: { searchPa
 
   let instructions: Array<{ id: string; text: string }> = [];
   let loggedIn = false;
-  let chosen: { id: string; name: string; program: string } | null = null;
+  let chosen: { id: string; name: string; program: string; outline: string | null } | null = null;
   try {
     const [rows, student, trade] = await Promise.all([
       prisma.aiTestInstruction.findMany({
@@ -56,6 +58,7 @@ export default async function KabiliqGuidelinesPage({ searchParams }: { searchPa
         id: trade.id,
         name: pickName(trade.name, trade.i18n, locale),
         program: pickName(trade.diplomaType.name, trade.diplomaType.i18n, locale),
+        outline: technologyOutlineKey(trade),
       };
     }
   } catch {
@@ -95,6 +98,17 @@ export default async function KabiliqGuidelinesPage({ searchParams }: { searchPa
       <div className="mx-auto w-full max-w-3xl space-y-4 px-5 py-10 sm:px-8 sm:py-14">
         <IdCallout title={l.idTitle} body={l.idBody} />
         <NeedList title={l.needTitle} items={l.need} narrow />
+        <OutlinePromise
+          title={t.outline.alwaysTitle}
+          body={t.outline.indexSubtitle}
+          points={t.outline.points}
+          rtl={rtl}
+          link={
+            chosen?.outline
+              ? { href: to(outlinePath(chosen.outline)), label: `${t.outline.seeOutline} — ${chosen.name}` }
+              : { href: to("/outline"), label: t.outline.allOutlines }
+          }
+        />
 
         <section aria-labelledby="kq-rules" className="pt-4">
           <h2 id="kq-rules" className="kq-display kq-h3 text-[#0B1F3A]">

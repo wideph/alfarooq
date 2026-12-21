@@ -7,10 +7,11 @@ import { usePortalHref, useT } from "@/components/ai-test/portal/PortalProvider"
 import { programIcon } from "@/components/ai-test/portal/program-icons";
 import type { ProgramView } from "@/lib/ai-test/catalog";
 import { hasArabicScript } from "@/lib/ai-test/content";
+import { outlinePath } from "@/lib/ai-test/locale-path";
 import { normalizeSearch } from "@/lib/ai-test/search";
 
 // /programs: tamam programs ki khulne wali fehrist. Upar shoba (sab / technical / medical) aur naam ka filter;
-// har technology par tap → hidayat → register, wahi technology chuni hui. Tamam naam HTML mein hote hain
+// har technology par tap → us ka course outline (wahan se hidayat → register, wahi technology chuni hui). Tamam naam HTML mein hote hain
 // (band hisson ke bhi) — search engine parh sakta hai. Address ke "#p-<id>" wala program khula milta hai.
 
 type Field = "all" | "technical" | "medical";
@@ -136,7 +137,7 @@ export default function ProgramExplorer({ programs, loggedIn }: { programs: Prog
           )}
         </label>
       </div>
-      {!loggedIn && <p className="mt-3 text-sm text-slate-500">{p.tapHint}</p>}
+      <p className="mt-3 text-sm text-slate-500">{p.tapHint}</p>
 
       {visible.length === 0 ? (
         <p className="mt-5 rounded-2xl border border-dashed border-[#D8D0BC] bg-white p-8 text-center text-slate-500">{p.noMatch}</p>
@@ -204,7 +205,15 @@ export default function ProgramExplorer({ programs, loggedIn }: { programs: Prog
                             "inline-flex rounded-2xl border border-[#E4DDCC] bg-white px-3.5 py-1.5 text-start text-sm font-semibold leading-6 text-slate-800";
                           return (
                             <li key={trade.id} dir={hasArabicScript(trade.name) ? "rtl" : "ltr"}>
-                              {loggedIn ? (
+                              {trade.outline ? (
+                                // Course outline (index hone wala page) — sab ke liye; wahan se register.
+                                <Link
+                                  href={href(outlinePath(trade.outline))}
+                                  className={`${chip} transition hover:border-[#E3B755] hover:bg-[#FBF3D9] hover:text-[#0B1F3A]`}
+                                >
+                                  {trade.name}
+                                </Link>
+                              ) : loggedIn ? (
                                 <span className={chip}>{trade.name}</span>
                               ) : (
                                 <Link

@@ -205,6 +205,11 @@ export default async function KabiliqLayout({ children }: { children: React.Reac
                         {t.pages.programs.eyebrow}
                       </Link>
                     </li>
+                    <li>
+                      <Link href={to("/outline")} className={footLink}>
+                        {t.outline.indexCrumb}
+                      </Link>
+                    </li>
                   </ul>
                 </div>
                 <div>

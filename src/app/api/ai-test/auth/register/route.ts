@@ -12,12 +12,21 @@ import { getServerDict } from "@/lib/ai-test/i18n-server";
 import { isLocale } from "@/lib/ai-test/i18n";
 import { getLevel, parseLevel } from "@/lib/ai-test/levels";
 import { cleanName, isLatinName, isNativeName } from "@/lib/ai-test/names";
+import { clientIp, rateLimitWait, recordAttempt, retryMinutes } from "@/lib/rate-limit";
+
+// Ek IP se ek ghante mein 40 koshishen (jaali accounts / "email registered hai?" ki talash na ho sake). Mobile
+// companiyan / college lab kai logon ko ek hi IP deti hain — is liye hadd itni khuli.
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 
 export const preferredRegion = ["sin1"];
 
 export async function POST(request: Request) {
   const { t } = await getServerDict();
   try {
+    const ipKey = `kq-register:ip:${clientIp(request)}`;
+    const wait = rateLimitWait([{ key: ipKey, limit: 40 }]);
+    if (wait) return NextResponse.json({ error: t.err.tooMany(retryMinutes(wait)) }, { status: 429, headers: { "Retry-After": String(wait) } });
+    recordAttempt([ipKey], REGISTER_WINDOW_MS);
     const body = await readJson(request);
     const name = cleanName(body.name);
     const fatherName = cleanName(body.fatherName);

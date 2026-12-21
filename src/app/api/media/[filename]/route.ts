@@ -43,6 +43,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         "Content-Disposition": "inline",
         "Cache-Control": "public, max-age=604800, stale-while-revalidate=86400, immutable",
         "X-Content-Type-Options": "nosniff",
+        // SVG ke andar script ho sakti hai — sandbox mein kabhi nahi chalti (tasveer phir bhi dikhti hai).
+        ...(mimeType === "image/svg+xml" ? { "Content-Security-Policy": "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; sandbox" } : {}),
       },
     });
   } catch {

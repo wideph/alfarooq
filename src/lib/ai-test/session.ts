@@ -3,12 +3,11 @@ import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import type { AiTestStudent } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { JWT_ALGORITHMS, jwtSecretBytes } from "@/lib/jwt-secret";
 
 // Student (AI test) session — admin session se bilkul alag: alag cookie aur
 // alag secret, taake ek ka token doosre ki jagah kabhi kaam na kare.
-const secret = new TextEncoder().encode(
-  `${process.env.JWT_SECRET || "fallback-secret-key"}::ai-test-student`
-);
+const STUDENT_SECRET_SUFFIX = "::ai-test-student";
 
 export const STUDENT_COOKIE_NAME = "ai_test_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -28,7 +27,7 @@ export async function createStudentToken(studentId: string): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE_SECONDS}s`)
-    .sign(secret);
+    .sign(jwtSecretBytes(STUDENT_SECRET_SUFFIX));
 }
 
 export async function setStudentCookie(response: NextResponse, studentId: string) {
@@ -42,7 +41,7 @@ export function clearStudentCookie(response: NextResponse) {
 export async function verifyStudentToken(token: string | undefined): Promise<string | null> {
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, jwtSecretBytes(STUDENT_SECRET_SUFFIX), { algorithms: JWT_ALGORITHMS });
     if (payload.typ !== "ai-test-student" || typeof payload.sid !== "string") return null;
     return payload.sid;
   } catch {

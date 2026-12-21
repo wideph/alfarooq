@@ -154,7 +154,8 @@ export const en = {
     level: "Level",
     testLanguage: "Test language",
     notChosen: "Not selected yet",
-    change: "Change level / language",
+    change: "Change field / level / language",
+    tradePick: "Field / technology of your test",
     timeline: ["Registered", "Fee", "Approval", "Assessment", "Result", "Certificate"],
     payTitle: "Pay the assessment fee",
     attemptsUsed: "Your attempts on this fee have been used. Pay a new fee for another attempt.",
@@ -204,6 +205,14 @@ export const en = {
     questionsCount: (short: number, mcq: number) => `Questions: ${short} spoken + ${mcq} multiple-choice`,
     saveChoice: "Save",
     saveFailed: "Could not be saved.",
+    newTestTitle: "Take a test in another field",
+    newTestBody: "You can be assessed in any other field or at another level. Your earlier certificates stay valid and verifiable.",
+    newTestButton: "Start a new test",
+    newFeeNote: "A new test needs a new fee. Your earlier certificates are not affected.",
+    certificatesTitle: "Your certificates",
+    viewCertificate: "View",
+    certificateRevoked: "revoked",
+    levelN: (level: number) => `Level ${level}`,
   },
   test: {
     notAvailable: "The assessment is not available for you right now. Please check your account page.",
@@ -260,6 +269,9 @@ export const en = {
     uploadIncomplete: "Some parts of the recording could not be uploaded.",
     startFailed: "The assessment could not be started.",
     rec: "REC",
+    questionLanguage: "Question language",
+    switchingLanguage: "Changing language…",
+    languageFailed: "The language could not be changed. Please continue, or try again.",
   },
   verify: {
     title: "Certificate verification",
@@ -329,6 +341,12 @@ export const en = {
       "Short answers about the Kabiliq skills test: who can take it, how it works, languages, the fee, retakes, certificate verification and your recording.",
     privacyDescription:
       "What information Kabiliq collects, how assessment recordings are used and deleted, and what a certificate verification page shows.",
+    outlinesTitle: "Course Outlines — What Every Kabiliq Test Covers",
+    outlinesDescription:
+      "Topic outlines of every technical and medical field, in five levels. Your Kabiliq skills test is always set from the outline of your own field and level.",
+    outlineTitle: (name: string) => `${name} — Course Outline, Levels 1–5`,
+    outlineDescription: (name: string) =>
+      `All topics of the ${name} skills test in five levels, from beginner to expert. Your Kabiliq test is always set from this outline.`,
   },
   landing: {
     trust: ["Recorded on camera", "Reviewed by an examiner", "Verified online"],
@@ -342,7 +360,7 @@ export const en = {
       },
       {
         title: "An individual paper for every candidate",
-        body: "Each assessment is prepared individually for your trade and level, so answers cannot simply be memorised in advance.",
+        body: "Each assessment is prepared individually from the course outline of your trade and level, so answers cannot simply be memorised in advance.",
       },
       {
         title: "Proctored and examiner-reviewed",
@@ -417,7 +435,15 @@ export const en = {
       },
       {
         q: "Which languages are available?",
-        a: "Urdu, English and Arabic. You choose the test language when you register and can change it before the test. Your certificate can be downloaded in all three languages.",
+        a: "Urdu, English and Arabic. You choose the test language when you register, and you can switch it before or even during the test. Your certificate can be downloaded in all three languages.",
+      },
+      {
+        q: "What does the test cover?",
+        a: "Always the course outline of your field. Every field has a published outline of topics in five levels, and each level includes all the topics of the levels below it. Questions are picked at random from these topics, test understanding rather than memorised answers, and get harder at every level.",
+      },
+      {
+        q: "Can I take a test in another field later?",
+        a: "Yes. After your result, start a new test from your account in any other field or level, with a new fee. Your earlier certificates stay valid.",
       },
       {
         q: "What do I need on test day?",
@@ -460,7 +486,7 @@ export const en = {
       filterAll: "All",
       filterPlaceholder: "Filter by name…",
       noMatch: "Nothing matches. Clear the filter to see every program.",
-      tapHint: "Open a program and tap your field to start registration with it.",
+      tapHint: "Open a program and tap your field to see its course outline — every test is set from it.",
       levelsNote: "You choose your level when you register, and you can change it before your test.",
     },
     certificate: {
@@ -496,6 +522,37 @@ export const en = {
       contactTitle: "Still have a question?",
       contactBody: "Write to us and we will help:",
     },
+  },
+  // Course outline (har shobe ke 5 level ke topics) — /outline aur /outline/<key>.
+  outline: {
+    eyebrow: "Course outline",
+    seeOutline: "See the course outline",
+    indexCrumb: "Course outlines",
+    indexTitle: "Course outlines: exactly what your test covers",
+    indexSubtitle: "Every field has an outline of topics in five levels. Your Kabiliq test is always set from the outline of your own field and level.",
+    findLabel: "Find the outline of your field",
+    count: (count: number) => `${count} outlines`,
+    subtitle: (program: string, topics: number) => `${program} · 5 levels · ${topics} topics`,
+    alwaysTitle: "Your test always comes from this outline",
+    alwaysBody: "Every question in your Kabiliq test is set from the topics of this outline for your level — nothing outside it.",
+    points: [
+      "Questions are picked at random from these topics, so no two papers are the same.",
+      "Questions test understanding and practical judgement. Memorised answers are not enough.",
+      "Each level includes all the topics of the levels below it, and the questions get harder at every level.",
+    ],
+    topicsOnly: "This outline lists topics only. Learn each topic well enough to explain it and use it at work.",
+    levelsNav: "Levels",
+    newTopics: (count: number) => `${count} new topics`,
+    includes: (level: number) =>
+      level <= 1 ? "" : level === 2 ? "Also includes all the topics of Level 1" : `Also includes all the topics of Levels 1 to ${level - 1}`,
+    notOffered: "Not offered right now",
+    offeredIn: "Offered in",
+    register: "Register for this field",
+    goAccount: "Go to my account",
+    allOutlines: "All course outlines",
+    finalTitle: (name: string) => `Ready to be tested in ${name}?`,
+    finalBody: "Create your account, choose your level, and take a test set from this outline.",
+    empty: "Course outlines will be listed here soon.",
   },
   privacy: {
     title: "Privacy and recording",
@@ -573,6 +630,10 @@ export const en = {
     pendingNoChange: "Your assessment is under review — the level cannot be changed until the result.",
     runningNoChange: "An assessment is in progress — the level cannot be changed now.",
     feeNotNeeded: "No fee is needed right now — please reopen the page.",
+    tradeUnavailable: "This field is not available for assessment right now — please choose another.",
+    examLocked: "An assessment is in progress or under review — you can change your field after the result.",
+    translateFailed: "The questions could not be shown in this language right now. Continue in the current language, or try again.",
+    tooMany: (minutes: number) => `Too many attempts. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
     slipMissing: "Upload the payment slip.",
     slipTooBig: "The slip file must not be larger than 4 MB.",
     slipType: "The slip can only be an image or a PDF.",

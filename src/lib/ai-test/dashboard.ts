@@ -1,12 +1,12 @@
 import type { AiTestStudent } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { finalizeStaleAttempts } from "@/lib/ai-test/attempts";
-import { certificateView, getStudentCertificate } from "@/lib/ai-test/certificates";
+import { certificateView, getStudentCertificate, readCertificateTexts } from "@/lib/ai-test/certificates";
 import { pickName } from "@/lib/ai-test/content";
 import { parseLocale, type Locale } from "@/lib/ai-test/i18n";
 import { getLocale } from "@/lib/ai-test/i18n-server";
 import { getPublicPortalUrl } from "@/lib/ai-test/portal-server";
-import { computeDashboardState } from "@/lib/ai-test/state";
+import { computeDashboardState, examChangeMode } from "@/lib/ai-test/state";
 import { getResolvedAiTestSettings, publicAiTestSettings } from "@/lib/ai-test/settings";
 import { getAllLevels, levelText, publicLevels } from "@/lib/ai-test/levels";
 
@@ -42,9 +42,15 @@ export async function loadStudentDashboard(studentRow: AiTestStudent, localeArg?
   // Pass ke baad certificate (na ho to yahin jari).
   const certificateRow =
     current.resultStatus === "passed" || state.stage === "passed" ? await getStudentCertificate(current) : null;
-  const certificate = certificateRow
-    ? certificateView(certificateRow, await getPublicPortalUrl(settings.testDomain))
-    : null;
+  const portalUrl = certificateRow ? await getPublicPortalUrl(settings.testDomain) : "";
+  const certificate = certificateRow ? certificateView(certificateRow, portalUrl) : null;
+  // Tamam certificates (kai technologies / levels) — naya test shuru karne ke baad bhi purane yahan nazar aate hain.
+  const certificateRows = await prisma.aiTestCertificate.findMany({
+    where: { studentId: current.id },
+    orderBy: { issuedAt: "desc" },
+    take: 30,
+    select: { code: true, status: true, issuedAt: true, level: true, technologyName: true, i18n: true },
+  });
 
   return {
     locale,
@@ -79,6 +85,18 @@ export async function loadStudentDashboard(studentRow: AiTestStudent, localeArg?
     // Student apna level khud chunta / badalta hai (test shuru hone se pehle).
     levels: publicLevels(levels, locale),
     certificate,
+    certificates: certificateRows.map((row) => ({
+      code: row.code,
+      valid: row.status !== "revoked",
+      issuedAt: row.issuedAt.toISOString(),
+      level: row.level,
+      technology: readCertificateTexts(row.i18n, { diploma: "", technology: row.technologyName, level: "" })[locale].technology,
+    })),
+    // Agla imtihan: technology / level / zaban badalna (change) ya naya test (new) — ya abhi nahi (locked).
+    exam: {
+      mode: examChangeMode(state.stage, current.resultStatus, current.isActive),
+      technologyId: current.technologyId,
+    },
   };
 }
 

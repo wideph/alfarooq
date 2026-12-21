@@ -38,7 +38,7 @@ export default function TradeFinder({
   target?: string;
   // Khali khane par dikhne wale chand mashhoor shobe.
   suggestions?: Array<{ id: string; name: string; program: string; medical: boolean }>;
-  onPick?: (hit: { id: string; name: string }) => void;
+  onPick?: (hit: { id: string; name: string; program: string }) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -86,7 +86,7 @@ export default function TradeFinder({
 
   useEffect(() => setActive(0), [query]);
 
-  function pick(row: { id: string; name: string }) {
+  function pick(row: { id: string; name: string; program: string }) {
     setOpen(false);
     if (onPick) {
       onPick(row);

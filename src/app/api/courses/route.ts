@@ -49,7 +49,9 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(courses, {
     headers: {
-      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+      // "?admin=true" ka jawab (unpublished courses samait) kabhi CDN par na rukay — warna agla
+      // koi bhi visitor wahi URL khol kar admin ki fehrist dekh leta. Sirf public view cache.
+      "Cache-Control": adminView ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300",
     },
   });
 }

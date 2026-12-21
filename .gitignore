@@ -3,6 +3,9 @@ node_modules
 .env
 .env.local
 .env*.local
+# Har qisam ki .env (production / development / vercel) kabhi commit na ho — sirf misaal wali file.
+.env*
+!.env.example
 *.db
 *.db-journal
 uploads

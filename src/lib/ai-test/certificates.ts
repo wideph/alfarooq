@@ -81,17 +81,28 @@ async function buildSnapshot(attempt: {
     include: { diplomaType: true, technology: true },
   });
   if (!student) return null;
+  // Test wali technology: student ab bhi usi par hai (naam snapshot milte hain) to us ki maujooda (admin ke badle hue
+  // naam / tarjume samet); warna student naya test (doosri technology) shuru kar chuka — test ke naam se talash.
+  // Is ke baghair "Details refresh" purane certificate par nayi technology likh deta.
+  const sameExam =
+    student.technologyName === attempt.technologyName && student.diplomaTypeName === attempt.diplomaTypeName;
+  let technology: { name: string; i18n: Prisma.JsonValue } | null = sameExam ? student.technology : null;
+  let diplomaType: { name: string; i18n: Prisma.JsonValue } | null = sameExam ? student.diplomaType : null;
+  if (!sameExam) {
+    const found = await prisma.aiTestTechnology.findFirst({
+      where: { name: attempt.technologyName, diplomaType: { name: attempt.diplomaTypeName } },
+      include: { diplomaType: true },
+    });
+    technology = found;
+    diplomaType = found?.diplomaType ?? null;
+  }
   const level = attempt.level ? await getLevel(attempt.level) : null;
   const levels = level ? levelNames(level) : null;
   const texts = {} as CertificateTexts;
   for (const locale of LOCALES) {
     texts[locale] = {
-      diploma: student.diplomaType
-        ? pickName(student.diplomaType.name, student.diplomaType.i18n, locale)
-        : attempt.diplomaTypeName,
-      technology: student.technology
-        ? pickName(student.technology.name, student.technology.i18n, locale)
-        : attempt.technologyName,
+      diploma: diplomaType ? pickName(diplomaType.name, diplomaType.i18n, locale) : attempt.diplomaTypeName,
+      technology: technology ? pickName(technology.name, technology.i18n, locale) : attempt.technologyName,
       level: levels?.[locale] || attempt.levelName,
     };
   }
@@ -100,11 +111,11 @@ async function buildSnapshot(attempt: {
     fatherName: student.fatherName,
     holderNameNative: student.nameNative,
     fatherNameNative: student.fatherNameNative,
-    diplomaTypeName: student.diplomaType?.name || attempt.diplomaTypeName,
-    technologyName: student.technology?.name || attempt.technologyName,
+    diplomaTypeName: diplomaType?.name || attempt.diplomaTypeName,
+    technologyName: technology?.name || attempt.technologyName,
     level: attempt.level,
     // Diploma ka shoba (medical / technical) bhi snapshot mein — baad mein diploma badle to certificate wahi rahe.
-    i18n: withProgramField(texts, readProgramField(student.diplomaType?.i18n)) as unknown as Prisma.InputJsonValue,
+    i18n: withProgramField(texts, readProgramField(diplomaType?.i18n)) as unknown as Prisma.InputJsonValue,
   };
 }
 
@@ -173,24 +184,29 @@ export async function refreshCertificate(id: string) {
   return prisma.aiTestCertificate.update({ where: { id }, data: snapshot });
 }
 
-// Student dashboard: aakhri certificate. Pass hai magar certificate nahi (purana
-// pass / jari karte waqt error) → yahin jari.
+// Student dashboard: pass hai to AAKHRI PASS ATTEMPT ka apna certificate (na ho — purana pass / jari karte waqt
+// error — to yahin jari). Ab student kai technologies mein pass ho sakta hai: "sab se naya certificate" doosri
+// technology ka ho sakta hai, is liye pehle attempt se talash, phir hi aakhri certificate.
 export async function getStudentCertificate(student: { id: string; resultStatus: string }) {
-  const latest = await prisma.aiTestCertificate.findFirst({
+  if (student.resultStatus === "passed") {
+    const passed = await prisma.aiTestAttempt.findFirst({
+      where: { studentId: student.id, status: "passed" },
+      orderBy: { decidedAt: "desc" },
+      select: { id: true },
+    });
+    if (passed) {
+      const own = await prisma.aiTestCertificate.findUnique({ where: { attemptId: passed.id } });
+      if (own) return own;
+      try {
+        const issued = await issueCertificateForAttempt(passed.id);
+        if (issued) return issued;
+      } catch (error) {
+        console.error("[kabiliq-test] certificate", error);
+      }
+    }
+  }
+  return prisma.aiTestCertificate.findFirst({
     where: { studentId: student.id },
     orderBy: { issuedAt: "desc" },
   });
-  if (latest || student.resultStatus !== "passed") return latest;
-  const passed = await prisma.aiTestAttempt.findFirst({
-    where: { studentId: student.id, status: "passed" },
-    orderBy: { decidedAt: "desc" },
-    select: { id: true },
-  });
-  if (!passed) return null;
-  try {
-    return await issueCertificateForAttempt(passed.id);
-  } catch (error) {
-    console.error("[kabiliq-test] certificate", error);
-    return null;
-  }
 }

@@ -5,7 +5,7 @@ import FloatingHomeButton from "@/components/FloatingHomeButton";
 import VisitorTracker from "@/components/VisitorTracker";
 import VisitorBlockGate from "@/components/VisitorBlockGate";
 import BotChatWidget from "@/components/BotChatWidget";
-import { getSiteSettings } from "@/lib/get-site-settings";
+import { getPublicSiteSettings, getSiteSettings } from "@/lib/get-site-settings";
 import "./globals.css";
 
 const inter = Inter({
@@ -60,7 +60,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const settings = await getSiteSettings();
+  const settings = await getPublicSiteSettings();
   const logoUrl = settings.logoFilename
     ? `/api/media/${encodeURIComponent(settings.logoFilename)}?direct=1`
     : null;
