@@ -224,7 +224,7 @@ haathi-daant **kaghaz**. (Pakistani note par bhi yahi hota hai: Nastaliq + guill
 
 | Cheez | Kaise | File |
 |-------|-------|------|
-| Guilloche phool, mohr, bareek tehreer | Hisaab se banta SVG (koi tasveer file nahi): layout mein ek dafa `<symbol>`, har jagah `<use>`; rang `currentColor` | `portal/guilloche.tsx` (`GuillocheDefs`, `Rosette`, `Seal`, `Microtext`) |
+| Guilloche phool, mohr, bareek tehreer | Hisaab se banta SVG (`portal/guilloche-paths.ts`). Bare phool **ek file** `public/kabiliq-guilloche.svg` (16 KB, saal bhar cache, address mein `v`) — `<use href="…svg?v=…#kq-rosette">`; pehle har page ke HTML mein dohraye jate the (~170 KB faltu). File `npx tsx scripts/kabiliq-guilloche.ts` se banti hai — naqsh badlein to dobara chalayein (logic test yaad dilata hai). Mohr ke chhote hisse layout mein ek dafa; rang `currentColor` | `portal/guilloche.tsx` (`GuillocheDefs`, `Rosette`, `Seal`, `Microtext`), `guilloche-paths.ts`, `guilloche-url.ts` |
 | Rang | ink `#06111F` · navy `#0B1F3A` · teal `#0F766E` · gold `#E3B755` · kaghaz `#FAF8F3` / `#F2EDE1` · lakeer `#E4DDCC` | `portal/css.ts` (`.kq-root` ke variables), `portal/styles.ts` |
 | Khat | English surkhi **Cormorant Garamond**, labels **Cinzel** / **DM Mono** — wahi jo certificate par hain; Urdu Nastaliq, Arabic Kufi (pehle jaise) | `portal/fonts.ts`, `certificate/fonts.ts` |
 | Gehre hisse | `.kq-ink` (roshni + halka dana); us par sunehri button `.kq-btn-gold`, sunehri matn `.kq-gold-text` (foil ki chamak) | `portal/css.ts` |
@@ -286,8 +286,12 @@ Owner: "bbte.edu.pk ke courses mein se tamam categories aur un ki technologies a
 - Report: <https://analytics.google.com/analytics/web/#/a421657794p571114119/reports/intelligenthome>
   (foran dekhne ke liye "Realtime"). Data 24–48 ghante mein poora aata hai.
 - `portal/Analytics.tsx`: ishtihar ki ijazat hamesha "denied"; Europe (EEA / UK / CH) mein analytics cookie bhi "denied"
-  (wahan cookie ke baghair ginti); page ka address khud bhejta hai aur **certificate ka number us mein se nikal deta hai**
-  (`/verify/KQ-…` → `/verify/result`, `src/lib/ai-test/analytics.ts`). Is liye GA ki stream mein "Page changes based on
-  browser history events" aur "Form interactions" band hain (warna dohri ginti / asal address chala jata).
+  (wahan cookie ke baghair ginti). **Certificate ka number kabhi Google ko nahi jata**: saaf address (`/verify/KQ-…` →
+  `/verify/result`, query ke baghair, referrer bhi saaf — `src/lib/ai-test/analytics.ts`) `gtag("set", …)` se config se
+  pehle har hit par lagta hai (page_view, scroll, clicks). Pehla page_view config ka apna; andar ke page badalne par hum
+  khud bhejte hain. GA ki stream mein "Page changes based on browser history events" aur "Form interactions" band.
+- **Sabaq (live network se pakra, 2026-12-21)**: `send_page_view: false` ke bawajood Google ka tag pehla page_view khud
+  bhejta tha, browser ka asal address (number samet) le kar. Is liye page ke khane `set` se dene zaroori hain — sirf
+  apne `event` mein dena kaafi nahi. Badlein to browser ke network mein `g/collect` ke `dl` / `dp` / `dr` dekh lein.
 - Account banate waqt Google ke saath ghair zaroori data sharing (modeling, recommendations, technical support) band rakhi.
 - Privacy page ka cookies wala jumla ab khud Analytics wala hai (`privacy.analytics`).

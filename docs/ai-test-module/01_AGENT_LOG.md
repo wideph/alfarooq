@@ -316,3 +316,53 @@ Har entry: kya kiya, kahan ruka, **Next step**. Naya agent aakhri entry se shuru
   hain). (2) Medical programs add karte waqt Diploma / Technology tab mein shoba "Medical" chunein. (3) Search
   Console → URL Inspection se home page ki "Request indexing" (naya title / nishan jaldi aaye) — chahein to main kar
   doon. (4) Asli phone se ek test.
+
+## Entry 15 — 2026-12-21 — "Security document" design, BBTE + BMFQ catalog (324), shobe ki talash, Google Analytics
+
+- **Owner**: "bbte.edu.pk ke courses mein se tamam categories aur un ki technologies add karo, aur isi tarah bmfq.edu.pk
+  se bhi tamam medical trade add karo. Google Analytics bhi add karo. Aur main is design se bilkul mutmain nahi hun —
+  har koshish mein kuch na kuch kharab karte ho… wow factor… most premium, easy to use, mobile friendly, unique, meri
+  tamam zarooratein poori kare — apni behtareen designing bana do."
+- **Design** (`03_SEO_DESIGN.md` §7): pehle asal kamzori dhoondhi — owner ki screen 1280 × ~500–560 hai aur purana hero us
+  mein poora nahi aata tha (button / tasveer neeche kat jati). Naya roop "security document": gehra ink, sunehri mohr,
+  guilloche (hisaab se banta SVG — `portal/guilloche.tsx`), haathi-daant kaghaz; English surkhi Cormorant Garamond (certificate
+  wala). Hero ab pehli screen par poora (surkhi `min(vw, vh)`), 3D sanad + mohr + phone; ginti aur shobon ki patti;
+  levels = paanch "note"; programs ki fehrist; `/programs` par khulne wali fehrist + filter; `/certificate` ke sar mein
+  asal namoona; `/verify`, login / register, dashboard, hidayat, sawalat, privacy sab isi andaaz mein. Header hamesha gehra.
+- **Catalog** (§8.1, `scripts/kabiliq-catalog/`): BBTE ki 11 categories (283) + BMFQ ke 41 medical trades = **13 programs,
+  324 technologies**, teeno zabanon ke naam; zeli group technology ke `i18n` mein (migration nahi); BMFQ ke "Skills Taught"
+  → `aiTopics`. Naam board ke likhe hue, sirf saaf ghaltiyan theek (fehrist README mein).
+- **Talash**: `TradeFinder` (hero, programs, home) + register form mein talash; `/api/ai-test/catalog`; chuna hua shoba
+  `?trade=` se hidayat → register tak.
+- **Google Analytics** (§8.2): wideph account mein account "Kabiliq" / property "kabiliq.com" (owner ki ijazat se, Google
+  ki sharten qabool), ID `G-EKE9BSWJYM`, Vercel env `KABILIQ_GA_ID` (Production). `portal/Analytics.tsx`: ishtihar denied,
+  Europe mein cookie ke baghair, certificate ka number address se nikal kar.
+- **Doosra**: e2e mein AI ne ek dafa 15 ki jagah 13 alag MCQ diye → test shuru nahi hua; ab kam reh jayein to do dafa tak
+  aur mangwata hai (`questions.ts` `runPart`). Admin ki catalog fehrist khulne-band hone wali + talash.
+- **Koi migration nahi.** Live database mein sirf catalog ka izafa (seed `--apply`) — tafseel neeche.
+- **Test**: tsc / lint saaf; logic 220/220; `next build` 0; e2e 187/187 (aakhri build par). Browser (local, 1280 × 503 aur
+  mobile 390): home ur / en / ar, programs, certificate, verify, guidelines, login, register (talash + teeno qadam),
+  dashboard (fees / tayyar), test ka pehla safha.
+- **Baad ke sudhaar (isi din, live dekh kar)**:
+  1. **Analytics privacy** (commit `d8e8edb`): browser ke network mein dekha ke `send_page_view: false` ke bawajood Google ka
+     tag pehla page_view khud bhejta tha — asal address ke saath, yani `/verify/KQ-…` par **certificate ka number Google ko
+     ja raha tha** (aur har page dohra gina jata). Ab saaf address `gtag("set")` se config se pehle har hit par; live par
+     tasdeeq: `/ur/verify/KQ-AAAA-BBBB-CCCC` par sirf ek page_view `dl=/ur/verify/result`, scroll bhi saaf, andar ke link par
+     ek page_view aur `dr` saaf. Ye kamzori `21b9cf2` se `d8e8edb` ke deploy tak (~30 minute, 2026-12-21 18:31–19:00 PKT)
+     live thi: us dauran jis ne bhi kisi certificate ka verify natija khola, us ka address (number samet) GA tak gaya hoga.
+     Meri apni jaanch mein ghair-asli number `KQ-AAAA-BBBB-CCCC` gaya. (GA mein purana data mitana ho to Admin → Data
+     deletion requests.)
+  2. **Page ka wazan** (commit `afc9e10`): guilloche ke phool har page ke HTML mein do dafa jate the → ab ek file
+     `public/kabiliq-guilloche.svg` (16 KB, saal bhar cache). Live home 441 KB → 352 KB (324 technologies ke saath).
+  3. **AI sawal** (commit `afc9e10`): e2e mein do dafa level 5 ka test "13/15", "14/15 alag sawal bane" par ruka → har group
+     se ek faltu sawal + narmi; dobara e2e do dafa 188/188 (level 5: 17s / 23s).
+- **Live** (owner ki ijazat se): commits `21b9cf2`, `afc9e10`, `d8e8edb` (sab wideph), Vercel deploy kamyab. Live database mein
+  `scripts/kabiliq-catalog/seed.ts --apply`: +12 programs, +323 technologies, DAE ki "Civil Technology" ka group / Arabic naam
+  update — ab **13 programs, 324 technologies** (dobara chalane par "0 nayi, 324 pehle jaisi"). Koi delete nahi, migration nahi;
+  maujood 2 students / 1 certificate ko haath nahi laga. www.kabiliq.com: `/` → 307 `/ur`; `/ur`, `/en`, `/ar`, programs,
+  certificate, verify, privacy 200 aur naye design ke saath; `/api/ai-test/catalog` teeno zabanon mein 13 / 324 (medical 2);
+  gtag `G-EKE9BSWJYM` load, `g/collect` 204.
+- **Jo test nahi ho saka**: GA ki "Realtime" report (us ke liye wideph wala Chrome chahiye tha — auto mode ne browser badalne
+  nahi diya; network mein hits 204 ke saath ja rahe hain); Arab mulk se asal request; asli phone ka camera.
+- **Next step (owner)**: (1) Kal se Analytics mein data — Reports → Realtime / Pages. (2) Programs ke naam ek nazar dekh lein
+  (Admin → Diploma / Technology) — Urdu / Arabic naam mere likhe hue hain. (3) Asli phone se ek test.
