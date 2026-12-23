@@ -2723,3 +2723,26 @@ Investigation-first (live DB audit):
 - **Qaida**: AW-K ka koi kaam alfarooq repo / project mein nahi; alfarooq ka code AW-K par sirf owner ki
   seedhi hidayat se. AW-K repo ko is revert mein nahi chhuwa.
 - **Next step**: alfarooq Vercel par naya deploy (revert commit) kamyab ho — owner check kare.
+
+## WAVE 68 (2026-12-23) — Cases search case ki har tafseel mein
+
+- **Owner**: cases search mein technology ya case ki koi aur tafseel likhein to bhi case mile — address ka koi hissa
+  likhein to woh case jis mein woh address ho; isi tarah technology aur baqi tafseel. List mein wahi cheezen rahein.
+- **Code**: naya `src/lib/office/case-search.ts` — `caseSearchWhere(q, session)`: har lafz alag (max 6, 120 huroof),
+  har lafz kisi bhi khane mein (AND of ORs). Khane: case #, naam, Roll, Reg, online verification, custom label, notes,
+  phone, category (program / technology), set, services (naam / apna naam / remarks), attestation ki jagah; aur
+  `caseSearchScope` ke mutabiq: courier / board attestation number, phone ka label, attestation notes (filing ke
+  ilawa), address + label (filing nahi; department worker sirf courier permission ke saath), agreed amount ke remarks
+  (sirf raqam dekhne wale), booking office ka naam (filing nahi). Remarks (baat cheet) search mein nahi — un ke dekhne
+  ke qaide alag (W62). `api/office/cases` GET purane `where.OR` ki jagah isi se (`where.AND` mein, dept queue ke filter
+  ke saath); admin ka manual courier kharcha wala case picker (`dept-expenses/manual` GET ?q) bhi isi se.
+  `office/cases/page.tsx`: placeholder "Case #, naam, Roll / Reg, phone, address, technology, notes…" + title.
+  List ke kalam / tarteeb wahi.
+- **DB**: koi migration nahi.
+- **Verify**: tsc 0. Local Postgres (scratchpad, port 55467, migrations wala test DB) par 28 checks — admin: address
+  (do lafz), office, category = technology, set, attestation, notes, service naam / remarks, courier / board / online
+  number, label, agreed remarks, phone label, phone, naam ke beech ke lafz, Roll / Reg, attestation notes; do khanon ke
+  lafz → mila, ek lafz kahin nahi → nahi; doosra case nahi; filing: technology / notes / set haan, address / office /
+  raqam remarks / courier number nahi; printing worker: address / raqam nahi, courier number haan; courier worker:
+  address haan, raqam nahi. (`test-office.ts` nahi chalaya — chalte server + asal admin login + `.env` ka DB chahiye.)
+- **Next step**: live par cases page mein kisi case ke address ka ek hissa / technology (category) likh kar search karein.

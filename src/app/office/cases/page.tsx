@@ -707,7 +707,8 @@ function CasesList() {
             >
               <input
                 className={`${input} flex-1`}
-                placeholder="Case #, name, roll / reg no, phone"
+                placeholder="Case #, naam, Roll / Reg, phone, address, technology, notes…"
+                title="Case ki har tafseel mein dhoondta hai (address, category / technology, set, notes, services, attestations, courier number…). Kai lafz likhein to woh case jis mein sab hon."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />

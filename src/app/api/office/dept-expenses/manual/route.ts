@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { badRequest, forbidden, guardOffice, serverError } from "@/lib/office/guard";
+import { caseSearchWhere } from "@/lib/office/case-search";
 import { logOfficeAction } from "@/lib/office/audit";
 import { parseAmount, toNumber } from "@/lib/office/money";
 import { notifyUsers } from "@/lib/office/notifications";
@@ -18,7 +19,7 @@ export const preferredRegion = ["sin1"];
 // §W67 (BR35) — super admin ka manual courier / Bykea kharcha (system se bahar
 // wale case ka courier, ya kisi case ka dobara courier).
 // GET            → { users } courier department ke users (form ka dropdown)
-// GET ?q=<text>  → { cases } case chunne ke liye (case #, naam, Roll / Reg) —
+// GET ?q=<text>  → { cases } case chunne ke liye (case ki har tafseel, §W68) —
 //                  tamam offices + delivered bhi (dobara courier).
 export async function GET(request: NextRequest) {
   const { session, denied } = await guardOffice("office:cases:read");
@@ -28,14 +29,8 @@ export async function GET(request: NextRequest) {
     const q = (new URL(request.url).searchParams.get("q") || "").trim();
     if (q) {
       const cases = await prisma.case.findMany({
-        where: {
-          OR: [
-            { caseNumber: { contains: q, mode: "insensitive" } },
-            { clientName: { contains: q, mode: "insensitive" } },
-            { rollNumber: { contains: q, mode: "insensitive" } },
-            { registrationNumber: { contains: q, mode: "insensitive" } },
-          ],
-        },
+        // §W68: wahi search jo cases list ki (address, category / technology, notes, numbers …).
+        where: caseSearchWhere(q, session) ?? {},
         orderBy: [{ lastActivityAt: "desc" }, { createdAt: "desc" }],
         take: 10,
         select: {

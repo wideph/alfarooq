@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from "next/server";
+import { caseSearchWhere } from "@/lib/office/case-search";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/auth";
@@ -162,15 +163,10 @@ export async function GET(request: NextRequest) {
     const deptWhere = deptQueueWhere(dept, history);
     if (deptWhere) where.AND = [...(Array.isArray(where.AND) ? where.AND : []), deptWhere];
   }
-  if (q) {
-    where.OR = [
-      { caseNumber: { contains: q, mode: "insensitive" } },
-      { clientName: { contains: q, mode: "insensitive" } },
-      { rollNumber: { contains: q, mode: "insensitive" } },
-      { registrationNumber: { contains: q, mode: "insensitive" } },
-      { contacts: { some: { phone: { contains: q } } } },
-    ];
-  }
+  // §W68: search case ki har (dekhne ke qabil) tafseel mein — address, category / technology, set, notes,
+  // services, attestations, numbers, office; har lafz alag se (lib/office/case-search.ts).
+  const searchWhere = caseSearchWhere(q, session);
+  if (searchWhere) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), searchWhere];
 
   // §W35: har queue ke upar us ke cases ki tadad (status + dept queues) aur
   // super admin ka unread count — isi request mein (alag API call nahi).
