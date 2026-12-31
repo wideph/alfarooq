@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import type { ToastKind } from "@/components/Toast";
+import { whatsappChatUrl, whatsappDisplay, whatsappPrefill } from "@/lib/whatsapp-link";
 
 interface SiteSettingsForm {
   siteName: string;
@@ -189,15 +190,38 @@ export default function SiteSettingsPanel({
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                WhatsApp Number (optional)
+                WhatsApp Number (website ke oper button)
               </label>
               <input
                 type="text"
+                inputMode="tel"
                 value={form.whatsappNumber}
                 onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
                 placeholder="+92 300 1234567"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
               />
+              {form.whatsappNumber.trim() === "" ? (
+                <p className="text-xs text-slate-400 mt-1">
+                  Number likhein to website ke har page ke oper WhatsApp button dikhega. Khali chhoren to button nahi dikhega.
+                </p>
+              ) : whatsappDisplay(form.whatsappNumber) ? (
+                <p className="text-xs text-emerald-700 mt-1">
+                  Website par dikhega: <span dir="ltr" className="font-semibold">{whatsappDisplay(form.whatsappNumber)}</span>
+                  {" · "}
+                  <a
+                    href={whatsappChatUrl(form.whatsappNumber, whatsappPrefill()) ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-medium hover:text-emerald-800"
+                  >
+                    Test karein
+                  </a>
+                </p>
+              ) : (
+                <p className="text-xs text-rose-600 mt-1">
+                  Ye number sahi nahi lag raha — country code ke sath likhein, maslan +92 300 1234567.
+                </p>
+              )}
             </div>
           </div>
 

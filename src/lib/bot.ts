@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { stripBotInstructions } from "@/lib/strip-instructions";
+import { whatsappDigits } from "@/lib/whatsapp-link";
 
 export const BOT_FALLBACK_ANSWER =
   "aap k is swal ka jawab is waqt mery pass nahi hai, Senior assistant ap k swal ka jawab 24 hours men isi course k swal jawab k section men post ker den gy, ya 24 hours baad aap is swal ka jawab muj sy isi jaga per pochh sakty hen.";
@@ -351,7 +352,7 @@ export function buildWhatsappUrl(
   whatsappNumber: string,
   parts: Array<string | null | undefined>
 ) {
-  const phone = whatsappNumber.replace(/\D/g, "");
+  const phone = whatsappDigits(whatsappNumber);
   if (!phone) return null;
   const text = parts.filter(Boolean).join("\n");
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

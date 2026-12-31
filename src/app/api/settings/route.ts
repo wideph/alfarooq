@@ -37,7 +37,7 @@ export async function PUT(request: NextRequest) {
       const formData = await request.formData();
       const siteName = (formData.get("siteName") as string)?.trim();
       const heroText = (formData.get("heroText") as string) ?? "";
-      const whatsappNumber = (formData.get("whatsappNumber") as string) ?? "";
+      const whatsappNumber = String(formData.get("whatsappNumber") ?? "").trim().slice(0, 40);
       const metaPixelId = ((formData.get("metaPixelId") as string) ?? "").trim();
       const metaAccessToken = ((formData.get("metaAccessToken") as string) ?? "").trim();
       const clearMetaAccessToken = formData.get("clearMetaAccessToken") === "true";
@@ -111,7 +111,7 @@ export async function PUT(request: NextRequest) {
         ...(body.siteName !== undefined && { siteName: body.siteName.trim() }),
         ...(body.heroText !== undefined && { heroText: body.heroText }),
         ...(body.whatsappNumber !== undefined && {
-          whatsappNumber: body.whatsappNumber,
+          whatsappNumber: String(body.whatsappNumber).trim().slice(0, 40),
         }),
         ...(body.metaPixelId !== undefined && { metaPixelId: body.metaPixelId.trim() }),
         ...(body.googleAdsTagId !== undefined && { googleAdsTagId: body.googleAdsTagId.trim() }),
